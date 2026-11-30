@@ -13,6 +13,7 @@
 #include <aliceVision/image/all.hpp>
 #include <aliceVision/camera/IntrinsicScaleOffsetDisto.hpp>
 #include <aliceVision/camera/cameraUndistortImage.hpp>
+#include <aliceVision/utils/convert.hpp>
 
 #include <boost/program_options.hpp>
 
@@ -20,6 +21,8 @@
 #include <sstream>
 #include <fstream>
 #include <memory>
+#include <iomanip>
+#include <limits>
 
 // These constants define the current software version.
 // They must be updated when the command line is changed.
@@ -138,11 +141,11 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
         }
 
         
-        vecFocal += sfid + " " + std::to_string(focal) + " ";
-        vecOffsetx += sfid + " " + std::to_string(offset.x()) + " ";
-        vecOffsety += sfid + " " + std::to_string(-offset.y()) + " ";
-        vecLensCenterx += sfid + " " + std::to_string(lensCenterOffset.x()) + " ";
-        vecLensCentery += sfid + " " + std::to_string(lensCenterOffset.y()) + " ";
+        vecFocal += sfid + " " + utils::toStringFullPrecision(focal) + " ";
+        vecOffsetx += sfid + " " + utils::toStringFullPrecision(offset.x()) + " ";
+        vecOffsety += sfid + " " + utils::toStringFullPrecision(-offset.y()) + " ";
+        vecLensCenterx += sfid + " " + utils::toStringFullPrecision(lensCenterOffset.x()) + " ";
+        vecLensCentery += sfid + " " + utils::toStringFullPrecision(lensCenterOffset.y()) + " ";
 
         for (int idParam = 0; idParam < params.size(); idParam++)
         {
@@ -156,7 +159,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
                 }
             }
 
-            vecParams[idParam] += sfid + " " + std::to_string(param) + " ";
+            vecParams[idParam] += sfid + " " + utils::toStringFullPrecision(param) + " ";
         }
 
         first = false;
@@ -173,6 +176,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
     vecLensCentery = "{{curve " + vecLensCentery + "}}";
 
     std::stringstream ss;
+    ss << std::setprecision(std::numeric_limits<double>::max_digits10);
 
     switch (commonType)
     {
@@ -283,6 +287,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
 std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
 {
     std::stringstream ss;
+    ss << std::setprecision(std::numeric_limits<double>::max_digits10);
 
     const double focal = intrinsic->getFocalLength();
     const double sensorWidth = intrinsic->sensorWidth();

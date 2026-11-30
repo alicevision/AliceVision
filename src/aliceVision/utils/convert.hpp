@@ -7,6 +7,7 @@
 #pragma once
 
 #include <iomanip>
+#include <limits>
 #include <map>
 #include <sstream>
 #include <string>
@@ -18,6 +19,18 @@ inline std::string toStringZeroPadded(std::size_t i, std::size_t zeroPadding)
 {
     std::stringstream ss;
     ss << std::setw(zeroPadding) << std::setfill('0') << i;
+    return ss.str();
+}
+
+/**
+ * @brief Converts a double to a string without losing precision.
+ * @param value the value to convert
+ * @return the string representation, which reads back to the same double
+ */
+inline std::string toStringFullPrecision(double value)
+{
+    std::stringstream ss;
+    ss << std::setprecision(std::numeric_limits<double>::max_digits10) << value;
     return ss.str();
 }
 

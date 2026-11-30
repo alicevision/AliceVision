@@ -1,5 +1,6 @@
 # Headers
 set(utils_files_headers
+    convert.hpp
     Histogram.hpp
     regexFilter.hpp
     filesIO.hpp
