@@ -229,7 +229,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
                 << "}\n";
             break;
         case EUNDISTORTION::UNDISTORTION_3DECLASSICLD:
-            ss  << "LD_3DE4_Radial_Standard_Degree_4 {\n"
+            ss  << "LD_3DE_Classic_LD_Model {\n"
                 << "direction undistort \n"
                 << "tde4_focal_length_cm " << vecFocal << " \n" 
                 << "tde4_custom_focus_distance_cm 1.0 \n"
@@ -352,7 +352,7 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
                 << "}\n";
             break;
         case EUNDISTORTION::UNDISTORTION_3DECLASSICLD:
-            ss  << "LD_3DE4_Radial_Standard_Degree_4 {\n"
+            ss  << "LD_3DE_Classic_LD_Model {\n"
                 << "direction undistort \n"
                 << "tde4_focal_length_cm " << focal << " \n" 
                 << "tde4_custom_focus_distance_cm 1.0 \n"
