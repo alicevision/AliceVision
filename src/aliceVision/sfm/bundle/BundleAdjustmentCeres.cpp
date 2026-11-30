@@ -1214,9 +1214,21 @@ void BundleAdjustmentCeres::updateFromSolution(sfmData::SfMData& sfmData, ERefin
     // update landmarks
     if (refineStructure)
     {
-        for (const auto& [idLandmark, block] : _landmarksBlocks)
+        // The mesh intersections of the mesh-based landmarks are expensive: update the landmarks in parallel
+        std::vector<std::map<IndexT, std::array<double, 3>>::const_iterator> landmarksBlocks;
+        landmarksBlocks.reserve(_landmarksBlocks.size());
+        for (auto it = _landmarksBlocks.cbegin(); it != _landmarksBlocks.cend(); ++it)
         {
-            sfmData::Landmark& landmark = sfmData.getLandmarks().at(idLandmark);
+            landmarksBlocks.push_back(it);
+        }
+
+        sfmData::Landmarks& landmarks = sfmData.getLandmarks();
+
+        #pragma omp parallel for schedule(dynamic, 64) num_threads(_ceresOptions.nbThreads)
+        for (int i = 0; i < static_cast<int>(landmarksBlocks.size()); ++i)
+        {
+            const auto& [idLandmark, block] = *landmarksBlocks[i];
+            sfmData::Landmark& landmark = landmarks.at(idLandmark);
 
             std::array<double, 3> lblock = block;
 
