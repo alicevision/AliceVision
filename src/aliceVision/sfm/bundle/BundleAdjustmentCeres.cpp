@@ -500,6 +500,43 @@ void BundleAdjustmentCeres::addLandmarksToProblem(const sfmData::SfMData& sfmDat
 {
     const bool refineStructure = refineOptions & REFINE_STRUCTURE;
 
+    // Plane tangent to the mesh at each mesh-based landmark, used when its ray leaves the mesh during the solve.
+    // The mesh intersections are the expensive part of the problem creation:
+    // compute them in parallel, before filling the problem (which is not thread-safe).
+    std::vector<std::pair<const sfmData::Landmark*, MeshTangentPlane*>> meshLandmarks;
+    for (const auto& [landmarkId, landmark] : sfmData.getLandmarks())
+    {
+        if (landmark.getState() != EEstimatorParameterState::IGNORED
+            && landmark.getReferenceViewIndex() != UndefinedIndexT
+            && landmark.getPointFetcher())
+        {
+            meshLandmarks.emplace_back(&landmark, &_meshTangentPlanes[landmarkId]);
+        }
+    }
+
+    #pragma omp parallel for schedule(dynamic, 64) num_threads(_ceresOptions.nbThreads)
+    for (int i = 0; i < static_cast<int>(meshLandmarks.size()); ++i)
+    {
+        const sfmData::Landmark& landmark = *meshLandmarks[i].first;
+        MeshTangentPlane& plane = *meshLandmarks[i].second;
+
+        const sfmData::View& refview = sfmData.getView(landmark.getReferenceViewIndex());
+        const Vec3 origin = sfmData.getPose(refview).getTransform().center();
+        const Vec3 direction = (landmark.getX() - origin).normalized();
+
+        Vec3 meshPoint;
+        if (landmark.getPointFetcher()->getPointAndNormal(meshPoint, plane.normal, origin, direction))
+        {
+            plane.point = meshPoint;
+        }
+        else
+        {
+            // The landmark is not on the mesh anymore: use the plane facing the reference camera
+            plane.point = landmark.getX();
+            plane.normal = -direction;
+        }
+    }
+
     // build the residual blocks corresponding to the track observations
     for (const auto& landmarkPair : sfmData.getLandmarks())
     {
@@ -533,24 +570,9 @@ void BundleAdjustmentCeres::addLandmarksToProblem(const sfmData::SfMData& sfmDat
             Vec3 refX = refPose(landmark.getX());
 
             // If there is a point fetcher, the landmark is only a bearing vector
+            // (its tangent plane has been computed above)
             if (landmark.getPointFetcher())
             {
-                // Plane tangent to the mesh at the landmark, used when its ray leaves the mesh during the solve
-                const Vec3 origin = refPose.center();
-                const Vec3 direction = (landmark.getX() - origin).normalized();
-                MeshTangentPlane & plane = _meshTangentPlanes[landmarkId];
-                Vec3 meshPoint;
-                if (landmark.getPointFetcher()->getPointAndNormal(meshPoint, plane.normal, origin, direction))
-                {
-                    plane.point = meshPoint;
-                }
-                else
-                {
-                    // The landmark is not on the mesh anymore: use the plane facing the reference camera
-                    plane.point = landmark.getX();
-                    plane.normal = -direction;
-                }
-
                 refX.x() /= refX.z();
                 refX.y() /= refX.z();
                 sizeLandmark = 2;
