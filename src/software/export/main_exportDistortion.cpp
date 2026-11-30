@@ -51,6 +51,33 @@ Vec2 getLensCenterOffset(const Undistortion & undistortion, double filmbackWidth
 }
 
 /**
+ * Convert the undistortion parameters from the AliceVision convention to the 3DE/Nuke convention
+ * AliceVision angles are in radians, 3DE angles are in degrees.
+ * @param undistortion the undistortion object
+ * @return the parameters to write in the Nuke node
+*/
+std::vector<double> getNukeParameters(const Undistortion & undistortion)
+{
+    std::vector<double> params = undistortion.getParameters();
+
+    switch (undistortion.getType())
+    {
+        case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4:
+            //Lens rotation (the y flip is handled in the model)
+            params[10] = radianToDegree(params[10]);
+            break;
+        case EUNDISTORTION::UNDISTORTION_3DERADIAL4:
+            //Phi cylindric direction (the y flip is handled in the model)
+            params[6] = radianToDegree(params[6]);
+            break;
+        default:
+            break;
+    }
+
+    return params;
+}
+
+/**
  * Build nuke animated distortion
  * @param content the output string
  * @param sfmData the input sfmData
@@ -126,7 +153,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
         const Vec2 offset = undistortion->getScaledOffset();
         const Vec2 lensCenterOffset = getLensCenterOffset(*undistortion, sensorWidth, updatedSensorHeight);
 
-        const std::vector<double>& params = undistortion->getParameters();
+        const std::vector<double> params = getNukeParameters(*undistortion);
         
         if (first)
         {
@@ -162,17 +189,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
 
         for (int idParam = 0; idParam < params.size(); idParam++)
         {
-            double param = params[idParam];
-            
-            if (idParam == 10)
-            {
-                if (undistortion->getType() == EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4)
-                {
-                    param = radianToDegree(params[10]);
-                }
-            }
-
-            vecParams[idParam] += sfid + " " + utils::toStringFullPrecision(param) + " ";
+            vecParams[idParam] += sfid + " " + utils::toStringFullPrecision(params[idParam]) + " ";
         }
 
         first = false;
@@ -307,7 +324,7 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
     const double sensorHeight = intrinsic->sensorHeight();
     
     const auto undistortion = intrinsic->getUndistortion();    
-    const std::vector<double>& params = undistortion->getParameters();
+    const std::vector<double> params = getNukeParameters(*undistortion);
     const auto& size = undistortion->getSize();
     const Vec2 offset = undistortion->getScaledOffset();
     const double pa = undistortion->getPixelAspectRatio();
@@ -360,7 +377,7 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
                 << "Cy24_Degree_4 " << params[7] << " \n"
                 << "Cx44_Degree_4 " << params[8] << " \n"
                 << "Cy44_Degree_4 " << params[9] << " \n"
-                << "Lens_Rotation " << radianToDegree(params[10]) << " \n"
+                << "Lens_Rotation " << params[10] << " \n"
                 << "Squeeze_X " << params[11] << "\n"
                 << "Squeeze_Y " << params[12] << "\n"
                 << "}\n";
