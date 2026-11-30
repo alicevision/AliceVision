@@ -32,6 +32,21 @@ using namespace aliceVision;
 using namespace aliceVision::camera;
 
 /**
+ * Convert the undistortion center offset (pixels, y down) to the 3DE lens center offset (filmback units, y up)
+ * @param undistortion the undistortion object
+ * @param filmbackWidth the filmback width written in the 3DE node
+ * @param filmbackHeight the filmback height written in the 3DE node
+ * @return the lens center offset in filmback units
+*/
+Vec2 getLensCenterOffset(const Undistortion & undistortion, double filmbackWidth, double filmbackHeight)
+{
+    const Vec2 offset = undistortion.getOffset();
+    const Vec2 size = undistortion.getSize();
+
+    return Vec2(offset.x() * filmbackWidth / size.x(), -offset.y() * filmbackHeight / size.y());
+}
+
+/**
  * Build nuke animated distortion
  * @param content the output string
  * @param sfmData the input sfmData
@@ -52,7 +67,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
         return v1->getFrameId() < v2->getFrameId();
     });
     
-    std::string vecFocal, vecOffsetx, vecOffsety;
+    std::string vecFocal, vecOffsetx, vecOffsety, vecLensCenterx, vecLensCentery;
     std::vector<std::string> vecParams;
     bool first = true;
     camera::EUNDISTORTION commonType;
@@ -93,6 +108,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
         const double pa = undistortion->getPixelAspectRatio();
         const double updatedSensorHeight = (undistortion->isDesqueezed())?sensorHeight:sensorHeight/pa;
         const Vec2 offset = undistortion->getScaledOffset();
+        const Vec2 lensCenterOffset = getLensCenterOffset(*undistortion, sensorWidth, updatedSensorHeight);
 
         const std::vector<double>& params = undistortion->getParameters();
         
@@ -125,6 +141,8 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
         vecFocal += sfid + " " + std::to_string(focal) + " ";
         vecOffsetx += sfid + " " + std::to_string(offset.x()) + " ";
         vecOffsety += sfid + " " + std::to_string(-offset.y()) + " ";
+        vecLensCenterx += sfid + " " + std::to_string(lensCenterOffset.x()) + " ";
+        vecLensCentery += sfid + " " + std::to_string(lensCenterOffset.y()) + " ";
 
         for (int idParam = 0; idParam < params.size(); idParam++)
         {
@@ -151,6 +169,8 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
 
     vecFocal = "{{curve " + vecFocal + "}}";
     std::string vecOffset = "{{curve "+ vecOffsetx+ "} {curve " + vecOffsety + "}}";
+    vecLensCenterx = "{{curve " + vecLensCenterx + "}}";
+    vecLensCentery = "{{curve " + vecLensCentery + "}}";
 
     std::stringstream ss;
 
@@ -183,8 +203,8 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
                 << "tde4_custom_focus_distance_cm 1.0 \n"
                 << "tde4_filmback_width_cm " << commonSensorWidth << " \n"
                 << "tde4_filmback_height_cm " << commonSensorHeight << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_lens_center_offset_x_cm " << vecLensCenterx << " \n"
+                << "tde4_lens_center_offset_y_cm " << vecLensCentery << " \n"
                 << "tde4_pixel_aspect " << commonPixelAspect << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
@@ -212,8 +232,8 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
                 << "tde4_custom_focus_distance_cm 1.0 \n"
                 << "tde4_filmback_width_cm " << commonSensorWidth << " \n"
                 << "tde4_filmback_height_cm " << commonSensorHeight << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_lens_center_offset_x_cm " << vecLensCenterx << " \n"
+                << "tde4_lens_center_offset_y_cm " << vecLensCentery << " \n"
                 << "tde4_pixel_aspect " << commonPixelAspect << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
@@ -236,8 +256,8 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
                 << "tde4_custom_focus_distance_cm 1.0 \n"
                 << "tde4_filmback_width_cm " << commonSensorWidth << " \n"
                 << "tde4_filmback_height_cm " << commonSensorHeight << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_lens_center_offset_x_cm " << vecLensCenterx << " \n"
+                << "tde4_lens_center_offset_y_cm " << vecLensCentery << " \n"
                 << "tde4_pixel_aspect " << commonPixelAspect << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
@@ -274,6 +294,7 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
     const Vec2 offset = undistortion->getScaledOffset();
     const double pa = undistortion->getPixelAspectRatio();
     const double updatedSensorHeight = (undistortion->isDesqueezed())?sensorHeight:sensorHeight/pa;
+    const Vec2 lensCenterOffset = getLensCenterOffset(*undistortion, sensorWidth, updatedSensorHeight);
 
     switch (undistortion->getType())
     {
@@ -304,8 +325,8 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
                 << "tde4_custom_focus_distance_cm 1.0 \n"
                 << "tde4_filmback_width_cm " << sensorWidth << " \n"
                 << "tde4_filmback_height_cm " << updatedSensorHeight << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_lens_center_offset_x_cm " << lensCenterOffset.x() << " \n"
+                << "tde4_lens_center_offset_y_cm " << lensCenterOffset.y() << " \n"
                 << "tde4_pixel_aspect " << pa << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
@@ -333,8 +354,8 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
                 << "tde4_custom_focus_distance_cm 1.0 \n"
                 << "tde4_filmback_width_cm " << sensorWidth << " \n"
                 << "tde4_filmback_height_cm " << updatedSensorHeight << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_lens_center_offset_x_cm " << lensCenterOffset.x() << " \n"
+                << "tde4_lens_center_offset_y_cm " << lensCenterOffset.y() << " \n"
                 << "tde4_pixel_aspect " << pa << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
@@ -357,8 +378,8 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
                 << "tde4_custom_focus_distance_cm 1.0 \n"
                 << "tde4_filmback_width_cm " << sensorWidth << " \n"
                 << "tde4_filmback_height_cm " << updatedSensorHeight << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_lens_center_offset_x_cm " << lensCenterOffset.x() << " \n"
+                << "tde4_lens_center_offset_y_cm " << lensCenterOffset.y() << " \n"
                 << "tde4_pixel_aspect " << pa << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
