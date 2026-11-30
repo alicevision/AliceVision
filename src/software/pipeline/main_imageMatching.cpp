@@ -30,7 +30,7 @@
 // These constants define the current software version.
 // They must be updated when the command line is changed.
 #define ALICEVISION_SOFTWARE_VERSION_MAJOR 2
-#define ALICEVISION_SOFTWARE_VERSION_MINOR 1
+#define ALICEVISION_SOFTWARE_VERSION_MINOR 2
 
 using namespace aliceVision;
 using namespace aliceVision::voctree;
@@ -67,6 +67,8 @@ int aliceVision_main(int argc, char** argv)
     bool withWeights = false;
     /// Do we remove views from A if they belong to B ?
     bool removeDuplicates = true;
+    /// the number of keyframes to reach on each side in KeyframesWindow mode
+    std::size_t nbKeyframes = 1;
 
     // multiple SfM parameters
 
@@ -96,7 +98,9 @@ int aliceVision_main(int argc, char** argv)
          " * SequentialAndVocabularyTree: combine both previous approaches\n"
          " * Exhaustive: all images combinations\n"
          " * Frustum: images with camera frustum intersection (only for cameras with known poses)\n"
-         " * FrustumOrVocTree: frustum intersection if cameras with known poses else use VocTree.\n")
+         " * FrustumOrVocTree: frustum intersection if cameras with known poses else use VocTree.\n"
+         " * KeyframesWindow: (multi SfM only) A contains all the views and B the keyframes. Views are sorted by frameId "
+         "and each view is matched with all the views on each side up to the 'nbKeyframes'-th keyframe.\n")
         ("minNbImages", po::value<std::size_t>(&minNbImages)->default_value(minNbImages),
          "Minimal number of images to use the vocabulary tree. "
          "If we have less images than this threshold, we will compute all matching combinations.")
@@ -121,7 +125,9 @@ int aliceVision_main(int argc, char** argv)
          EImageMatchingMode_description().c_str())
         ("outputCombinedSfM", po::value<std::string>(&outputCombinedSfM)->default_value(outputCombinedSfM),
          "Output file path for the combined SfMData file (if empty, don't combine).")
-        ("removeDuplicates", po::value<bool>(&removeDuplicates)->default_value(removeDuplicates), "Do we remove views from A if they belong to B ?");
+        ("removeDuplicates", po::value<bool>(&removeDuplicates)->default_value(removeDuplicates), "Do we remove views from A if they belong to B ?")
+        ("nbKeyframes", po::value<std::size_t>(&nbKeyframes)->default_value(nbKeyframes),
+         "KeyframesWindow method: number of keyframes to reach on each side of a view (inclusive).");
     // clang-format on
 
     CmdLine cmdline("The objective of this software is to find images that are looking to the same areas of the scene. "
@@ -143,7 +149,15 @@ int aliceVision_main(int argc, char** argv)
     const bool useMultiSfM = !sfmDataFilenameB.empty();
     const EImageMatchingMode matchingMode = EImageMatchingMode_stringToEnum(matchingModeName);
 
-    if (useMultiSfM == (matchingMode == EImageMatchingMode::A_A))
+    if (method == EImageMatchingMethod::KEYFRAMES_WINDOW)
+    {
+        if (!useMultiSfM)
+        {
+            ALICEVISION_LOG_ERROR("The KeyframesWindow method requires the keyframes SfMData as inputB.");
+            return EXIT_FAILURE;
+        }
+    }
+    else if (useMultiSfM == (matchingMode == EImageMatchingMode::A_A))
     {
         ALICEVISION_LOG_ERROR("The number of SfMData inputs is not compatible with the selected mode.");
         return EXIT_FAILURE;
@@ -168,7 +182,7 @@ int aliceVision_main(int argc, char** argv)
         }
 
         // remove duplicated view
-        if (removeDuplicates)
+        if (removeDuplicates && method != EImageMatchingMethod::KEYFRAMES_WINDOW)
         {
             for (const auto& viewPair : sfmDataB.getViews())
             {
@@ -183,7 +197,8 @@ int aliceVision_main(int argc, char** argv)
 
     std::map<IndexT, std::string> descriptorsFilesA, descriptorsFilesB;
 
-    if (method != EImageMatchingMethod::EXHAUSTIVE && method != EImageMatchingMethod::SEQUENTIAL)
+    if (method != EImageMatchingMethod::EXHAUSTIVE && method != EImageMatchingMethod::SEQUENTIAL &&
+        method != EImageMatchingMethod::KEYFRAMES_WINDOW)
     {
         if (featuresFolders.empty())
         {
@@ -284,6 +299,12 @@ int aliceVision_main(int argc, char** argv)
             {
                 selectedPairs[p.first].insert(p.second);
             }
+            break;
+        }
+        case EImageMatchingMethod::KEYFRAMES_WINDOW:
+        {
+            ALICEVISION_LOG_INFO("Use KEYFRAMES_WINDOW matching.");
+            generateKeyframesWindowMatches(sfmDataA, sfmDataB, nbKeyframes, selectedPairs);
             break;
         }
         case EImageMatchingMethod::FRUSTUM_OR_VOCABULARYTREE:
