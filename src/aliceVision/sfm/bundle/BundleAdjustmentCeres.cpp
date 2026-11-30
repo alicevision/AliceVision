@@ -1308,18 +1308,29 @@ bool BundleAdjustmentCeres::adjust(sfmData::SfMData& sfmData, ERefineOptions ref
     ceres::Problem problem(problemOptions);
     createProblem(sfmData, refineOptions, problem, landmarksBlockIds, temporalConstraintBlockIds);
 
-    ALICEVISION_LOG_INFO("landmarksBlockIds : " << landmarksBlockIds.size());
-    ceres::Problem::EvaluateOptions evaluateOptions;
-    evaluateOptions.residual_blocks = landmarksBlockIds;
-    double cost;
-    problem.Evaluate(evaluateOptions, &cost, NULL, NULL, NULL);
-    ALICEVISION_LOG_INFO("landmarksBlocks cost : " << cost);
+    // The costs are only diagnostics: evaluating them over the whole problem is expensive
+    const bool logCosts = system::isLogEnabled(system::EVerboseLevel::Trace);
+    const auto traceCosts = [&]() {
+        ceres::Problem::EvaluateOptions evaluateOptions;
+        evaluateOptions.num_threads = _ceresOptions.nbThreads;
+        double cost;
 
-    if (temporalConstraintBlockIds.size() != 0)
-    {
-        evaluateOptions.residual_blocks = temporalConstraintBlockIds;
+        evaluateOptions.residual_blocks = landmarksBlockIds;
         problem.Evaluate(evaluateOptions, &cost, NULL, NULL, NULL);
-        ALICEVISION_LOG_INFO("temporalConstraintBlocks cost : " << cost);
+        ALICEVISION_LOG_TRACE("landmarksBlocks cost : " << cost);
+
+        if (temporalConstraintBlockIds.size() != 0)
+        {
+            evaluateOptions.residual_blocks = temporalConstraintBlockIds;
+            problem.Evaluate(evaluateOptions, &cost, NULL, NULL, NULL);
+            ALICEVISION_LOG_TRACE("temporalConstraintBlocks cost : " << cost);
+        }
+    };
+
+    ALICEVISION_LOG_INFO("landmarksBlockIds : " << landmarksBlockIds.size());
+    if (logCosts)
+    {
+        traceCosts();
     }
 
     // configure a Bundle Adjustment engine and run it
@@ -1336,15 +1347,9 @@ bool BundleAdjustmentCeres::adjust(sfmData::SfMData& sfmData, ERefineOptions ref
     ceres::Solve(options, &problem, &summary);
 
     ALICEVISION_LOG_INFO("landmarksBlockIds : " << landmarksBlockIds.size());
-    evaluateOptions.residual_blocks = landmarksBlockIds;
-    problem.Evaluate(evaluateOptions, &cost, NULL, NULL, NULL);
-    ALICEVISION_LOG_INFO("landmarksBlocks cost : " << cost);
-
-    if (temporalConstraintBlockIds.size() != 0)
+    if (logCosts)
     {
-        evaluateOptions.residual_blocks = temporalConstraintBlockIds;
-        problem.Evaluate(evaluateOptions, &cost, NULL, NULL, NULL);
-        ALICEVISION_LOG_INFO("temporalConstraintBlocks cost : " << cost);
+        traceCosts();
     }
 
     // print summary
