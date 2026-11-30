@@ -81,8 +81,11 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
         std::string sfid = "x" + std::to_string(frameId);
 
         const auto undistortion = intrinsicDisto->getUndistortion();
+        if (!undistortion)
+        {
+            continue;
+        }
 
-        
         const double focal = intrinsicDisto->getFocalLength();
         const double sensorWidth = intrinsicDisto->sensorWidth();
         const double sensorHeight = intrinsicDisto->sensorHeight();
@@ -488,6 +491,11 @@ int aliceVision_main(int argc, char* argv[])
             }
 
             const auto undistortion = intrinsicDisto->getUndistortion();
+            if (!undistortion)
+            {
+                ALICEVISION_LOG_INFO("Intrinsic " << idIntrinsic << " is not exported as it has no undistortion object.");
+                continue;
+            }
 
             const double sensorWidth = intrinsicDisto->sensorWidth();
             const double sensorHeight = intrinsicDisto->sensorHeight();
