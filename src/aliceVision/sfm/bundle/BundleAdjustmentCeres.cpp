@@ -205,7 +205,9 @@ void BundleAdjustmentCeres::setSolverOptions(ceres::Solver::Options& solverOptio
     solverOptions.sparse_linear_algebra_library_type = _ceresOptions.sparseLinearAlgebraLibraryType;
     solverOptions.minimizer_progress_to_stdout = _ceresOptions.verbose;
     solverOptions.logging_type = ceres::SILENT;
-    solverOptions.update_state_every_iteration = true;
+    // Do not set update_state_every_iteration: the iteration callbacks only read the iteration summary,
+    // and the evaluation callback already gets the user parameter blocks updated before each evaluation.
+    // Copying the whole state at each iteration is a serial cost of the solve.
     solverOptions.num_threads = _ceresOptions.nbThreads;
     solverOptions.max_num_iterations = _ceresOptions.maxNumIterations;
     solverOptions.max_num_consecutive_invalid_steps = 10;
