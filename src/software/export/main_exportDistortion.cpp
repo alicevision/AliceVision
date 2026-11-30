@@ -17,6 +17,7 @@
 
 #include <boost/program_options.hpp>
 
+#include <algorithm>
 #include <string>
 #include <sstream>
 #include <fstream>
@@ -69,7 +70,19 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
     {
         return v1->getFrameId() < v2->getFrameId();
     });
-    
+
+    //A Nuke curve can only have one key per frame
+    const auto duplicate = std::adjacent_find(sorted.begin(), sorted.end(), [](const sfmData::View::sptr & v1, const sfmData::View::sptr & v2)
+    {
+        return v1->getFrameId() == v2->getFrameId();
+    });
+
+    if (duplicate != sorted.end())
+    {
+        ALICEVISION_LOG_ERROR("Several views share the frame id " << (*duplicate)->getFrameId() << " in the sequence");
+        return false;
+    }
+
     std::string vecFocal, vecOffsetx, vecOffsety, vecLensCenterx, vecLensCentery;
     std::vector<std::string> vecParams;
     bool first = true;
@@ -496,7 +509,10 @@ int aliceVision_main(int argc, char* argv[])
         //image width
         //image height
         //Pixel aspect ratio
-        typedef std::tuple<camera::EUNDISTORTION, int, int, int, int, double> Descriptor;
+        //Desqueezed flag
+        //Rig id
+        //Rig sub pose id
+        typedef std::tuple<camera::EUNDISTORTION, double, double, double, double, double, bool, IndexT, IndexT> Descriptor;
 
         //Group views by unique descriptor
         std::map<Descriptor, std::vector<sfmData::View::sptr>> viewsPerUndistortionType;
@@ -528,7 +544,8 @@ int aliceVision_main(int argc, char* argv[])
             const auto& size = undistortion->getSize();
             const double pa = undistortion->getPixelAspectRatio();
 
-            Descriptor d = {undistortion->getType(), sensorWidth, sensorHeight, size.x(), size.y(), pa};
+            Descriptor d = {undistortion->getType(), sensorWidth, sensorHeight, size.x(), size.y(), pa,
+                            undistortion->isDesqueezed(), viewPtr->getRigId(), viewPtr->getSubPoseId()};
             viewsPerUndistortionType[d].push_back(viewPtr);
         }
 
@@ -550,11 +567,20 @@ int aliceVision_main(int argc, char* argv[])
             std::stringstream ss;
             ss << outputFilePath << "/animated_";
             ss << typeName << "_";
-            ss << std::to_string(std::get<1>(desc)) << "_";
-            ss << std::to_string(std::get<2>(desc)) << "_";
-            ss << std::to_string(std::get<3>(desc)) << "_";
-            ss << std::to_string(std::get<4>(desc)) << "_";
-            ss << std::to_string(int(std::get<5>(desc) * 100.0)) << ".nk";
+            ss << std::get<1>(desc) << "_";
+            ss << std::get<2>(desc) << "_";
+            ss << std::get<3>(desc) << "_";
+            ss << std::get<4>(desc) << "_";
+            ss << std::get<5>(desc);
+            if (std::get<6>(desc))
+            {
+                ss << "_desqueezed";
+            }
+            if (std::get<7>(desc) != UndefinedIndexT)
+            {
+                ss << "_rig" << std::get<7>(desc) << "_" << std::get<8>(desc);
+            }
+            ss << ".nk";
 
             //Store file
             std::ofstream of(ss.str());
