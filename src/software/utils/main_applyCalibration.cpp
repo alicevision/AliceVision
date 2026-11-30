@@ -356,7 +356,7 @@ bool applyJson(sfmData::SfMData & sfmData, boost::json::value & input)
             boost::json::value_to<double>(obj.at("quarticDistortionDegree4")),
             boost::json::value_to<double>(obj.at("uDegree4")),
             boost::json::value_to<double>(obj.at("vDegree4")),
-            boost::json::value_to<double>(obj.at("phiCylindricDirection")),
+            degreeToRadian(boost::json::value_to<double>(obj.at("phiCylindricDirection"))),
             boost::json::value_to<double>(obj.at("bCylindricBending")),
         };
 
