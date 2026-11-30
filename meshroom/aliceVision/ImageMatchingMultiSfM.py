@@ -1,4 +1,4 @@
-__version__ = "2.1"
+__version__ = "2.2"
 
 from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
@@ -43,7 +43,7 @@ Thanks to this node, the FeatureMatching node will only compute the matches betw
             label="Features Folders",
             description="Folder(s) containing the extracted features and descriptors.",
             exposed=True,
-            enabled=lambda node: node.method.value not in ("Exhaustive", "Sequential"),
+            enabled=lambda node: node.method.value not in ("Exhaustive", "Sequential", "KeyframesWindow"),
         ),
         desc.ChoiceParam(
             name="method",
@@ -61,9 +61,12 @@ Thanks to this node, the FeatureMatching node will only compute the matches betw
                         " - Frustum: If images have known poses, computes the intersection between cameras frustums "
                         "to create the list of image pairs.\n"
                         " - FrustumOrVocabularyTree: If images have known poses, use frustum intersection. Otherwise, "
-                        "use VocabularyTree.\n",
+                        "use VocabularyTree.\n"
+                        " - KeyframesWindow: Input A contains all the views and Input B the keyframes. Views are sorted "
+                        "by frameId (which must be unique) and each view is matched with all the views on each side \n"
+                        "up to and including the 'Nb Keyframes'-th keyframe.\n",
             value="SequentialAndVocabularyTree",
-            values=["VocabularyTree", "SequentialAndVocabularyTree", "Exhaustive", "Frustum"],
+            values=["VocabularyTree", "SequentialAndVocabularyTree", "Exhaustive", "Frustum", "KeyframesWindow"],
         ),
         desc.File(
             name="tree",
@@ -91,13 +94,15 @@ Thanks to this node, the FeatureMatching node will only compute the matches betw
                         "- 'a/b' for A with B.",
             value="a/a+a/b",
             values=["a/a+a/b","a/ab", "a/b"],
+            enabled=lambda node: node.method.value != "KeyframesWindow",
         ),
         desc.BoolParam(
             name="removeDuplicates",
             label="Remove duplicates",
             description="If enabled, views that belong to both A and B will be ignored in A.",
             value=True,
-            advanced=True
+            advanced=True,
+            enabled=lambda node: node.method.value != "KeyframesWindow",
         ),
         desc.IntParam(
             name="minNbImages",
@@ -135,6 +140,15 @@ Thanks to this node, the FeatureMatching node will only compute the matches betw
             range=(0, 1000, 1),
             advanced=True,
             enabled=lambda node: "Sequential" in node.method.value,
+        ),
+        desc.IntParam(
+            name="nbKeyframes",
+            label="Keyframes Window: Nb Keyframes",
+            description="Number of keyframes to reach on each side of a view (inclusive).\n"
+                        "Each view is matched with all the views until this keyframe.",
+            value=1,
+            range=(1, 100, 1),
+            enabled=lambda node: node.method.value == "KeyframesWindow",
         ),
         desc.ChoiceParam(
             name="verboseLevel",
