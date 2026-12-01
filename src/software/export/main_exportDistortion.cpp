@@ -13,13 +13,17 @@
 #include <aliceVision/image/all.hpp>
 #include <aliceVision/camera/IntrinsicScaleOffsetDisto.hpp>
 #include <aliceVision/camera/cameraUndistortImage.hpp>
+#include <aliceVision/utils/convert.hpp>
 
 #include <boost/program_options.hpp>
 
+#include <algorithm>
 #include <string>
 #include <sstream>
 #include <fstream>
 #include <memory>
+#include <iomanip>
+#include <limits>
 
 // These constants define the current software version.
 // They must be updated when the command line is changed.
@@ -30,6 +34,62 @@ namespace po = boost::program_options;
 
 using namespace aliceVision;
 using namespace aliceVision::camera;
+
+/**
+ * Convert the undistortion center offset (pixels, y down) to the 3DE lens center offset (filmback units, y up)
+ * @param undistortion the undistortion object
+ * @param filmbackWidth the filmback width written in the 3DE node
+ * @param filmbackHeight the filmback height written in the 3DE node
+ * @return the lens center offset in filmback units
+*/
+Vec2 getLensCenterOffset(const Undistortion & undistortion, double filmbackWidth, double filmbackHeight)
+{
+    const Vec2 offset = undistortion.getOffset();
+    const Vec2 size = undistortion.getSize();
+
+    return Vec2(offset.x() * filmbackWidth / size.x(), -offset.y() * filmbackHeight / size.y());
+}
+
+/**
+ * Get the 3DE filmback size in centimeters, inverse of the 3DE lens import of applyCalibration
+ * @param intrinsic the intrinsic (sensor size in millimeters)
+ * @param undistortion the undistortion object
+ * @return the filmback width and height in centimeters
+*/
+Vec2 getFilmbackSizeCm(const IntrinsicScaleOffsetDisto & intrinsic, const Undistortion & undistortion)
+{
+    const double pa = undistortion.getPixelAspectRatio();
+    const double filmbackWidthMm = (undistortion.isDesqueezed()) ? intrinsic.sensorWidth() : intrinsic.sensorWidth() * pa;
+
+    return Vec2(filmbackWidthMm, intrinsic.sensorHeight()) / 10.0;
+}
+
+/**
+ * Convert the undistortion parameters from the AliceVision convention to the 3DE/Nuke convention
+ * AliceVision angles are in radians, 3DE angles are in degrees.
+ * @param undistortion the undistortion object
+ * @return the parameters to write in the Nuke node
+*/
+std::vector<double> getNukeParameters(const Undistortion & undistortion)
+{
+    std::vector<double> params = undistortion.getParameters();
+
+    switch (undistortion.getType())
+    {
+        case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4:
+            //Lens rotation (the y flip is handled in the model)
+            params[10] = radianToDegree(params[10]);
+            break;
+        case EUNDISTORTION::UNDISTORTION_3DERADIAL4:
+            //Phi cylindric direction (the y flip is handled in the model)
+            params[6] = radianToDegree(params[6]);
+            break;
+        default:
+            break;
+    }
+
+    return params;
+}
 
 /**
  * Build nuke animated distortion
@@ -51,13 +111,24 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
     {
         return v1->getFrameId() < v2->getFrameId();
     });
-    
-    std::string vecFocal, vecOffsetx, vecOffsety;
+
+    //A Nuke curve can only have one key per frame
+    const auto duplicate = std::adjacent_find(sorted.begin(), sorted.end(), [](const sfmData::View::sptr & v1, const sfmData::View::sptr & v2)
+    {
+        return v1->getFrameId() == v2->getFrameId();
+    });
+
+    if (duplicate != sorted.end())
+    {
+        ALICEVISION_LOG_ERROR("Several views share the frame id " << (*duplicate)->getFrameId() << " in the sequence");
+        return false;
+    }
+
+    std::string vecFocal, vecOffsetx, vecOffsety, vecLensCenterx, vecLensCentery;
     std::vector<std::string> vecParams;
     bool first = true;
     camera::EUNDISTORTION commonType;
-    double commonSensorWidth;
-    double commonSensorHeight;
+    Vec2 commonFilmback;
     double commonPixelAspect;
     Vec2 commonSize;
 
@@ -81,23 +152,24 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
         std::string sfid = "x" + std::to_string(frameId);
 
         const auto undistortion = intrinsicDisto->getUndistortion();
+        if (!undistortion)
+        {
+            continue;
+        }
 
-        
-        const double focal = intrinsicDisto->getFocalLength();
-        const double sensorWidth = intrinsicDisto->sensorWidth();
-        const double sensorHeight = intrinsicDisto->sensorHeight();
+        const double focalCm = intrinsicDisto->getFocalLength() / 10.0;
+        const Vec2 filmback = getFilmbackSizeCm(*intrinsicDisto, *undistortion);
         const auto& size = undistortion->getSize();
         const double pa = undistortion->getPixelAspectRatio();
-        const double updatedSensorHeight = (undistortion->isDesqueezed())?sensorHeight:sensorHeight/pa;
         const Vec2 offset = undistortion->getScaledOffset();
+        const Vec2 lensCenterOffset = getLensCenterOffset(*undistortion, filmback.x(), filmback.y());
 
-        const std::vector<double>& params = undistortion->getParameters();
+        const std::vector<double> params = getNukeParameters(*undistortion);
         
         if (first)
         {
             commonType = undistortion->getType();
-            commonSensorWidth = sensorWidth;
-            commonSensorHeight = updatedSensorHeight;
+            commonFilmback = filmback;
             commonSize = size;
             commonPixelAspect = pa;
             
@@ -106,8 +178,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
         else 
         {
             bool same = (commonType == undistortion->getType());
-            same &= (commonSensorWidth == sensorWidth);
-            same &= (commonSensorHeight == updatedSensorHeight);
+            same &= (commonFilmback == filmback);
             same &= (commonSize == size);
             same &= (commonPixelAspect == pa);
             
@@ -119,23 +190,15 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
         }
 
         
-        vecFocal += sfid + " " + std::to_string(focal) + " ";
-        vecOffsetx += sfid + " " + std::to_string(offset.x()) + " ";
-        vecOffsety += sfid + " " + std::to_string(-offset.y()) + " ";
+        vecFocal += sfid + " " + utils::toStringFullPrecision(focalCm) + " ";
+        vecOffsetx += sfid + " " + utils::toStringFullPrecision(offset.x()) + " ";
+        vecOffsety += sfid + " " + utils::toStringFullPrecision(-offset.y()) + " ";
+        vecLensCenterx += sfid + " " + utils::toStringFullPrecision(lensCenterOffset.x()) + " ";
+        vecLensCentery += sfid + " " + utils::toStringFullPrecision(lensCenterOffset.y()) + " ";
 
         for (int idParam = 0; idParam < params.size(); idParam++)
         {
-            double param = params[idParam];
-            
-            if (idParam == 10)
-            {
-                if (undistortion->getType() == EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4)
-                {
-                    param = radianToDegree(params[10]);
-                }
-            }
-
-            vecParams[idParam] += sfid + " " + std::to_string(param) + " ";
+            vecParams[idParam] += sfid + " " + utils::toStringFullPrecision(params[idParam]) + " ";
         }
 
         first = false;
@@ -148,8 +211,11 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
 
     vecFocal = "{{curve " + vecFocal + "}}";
     std::string vecOffset = "{{curve "+ vecOffsetx+ "} {curve " + vecOffsety + "}}";
+    vecLensCenterx = "{{curve " + vecLensCenterx + "}}";
+    vecLensCentery = "{{curve " + vecLensCentery + "}}";
 
     std::stringstream ss;
+    ss << std::setprecision(std::numeric_limits<double>::max_digits10);
 
     switch (commonType)
     {
@@ -157,11 +223,9 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
             ss << "LensDistortion2 {" << "\n"
                << "\n"
                << " distortionModelPreset Custom" << "\n"
-               << " distortionModelPreset \"3DEqualizer/3DE4 Anamorphic - Standard, Degree 4\"\n"
                << " distortionNumerator0 " << vecParams[0] << "\n"
                << "\n"
                << " distortionNumerator1 " << vecParams[1] << "\n"
-               << " lens Anamorphic\n"
                << " distortionNumerator2 " << vecParams[2] << "\n"
                << " centre " << vecOffset << "\n"
                << " output Undistort" << "\n"
@@ -180,10 +244,10 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
                 << "direction undistort \n"
                 << "tde4_focal_length_cm " << vecFocal << " \n" 
                 << "tde4_custom_focus_distance_cm 1.0 \n"
-                << "tde4_filmback_width_cm " << commonSensorWidth << " \n"
-                << "tde4_filmback_height_cm " << commonSensorWidth << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_filmback_width_cm " << commonFilmback.x() << " \n"
+                << "tde4_filmback_height_cm " << commonFilmback.y() << " \n"
+                << "tde4_lens_center_offset_x_cm " << vecLensCenterx << " \n"
+                << "tde4_lens_center_offset_y_cm " << vecLensCentery << " \n"
                 << "tde4_pixel_aspect " << commonPixelAspect << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
@@ -209,10 +273,10 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
                 << "direction undistort \n"
                 << "tde4_focal_length_cm " << vecFocal << " \n" 
                 << "tde4_custom_focus_distance_cm 1.0 \n"
-                << "tde4_filmback_width_cm " << commonSensorWidth << " \n"
-                << "tde4_filmback_height_cm " << commonSensorWidth << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_filmback_width_cm " << commonFilmback.x() << " \n"
+                << "tde4_filmback_height_cm " << commonFilmback.y() << " \n"
+                << "tde4_lens_center_offset_x_cm " << vecLensCenterx << " \n"
+                << "tde4_lens_center_offset_y_cm " << vecLensCentery << " \n"
                 << "tde4_pixel_aspect " << commonPixelAspect << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
@@ -229,14 +293,14 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
                 << "}\n";
             break;
         case EUNDISTORTION::UNDISTORTION_3DECLASSICLD:
-            ss  << "LD_3DE4_Radial_Standard_Degree_4 {\n"
+            ss  << "LD_3DE_Classic_LD_Model {\n"
                 << "direction undistort \n"
                 << "tde4_focal_length_cm " << vecFocal << " \n" 
                 << "tde4_custom_focus_distance_cm 1.0 \n"
-                << "tde4_filmback_width_cm " << commonSensorWidth << " \n"
-                << "tde4_filmback_height_cm " << commonSensorHeight << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_filmback_width_cm " << commonFilmback.x() << " \n"
+                << "tde4_filmback_height_cm " << commonFilmback.y() << " \n"
+                << "tde4_lens_center_offset_x_cm " << vecLensCenterx << " \n"
+                << "tde4_lens_center_offset_y_cm " << vecLensCentery << " \n"
                 << "tde4_pixel_aspect " << commonPixelAspect << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
@@ -262,17 +326,17 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
 std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
 {
     std::stringstream ss;
+    ss << std::setprecision(std::numeric_limits<double>::max_digits10);
 
-    const double focal = intrinsic->getFocalLength();
-    const double sensorWidth = intrinsic->sensorWidth();
-    const double sensorHeight = intrinsic->sensorHeight();
+    const double focalCm = intrinsic->getFocalLength() / 10.0;
     
     const auto undistortion = intrinsic->getUndistortion();    
-    const std::vector<double>& params = undistortion->getParameters();
+    const std::vector<double> params = getNukeParameters(*undistortion);
     const auto& size = undistortion->getSize();
     const Vec2 offset = undistortion->getScaledOffset();
     const double pa = undistortion->getPixelAspectRatio();
-    const double updatedSensorHeight = (undistortion->isDesqueezed())?sensorHeight:sensorHeight/pa;
+    const Vec2 filmback = getFilmbackSizeCm(*intrinsic, *undistortion);
+    const Vec2 lensCenterOffset = getLensCenterOffset(*undistortion, filmback.x(), filmback.y());
 
     switch (undistortion->getType())
     {
@@ -280,11 +344,9 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
             ss << "LensDistortion2 {" << "\n"
                << "\n"
                << " distortionModelPreset Custom" << "\n"
-               << " distortionModelPreset \"3DEqualizer/3DE4 Anamorphic - Standard, Degree 4\"\n"
                << " distortionNumerator0 " << params[0] << "\n"
                << "\n"
                << " distortionNumerator1 " << params[1] << "\n"
-               << " lens Anamorphic\n"
                << " distortionNumerator2 " << params[2] << "\n"
                << " centre {" << offset[0] << " " << -offset[1] << "}" << "\n"
                << " output Undistort" << "\n"
@@ -301,12 +363,12 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
         case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4:
             ss  << "LD_3DE4_Anamorphic_Standard_Degree_4 {\n"
                 << "direction undistort \n"
-                << "tde4_focal_length_cm " << focal << " \n" 
+                << "tde4_focal_length_cm " << focalCm << " \n" 
                 << "tde4_custom_focus_distance_cm 1.0 \n"
-                << "tde4_filmback_width_cm " << sensorWidth << " \n"
-                << "tde4_filmback_height_cm " << updatedSensorHeight << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_filmback_width_cm " << filmback.x() << " \n"
+                << "tde4_filmback_height_cm " << filmback.y() << " \n"
+                << "tde4_lens_center_offset_x_cm " << lensCenterOffset.x() << " \n"
+                << "tde4_lens_center_offset_y_cm " << lensCenterOffset.y() << " \n"
                 << "tde4_pixel_aspect " << pa << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
@@ -322,7 +384,7 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
                 << "Cy24_Degree_4 " << params[7] << " \n"
                 << "Cx44_Degree_4 " << params[8] << " \n"
                 << "Cy44_Degree_4 " << params[9] << " \n"
-                << "Lens_Rotation " << radianToDegree(params[10]) << " \n"
+                << "Lens_Rotation " << params[10] << " \n"
                 << "Squeeze_X " << params[11] << "\n"
                 << "Squeeze_Y " << params[12] << "\n"
                 << "}\n";
@@ -330,12 +392,12 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
         case EUNDISTORTION::UNDISTORTION_3DERADIAL4:
             ss  << "LD_3DE4_Radial_Standard_Degree_4 {\n"
                 << "direction undistort \n"
-                << "tde4_focal_length_cm " << focal << " \n" 
+                << "tde4_focal_length_cm " << focalCm << " \n" 
                 << "tde4_custom_focus_distance_cm 1.0 \n"
-                << "tde4_filmback_width_cm " << sensorWidth << " \n"
-                << "tde4_filmback_height_cm " << updatedSensorHeight << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_filmback_width_cm " << filmback.x() << " \n"
+                << "tde4_filmback_height_cm " << filmback.y() << " \n"
+                << "tde4_lens_center_offset_x_cm " << lensCenterOffset.x() << " \n"
+                << "tde4_lens_center_offset_y_cm " << lensCenterOffset.y() << " \n"
                 << "tde4_pixel_aspect " << pa << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
@@ -352,14 +414,14 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
                 << "}\n";
             break;
         case EUNDISTORTION::UNDISTORTION_3DECLASSICLD:
-            ss  << "LD_3DE4_Radial_Standard_Degree_4 {\n"
+            ss  << "LD_3DE_Classic_LD_Model {\n"
                 << "direction undistort \n"
-                << "tde4_focal_length_cm " << focal << " \n" 
+                << "tde4_focal_length_cm " << focalCm << " \n" 
                 << "tde4_custom_focus_distance_cm 1.0 \n"
-                << "tde4_filmback_width_cm " << sensorWidth << " \n"
-                << "tde4_filmback_height_cm " << updatedSensorHeight << " \n"
-                << "tde4_lens_center_offset_x_cm 0.0000000 \n"
-                << "tde4_lens_center_offset_y_cm 0.0000000 \n"
+                << "tde4_filmback_width_cm " << filmback.x() << " \n"
+                << "tde4_filmback_height_cm " << filmback.y() << " \n"
+                << "tde4_lens_center_offset_x_cm " << lensCenterOffset.x() << " \n"
+                << "tde4_lens_center_offset_y_cm " << lensCenterOffset.y() << " \n"
                 << "tde4_pixel_aspect " << pa << " \n"
                 << "field_of_view_xa_unit 0.0000000 \n"
                 << "field_of_view_xb_unit 1.0000000 \n"
@@ -471,7 +533,10 @@ int aliceVision_main(int argc, char* argv[])
         //image width
         //image height
         //Pixel aspect ratio
-        typedef std::tuple<camera::EUNDISTORTION, int, int, int, int, double> Descriptor;
+        //Desqueezed flag
+        //Rig id
+        //Rig sub pose id
+        typedef std::tuple<camera::EUNDISTORTION, double, double, double, double, double, bool, IndexT, IndexT> Descriptor;
 
         //Group views by unique descriptor
         std::map<Descriptor, std::vector<sfmData::View::sptr>> viewsPerUndistortionType;
@@ -492,13 +557,19 @@ int aliceVision_main(int argc, char* argv[])
             }
 
             const auto undistortion = intrinsicDisto->getUndistortion();
+            if (!undistortion)
+            {
+                ALICEVISION_LOG_INFO("Intrinsic " << idIntrinsic << " is not exported as it has no undistortion object.");
+                continue;
+            }
 
             const double sensorWidth = intrinsicDisto->sensorWidth();
             const double sensorHeight = intrinsicDisto->sensorHeight();
             const auto& size = undistortion->getSize();
             const double pa = undistortion->getPixelAspectRatio();
 
-            Descriptor d = {undistortion->getType(), sensorWidth, sensorHeight, size.x(), size.y(), pa};
+            Descriptor d = {undistortion->getType(), sensorWidth, sensorHeight, size.x(), size.y(), pa,
+                            undistortion->isDesqueezed(), viewPtr->getRigId(), viewPtr->getSubPoseId()};
             viewsPerUndistortionType[d].push_back(viewPtr);
         }
 
@@ -520,11 +591,20 @@ int aliceVision_main(int argc, char* argv[])
             std::stringstream ss;
             ss << outputFilePath << "/animated_";
             ss << typeName << "_";
-            ss << std::to_string(std::get<1>(desc)) << "_";
-            ss << std::to_string(std::get<2>(desc)) << "_";
-            ss << std::to_string(std::get<3>(desc)) << "_";
-            ss << std::to_string(std::get<4>(desc)) << "_";
-            ss << std::to_string(int(std::get<5>(desc) * 100.0)) << ".nk";
+            ss << std::get<1>(desc) << "_";
+            ss << std::get<2>(desc) << "_";
+            ss << std::get<3>(desc) << "_";
+            ss << std::get<4>(desc) << "_";
+            ss << std::get<5>(desc);
+            if (std::get<6>(desc))
+            {
+                ss << "_desqueezed";
+            }
+            if (std::get<7>(desc) != UndefinedIndexT)
+            {
+                ss << "_rig" << std::get<7>(desc) << "_" << std::get<8>(desc);
+            }
+            ss << ".nk";
 
             //Store file
             std::ofstream of(ss.str());

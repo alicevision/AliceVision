@@ -13,12 +13,15 @@ Vec2 Undistortion3DERadial4::undistortNormalized(const Vec2& p) const
 {
     const double& distortion_degree_2 = _undistortionParams[0];
     const double& u_degree_2 = _undistortionParams[1];
-    const double& v_degree_2 = _undistortionParams[2];
     const double& quartic_distortion_degree_4 = _undistortionParams[3];
     const double& u_degree_4 = _undistortionParams[4];
-    const double& v_degree_4 = _undistortionParams[5];
-    const double& phi_cylindric_direction = _undistortionParams[6];
     const double& b_cylindric_bending = _undistortionParams[7];
+
+    // The parameters follow the 3DE convention (y pointing up).
+    // In the AliceVision normalized space (y pointing down), v and phi change sign.
+    const double v_degree_2 = -_undistortionParams[2];
+    const double v_degree_4 = -_undistortionParams[5];
+    const double phi_cylindric_direction = -_undistortionParams[6];
 
     const double q = sqrt(1.0 + b_cylindric_bending);
     const double cphi = cos(phi_cylindric_direction);
@@ -59,12 +62,15 @@ Eigen::Matrix<double, 2, 2> Undistortion3DERadial4::getDerivativeUndistortNormal
 {
     const double& distortion_degree_2 = _undistortionParams[0];
     const double& u_degree_2 = _undistortionParams[1];
-    const double& v_degree_2 = _undistortionParams[2];
     const double& quartic_distortion_degree_4 = _undistortionParams[3];
     const double& u_degree_4 = _undistortionParams[4];
-    const double& v_degree_4 = _undistortionParams[5];
-    const double& phi_cylindric_direction = _undistortionParams[6];
     const double& b_cylindric_bending = _undistortionParams[7];
+
+    // The parameters follow the 3DE convention (y pointing up).
+    // In the AliceVision normalized space (y pointing down), v and phi change sign.
+    const double v_degree_2 = -_undistortionParams[2];
+    const double v_degree_4 = -_undistortionParams[5];
+    const double phi_cylindric_direction = -_undistortionParams[6];
 
     const double q = sqrt(1.0 + b_cylindric_bending);
     const double cphi = cos(phi_cylindric_direction);
@@ -121,12 +127,15 @@ Eigen::Matrix<double, 2, Eigen::Dynamic> Undistortion3DERadial4::getDerivativeUn
 {
     const double& distortion_degree_2 = _undistortionParams[0];
     const double& u_degree_2 = _undistortionParams[1];
-    const double& v_degree_2 = _undistortionParams[2];
     const double& quartic_distortion_degree_4 = _undistortionParams[3];
     const double& u_degree_4 = _undistortionParams[4];
-    const double& v_degree_4 = _undistortionParams[5];
-    const double& phi_cylindric_direction = _undistortionParams[6];
     const double& b_cylindric_bending = _undistortionParams[7];
+
+    // The parameters follow the 3DE convention (y pointing up).
+    // In the AliceVision normalized space (y pointing down), v and phi change sign.
+    const double v_degree_2 = -_undistortionParams[2];
+    const double v_degree_4 = -_undistortionParams[5];
+    const double phi_cylindric_direction = -_undistortionParams[6];
 
     const double q = sqrt(1.0 + b_cylindric_bending);
     const double cphi = cos(phi_cylindric_direction);
@@ -235,6 +244,11 @@ Eigen::Matrix<double, 2, Eigen::Dynamic> Undistortion3DERadial4::getDerivativeUn
 
     J.block<2, 6>(0, 0) = d_np_d_radial * d_radial_d_radialparams;
     J.block<2, 2>(0, 6) = d_np_d_m * d_m_d_intermediatecylindricparams * d_intermediatecylindricparams_d_cylindricparams;
+
+    // Chain rule for the sign changes of v and phi
+    J.col(2) *= -1.0;
+    J.col(5) *= -1.0;
+    J.col(6) *= -1.0;
 
     return J;
 }
