@@ -260,12 +260,23 @@ class ReconstructionEngine_sequentialSfM : public ReconstructionEngine
     std::size_t computeCandidateImageScore(IndexT viewId, const std::vector<std::size_t>& trackIds) const;
 
     /**
-     * @brief Apply the resection on a single view.
+     * @brief Localize a single view. It only reads the scene, so several views can be processed in parallel.
      * @param[in] viewIndex: image index to add to the reconstruction.
+     * @param[in,out] randomNumberGenerator: generator used by the robust estimation
      * @param[out] resectionData: contains the result (P) and all the data used during the resection.
      * @return false if resection failed
      */
-    bool computeResection(const IndexT viewIndex, ResectionData& resectionData);
+    bool computeResection(const IndexT viewIndex, std::mt19937& randomNumberGenerator, ResectionData& resectionData);
+
+    /**
+     * @brief Refine the pose of a localized view, and its intrinsic if no reconstructed view uses it yet.
+     * It writes the intrinsic and the HTML log, so it must not be called in parallel.
+     * @param[in] viewIndex: image index to add to the reconstruction.
+     * @param[in] isLocalized: value returned by computeResection
+     * @param[in,out] resectionData: data filled by computeResection, the pose is refined
+     * @return false if resection failed
+     */
+    bool refineResection(const IndexT viewIndex, bool isLocalized, ResectionData& resectionData);
 
     /**
      * @brief Update the global scene with the new found camera pose, intrinsic (if not defined) and

@@ -10,9 +10,13 @@
 #include <aliceVision/sfm/utils/syntheticScene.hpp>
 #include <aliceVision/camera/Pinhole.hpp>
 #include <aliceVision/sfm/sfm.hpp>
+#include <aliceVision/alicevision_omp.hpp>
 
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <regex>
 
 #define BOOST_TEST_MODULE SEQUENTIAL_SFM
 
@@ -178,4 +182,76 @@ BOOST_AUTO_TEST_CASE(SEQUENTIAL_SFM_Known_Rig)
     BOOST_CHECK_LT(residual, 0.5);
     BOOST_CHECK_EQUAL(sfmEngine.getSfMData().getPoses().size(), nbPoses);
     BOOST_CHECK_EQUAL(sfmEngine.getSfMData().getLandmarks().size(), nbPoints);
+}
+
+// Test a scene where many views are resected in the same group.
+// All views but the initial pair share an intrinsic that no reconstructed view uses yet.
+// The resections must be reported in the same order whatever the number of threads.
+BOOST_AUTO_TEST_CASE(SEQUENTIAL_SFM_Parallel_Resection)
+{
+    const int nviews = 32;
+    const int npoints = 256;
+    const NViewDatasetConfigurator config;
+    const NViewDataSet d = NRealisticCamerasRing(nviews, npoints, config);
+
+    // Translate the input dataset to a SfMData scene
+    const SfMData sfmData = getInputScene(d, config, EINTRINSIC::PINHOLE_CAMERA, EDISTORTION::DISTORTION_RADIALK3);
+
+    // Add a tiny noise in 2D observations to make data more realistic
+    std::normal_distribution<double> distribution(0.0, 0.5);
+
+    // Configure the featuresPerView & the matches_provider from the synthetic dataset
+    feature::FeaturesPerView featuresPerView;
+    generateSyntheticFeatures(featuresPerView, feature::EImageDescriberType::UNKNOWN, sfmData, distribution);
+
+    matching::PairwiseMatches pairwiseMatches;
+    generateSyntheticMatches(pairwiseMatches, sfmData, feature::EImageDescriberType::UNKNOWN);
+
+    // Reconstruct the scene and list the views in the order their resection appears in the report
+    const auto reconstruct = [&](int nbThreads) {
+        // Remove poses and structure
+        SfMData sfmData2 = sfmData;
+        sfmData2.getPoses().clear();
+        sfmData2.getLandmarks().clear();
+
+        sfmData2.getIntrinsics().emplace(1, std::shared_ptr<IntrinsicBase>(sfmData.getIntrinsics().at(0)->clone()));
+        for (IndexT viewId = 2; viewId < nviews; ++viewId)
+        {
+            sfmData2.getViews().at(viewId)->setIntrinsicId(1);
+        }
+
+        ReconstructionEngine_sequentialSfM::Params sfmParams;
+        sfmParams.userInitialImagePair = Pair(0, 1);
+        sfmParams.lockAllIntrinsics = true;
+        sfmParams.nbFirstUnstableCameras = 0;
+
+        const std::string reportFile = "./Resection_Report.html";
+        ReconstructionEngine_sequentialSfM sfmEngine(sfmData2, sfmParams, "./", reportFile);
+        sfmEngine.setFeatures(&featuresPerView);
+        sfmEngine.setMatches(&pairwiseMatches);
+
+        omp_set_num_threads(nbThreads);
+        BOOST_CHECK(sfmEngine.process());
+        BOOST_CHECK_EQUAL(sfmEngine.getSfMData().getPoses().size(), nviews);
+        BOOST_CHECK_EQUAL(sfmEngine.getSfMData().getLandmarks().size(), npoints);
+
+        std::ifstream report(reportFile);
+        const std::string content{std::istreambuf_iterator<char>(report), std::istreambuf_iterator<char>()};
+        const std::regex header("Robust resection of view ([0-9]+)");
+
+        std::vector<std::string> viewIds;
+        for (std::sregex_iterator it(content.begin(), content.end(), header); it != std::sregex_iterator(); ++it)
+        {
+            viewIds.push_back((*it)[1]);
+        }
+        return viewIds;
+    };
+
+    const int nbDefaultThreads = omp_get_max_threads();
+    const std::vector<std::string> serial = reconstruct(1);
+    const std::vector<std::string> parallel = reconstruct(8);
+    omp_set_num_threads(nbDefaultThreads);
+
+    BOOST_CHECK_EQUAL(serial.size(), nviews - 2);
+    BOOST_CHECK_EQUAL_COLLECTIONS(parallel.begin(), parallel.end(), serial.begin(), serial.end());
 }
