@@ -12,8 +12,6 @@
 #include <aliceVision/lensCorrectionProfile/lcp.hpp>
 #include <aliceVision/sfmData/ExposureSetting.hpp>
 #include <aliceVision/sfmData/exif.hpp>
-#include <aliceVision/sensorDB/Datasheet.hpp>
-#include <aliceVision/camera/IntrinsicInitMode.hpp>
 
 #include <regex>
 
@@ -576,23 +574,6 @@ class ImageInfo
         addMetadata("AliceVision:CARedGreenParam3", std::to_string(lensParam.ChromaticRedGreenParams.RadialDistortParam3));
         addMetadata("AliceVision:CARedGreenScaleFactor", std::to_string(lensParam.ChromaticRedGreenParams.ScaleFactor));
     }
-
-    /**
-     * @brief Get sensor size by combining info in metadata and in sensor database
-     * @param[in] sensorDatabase The sensor database
-     * @param[out] sensorWidth The sensor width
-     * @param[out] sensorHeight The sensor height
-     * @param[out] focalLengthmm The focal length
-     * @param[out] intrinsicInitMode The intrinsic init mode
-     * @param[in] verbose Enable verbosity
-     * @return An Error or Warning code: 1 - Unknown sensor, 2 - No metadata, 3 - Unsure sensor, 4 - Computation from 35mm Focal
-     */
-    int getSensorSize(const std::vector<sensorDB::Datasheet>& sensorDatabase,
-                      double& sensorWidth,
-                      double& sensorHeight,
-                      double& focalLengthmm,
-                      camera::EInitMode& intrinsicInitMode,
-                      bool verbose = false);
 
   private:
     /// image path on disk
