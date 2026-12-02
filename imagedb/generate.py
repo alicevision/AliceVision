@@ -362,6 +362,16 @@ def build_exif_folder():
     jpeg(f / "portrait_canon.jpg", size=(12, 16), Make="Canon", Model="Canon EOS 5D", FocalLength=50)
 
 
+def build_portrait_folder():
+    """Landscape and portrait images of one phone (make/model not in sensors.db): sensor from the 35mm equivalent."""
+    f = DATA / "folders" / "portrait"
+    phone = dict(Make="Phone", Model="P35", FocalLengthIn35mmFilm=26)
+    jpeg(f / "phone_landscape.jpg", DateTimeOriginal="2024:03:01 10:00:00", FocalLength=4.25, **phone)
+    jpeg(f / "phone_portrait.jpg", size=(12, 16), DateTimeOriginal="2024:03:01 10:00:01", FocalLength=4.25, **phone)
+    jpeg(f / "only35_landscape.jpg", DateTimeOriginal="2024:03:01 10:00:02", **phone)
+    jpeg(f / "only35_portrait.jpg", size=(12, 16), DateTimeOriginal="2024:03:01 10:00:03", **phone)
+
+
 def build_listing_folders():
     copy("img/base.jpg", "folders/nested/a.jpg")
     copy("img/base.jpg", "folders/nested/sub/b.jpg")
@@ -585,6 +595,8 @@ def declare_cases():
          folder="folders/exif",
          log=["Resized image detected", "slightly different", "Sensor width doesn't exist",
               "no serial number"])
+    case("portrait_35mm", ["S14"], folder="folders/portrait", args=single,
+         note="landscape and portrait images of one camera: the sensor width is the long side")
     case("exif_folder_fov", ["G1", "S12"], folder="folders/exif", args=["--defaultFieldOfView", "60"])
     case("exif_folder_focal", ["G1"], folder="folders/exif", args=["--defaultFocalLength", "8"])
     case("exif_folder_wide_fov", ["G6", "G8", "G13"], folder="folders/exif", args=["--defaultFieldOfView", "120"])
@@ -879,6 +891,7 @@ def main():
     DATA.mkdir()
     build_images()
     build_exif_folder()
+    build_portrait_folder()
     build_listing_folders()
     build_rig_folders()
     build_posegroup_folders()
