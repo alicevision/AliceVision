@@ -206,6 +206,46 @@ class ImageInfo
     double getMetadataFocalLength() const;
 
     /**
+     * @brief Get the corresponding "FocalLengthIn35mmFilm" metadata value (Sony fallback: LensZoom35mmStillCameraEquivalent)
+     * @return the metadata value in mm or -1 if no corresponding value
+     */
+    double getMetadataFocalLengthIn35mm() const;
+
+    /**
+     * @brief Get the corresponding "ImageSensorEffectiveWidth" metadata value (Sony)
+     * @return the metadata value in micrometers or -1 if no corresponding value
+     */
+    double getMetadataSensorEffectiveWidth() const { return getDoubleMetadata({"ImageSensorEffectiveWidth"}); }
+
+    /**
+     * @brief Get the corresponding "ImageSensorEffectiveHeight" metadata value (Sony)
+     *        Also accepts the "ImageSensorEffectiveHeight " spelling (trailing space) read by previous versions.
+     * @return the metadata value in micrometers or -1 if no corresponding value
+     */
+    double getMetadataSensorEffectiveHeight() const
+    {
+        return getDoubleMetadata({"ImageSensorEffectiveHeight", "ImageSensorEffectiveHeight "});
+    }
+
+    /**
+     * @brief Get the corresponding "PixelAspectRatio" metadata value
+     * @return the metadata value or -1 if no corresponding value
+     */
+    double getMetadataPixelAspectRatio() const { return getDoubleMetadata({"PixelAspectRatio"}); }
+
+    /**
+     * @brief Get the corresponding "PixelXDimension" metadata value
+     * @return the metadata value or -1 if no corresponding value
+     */
+    int getMetadataPixelXDimension() const { return getIntMetadata({"Exif:PixelXDimension", "PixelXDimension"}); }
+
+    /**
+     * @brief Get the corresponding "PixelYDimension" metadata value
+     * @return the metadata value or -1 if no corresponding value
+     */
+    int getMetadataPixelYDimension() const { return getIntMetadata({"Exif:PixelYDimension", "PixelYDimension"}); }
+
+    /**
      * @brief Get the corresponding "ExposureTime" (shutter) metadata value
      * @return the metadata value float or -1 if no corresponding value
      */
