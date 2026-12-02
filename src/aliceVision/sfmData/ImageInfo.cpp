@@ -182,6 +182,21 @@ Vec3 ImageInfo::getGpsPositionWGS84FromMetadata() const
     return {lat, lon, alt};
 }
 
+double ImageInfo::getMetadataFocalLengthIn35mm() const
+{
+    double focalIn35mm = getDoubleMetadata({"Exif:FocalLengthIn35mmFilm", "FocalLengthIn35mmFilm"});
+    if (focalIn35mm == -1)
+    {
+        // Sony metadata: the 35mm focal length equivalent is provided in meters.
+        const double sonyFocal = getDoubleMetadata({"LensZoom35mmStillCameraEquivalent"});
+        if (sonyFocal != -1)
+        {
+            focalIn35mm = sonyFocal * 1000;
+        }
+    }
+    return focalIn35mm;
+}
+
 int ImageInfo::getSensorSize(const std::vector<sensorDB::Datasheet>& sensorDatabase,
                              double& sensorWidth,
                              double& sensorHeight,
