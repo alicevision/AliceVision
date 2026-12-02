@@ -63,7 +63,7 @@
    "scaleLocked": "false",
    "sensorHeight": "27",
    "sensorWidth": "36",
-   "serialNumber": "S1",
+   "serialNumber": "S1_",
    "type": "pinhole",
    "undistortionOffset": [
     "0",

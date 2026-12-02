@@ -719,9 +719,10 @@ def declare_cases():
     case("sfm_missing_image", ["B2"], sfm_file="sfm/missing_image.sfm", expect="abort",
          log=["Can't find/open image file"])
     case("sfm_malformed_json", ["L3"], sfm_file="sfm/malformed_json.sfm", expect="abort", log=["No such node"])
-    case("sfm_bad_pixel_dimension", ["G2", "UID"], sfm_file="sfm/bad_pixel_dimension.sfm", expect="abort",
-         log=["stoi"],
-         note="std::stoi on a non-numeric PixelXDimension throws (uid.cpp / viewIO.cpp)")
+    case("sfm_bad_pixel_dimension", ["G2", "UID"], sfm_file="sfm/bad_pixel_dimension.sfm", expect="fail",
+         log=["At least two images should have an initialized intrinsic"],
+         note="a non-numeric PixelXDimension is treated as absent (it used to throw in std::stoi): "
+              "the only view with a focal is not enough without --allowSingleView")
     case("sfm_negative_sensor", ["S12"], sfm_file="sfm/negative_sensor.sfm")
 
     # --- 7. camera model and distortion options ----------------------------------------------------------------------

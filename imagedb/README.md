@@ -9,6 +9,15 @@ Two uses:
 - **regression harness** for a refactoring of camera initialization: every output must match the reference, or
   differ in a way that is explained (then re-record with `--update`).
 
+References re-recorded on 2026-12-02 for the cameraInit pipeline (`src/aliceVision/cameraInit/`, v2); see the
+expected differences #2, #4, #5, #7, #8, #9, #10, #15, #16, #17, #18, #19, #20 of the design and the accepted rulings
+R3 (no focal: fx = fy = -1 px), R15 (sensor database width <= 0 ignored), RF2/RF3 (empty, non-numeric or non-positive
+metadata treated as absent), RF5 (input intrinsic without a valid focal rebuilt, id kept). The fisheye heuristic
+only uses `--defaultFieldOfView > 100`; every GoPro image (make "GoPro") is fisheye with the GoPro coefficients
+(`ModelGoPro`), unless an LCP profile or a user camera model applies: `folders/exif/gopro_fisheye.jpg` stays fisheye
+(it was fisheye before only because of the `36 * focal_mm < 18` rule, its focal being 0.4 mm), and the GoPro views of
+`aliases` and `model_distortion_only` (focal ~3 mm, radialk3 before) become fisheye.
+
 ## Files
 
 | Path | What |
@@ -74,7 +83,8 @@ would pick the middle view at random.
 
 ## Branch map
 
-Ids used in `cases.json` (`covers`). Line numbers are those of develop @ `21af5486f`.
+Ids used in `cases.json` (`covers`). Intrinsic initialization (I, S, FL, MD, LC, G, N, W1-W2) is done by the
+pipeline in `src/aliceVision/cameraInit/` (classes named below); the other line numbers are those of develop @ `21af5486f`.
 
 | Id | Code | Branch |
 |---|---|---|
@@ -84,17 +94,19 @@ Ids used in `cases.json` (`covers`). Line numbers are those of develop @ `21af54
 | UID | `uid.cpp` | image unique id, serials, folder fallback, original date, `imageCounter`, file time, EXIF dimensions |
 | R1-R7, F1, P1-P3, X1 | `main_cameraInit.cpp` 433-490, 760-851, 927 | rig detection (`rig/<n>/`), invalid rig folders, sub-pose gaps, unequal counts, frame ids from file stems, `ps_`/`hdr_` pose groups (ambient view, median timestamp), duplicate frame ids |
 | D1-D9, C1 | `main_cameraInit.cpp` 506-562, 795-806, `dcp.cpp` | raw detection, DCP interpretations, database missing/empty/no match, cache, 1 or 2 illuminants, forward and calibration matrices, invalid profiles, optional DCP tags, every illuminant value |
-| I1-I2 | `main_cameraInit.cpp` 565-580 | intrinsic already in the input sfm: kept, or rebuilt (focal 0 / not pinhole) |
-| S1-S14 | `ImageInfo.cpp` `getSensorSize` | database hit / inexact hit / miss, 35mm keys (classic and Sony), width from diagonal, focal from 35mm, Sony effective size (and its trailing-space height key), unknown sensor, no metadata, 36 mm default, portrait ratio, 35mm sensor estimation on portrait images (`folders/portrait`) |
-| FL1-FL5 | `ImageInfo.cpp` `getMetadataFocalLength` | generic keys, Sony meters, sentinel values, DJI lists, ARRI nominal focal |
+| I1-I2 | `IntrinsicInitializer` | intrinsic already in the input sfm: kept (`IntrinsicScaleOffset` with focal > 0), or rebuilt keeping its id |
+| S1-S14 | `sensor/SensorSources` (`SensorProvided`, `SensorFromDatabase`, `SensorSonyEffective`, `SensorFrom35mmWithFocal`, `SensorFullFrameGuess`, `SensorDefault36`, `finalizeSensor`), `ImageInfo` getters | database hit / inexact hit / miss, 35mm keys (classic and Sony), width from diagonal, focal from 35mm, Sony effective size (and its trailing-space height key), unknown sensor, no metadata, 36 mm default, portrait ratio, 35mm sensor estimation on portrait images (`folders/portrait`) |
+| FL1-FL5 | `ImageInfo.cpp` `getMetadataFocalLength` (read by `focal/FocalSources`) | generic keys, Sony meters, sentinel values, DJI lists, ARRI nominal focal |
 | MD | `ImageInfo.cpp/.hpp` | alternative metadata key spellings, `ApertureValue` when `FNumber` is not numeric |
-| LC1-LC14 | `main_cameraInit.cpp` 611-650, `lcp.cpp` | LCP folder walk, single profile, search by make/model/lens/lens id, caches, camera/lens/lens id/raw profile matching, broken XML, no geometry, interpolation in focal and aperture, vignetting and chromatic metadata |
-| G1-G16 | `viewIO.cpp` `getViewIntrinsic` | default focal/FOV, resized/rotated EXIF dimensions, missing focal, init mode, pixel aspect ratio, fisheye heuristic, LCP model, user camera/distortion models, GoPro presets, LCP coefficients, `Make == "Custom"` |
-| N1-N9 | `main_cameraInit.cpp` 666-756 | serial number from body/lens serial, folder/image/global fallback, make/model suffix, rig suffix, `_FocalLengthMM_` suffix, intrinsic id hash, initialized count |
-| W1-W4 | `main_cameraInit.cpp` 856-950, `sfmDataIO.cpp` | warning lists, not enough initialized views, image set vs sequence, output formats (sfm, json, ply, baf, abc, usda) and invalid extension |
+| LC1-LC14 | `lens/LensSources` (`LcpProvider`, `LensFromLcp`), `IntrinsicInitializer` (vignetting/CA metadata), `lcp.cpp` | LCP folder walk, single profile, search by make/model/lens/lens id, caches, camera/lens/lens id/raw profile matching, broken XML, no geometry, interpolation in focal and aperture, vignetting and chromatic metadata |
+| G1-G16 | `focal/FocalSources` (`FocalProvided`, `FocalFromExif`, `FocalFrom35mm`, `FocalFromUserFov`, `FocalFromUserFocal`), `model/ModelSources` (`ModelFromLcp`, `ModelUserDefault`, `ModelFisheyeFov`, `ModelPinholeRadialK3`), `distortion/DistortionSources` (`DistortionGoPro`, `DistortionFromLcp`, `DistortionZero`), `IntrinsicBuilder` | default focal/FOV, resized/rotated EXIF dimensions, missing focal, init mode, pixel aspect ratio, fisheye heuristic, LCP model, user camera/distortion models, GoPro presets, LCP coefficients, `Make == "Custom"` |
+| N1-N9 | `serial/SerialSources` (`SerialBodyLens`, `SerialFallback`), `GroupingKey`, `Report` | serial number from body/lens serial, folder/image/global fallback, make/model suffix, rig suffix, intrinsic id hash (no `_FocalLengthMM_` suffix any more), initialized count |
+| W1-W4 | `Report` (`logWarnings`, `initializedViewCount`), `main_cameraInit.cpp`, `sfmDataIO.cpp` | warning lists, not enough initialized views, image set vs sequence, output formats (sfm, json, ply, baf, abc, usda) and invalid extension |
 
 ## Coverage
 
+Measured on develop @ `21af5486f`, before the cameraInit pipeline (not re-measured since: the `getSensorSize`,
+`getViewIntrinsic` and `main_cameraInit.cpp` intrinsic lines below no longer exist).
 Measured with a separate Debug build compiled with `--coverage`, after running all the cases, with gcovr 7.2
 (`--exclude-throw-branches --exclude-unreachable-branches`). Scope: the functions executed by cameraInit in
 `main_cameraInit.cpp`, `viewIO.cpp`, `ImageInfo.cpp/.hpp`, `uid.cpp`, `parseDatabase.cpp`, `Datasheet.cpp`, `lcp.cpp`,

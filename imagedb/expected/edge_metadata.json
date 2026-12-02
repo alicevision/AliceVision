@@ -48,21 +48,21 @@
     "0"
    ],
    "distortionType": "radialk3",
-   "focalLength": "-1",
+   "focalLength": "50",
    "height": "12",
-   "initialFocalLength": "-1",
-   "initializationMode": "unknown",
+   "initialFocalLength": "50",
+   "initializationMode": "estimated",
    "locked": "false",
    "offsetLocked": "false",
-   "pixelRatio": "0.44444444444444442",
+   "pixelRatio": "1",
    "pixelRatioLocked": "true",
    "principalPoint": [
     "0",
     "0"
    ],
    "scaleLocked": "false",
-   "sensorHeight": "27",
-   "sensorWidth": "36",
+   "sensorHeight": "25.959969183340725",
+   "sensorWidth": "34.6132922444543",
    "serialNumber": "{DATA}/img_Negative_Two",
    "type": "pinhole",
    "undistortionOffset": [
@@ -116,13 +116,13 @@
     "0"
    ],
    "distortionType": "radialk3",
-   "focalLength": "-1",
+   "focalLength": "-2.2374999999999998",
    "height": "12",
    "initialFocalLength": "-1",
    "initializationMode": "unknown",
    "locked": "false",
    "offsetLocked": "false",
-   "pixelRatio": "0.44692737430167601",
+   "pixelRatio": "1",
    "pixelRatioLocked": "true",
    "principalPoint": [
     "0",
@@ -195,7 +195,6 @@
    "imageGroup": "{DATA}/img/base.jpg#0001",
    "intrinsic": "{DATA}/img/base.jpg#0002",
    "metadata": {
-    "AliceVision:SensorWidth": "-2.000000",
     "Exif:FocalLengthIn35mmFilm": "50",
     "Make": "Negative",
     "Model": "Two"

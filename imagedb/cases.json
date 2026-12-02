@@ -1874,15 +1874,15 @@
    "--input",
    "{DATA}/sfm/bad_pixel_dimension.sfm"
   ],
-  "expect": "abort",
+  "expect": "fail",
   "log": [
-   "stoi"
+   "At least two images should have an initialized intrinsic"
   ],
   "sensorDb": "sensors.db",
   "env": {
    "OMP_NUM_THREADS": "1"
   },
-  "note": "std::stoi on a non-numeric PixelXDimension throws (uid.cpp / viewIO.cpp)",
+  "note": "a non-numeric PixelXDimension is treated as absent (it used to throw in std::stoi): the only view with a focal is not enough without --allowSingleView",
   "platform": null,
   "defaultOutput": true
  },
