@@ -16,6 +16,7 @@ alicevision_add_library(aliceVision_keyframe
         aliceVision_sfmDataIO
         OpenImageIO::OpenImageIO
     PRIVATE_LINKS
+        aliceVision_cameraInitPipeline
         aliceVision_sensorDB
         aliceVision_system
 )
