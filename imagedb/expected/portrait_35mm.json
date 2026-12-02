@@ -14,9 +14,9 @@
     "0"
    ],
    "distortionType": "radialk3",
-   "focalLength": "24.998488843216997",
+   "focalLength": "26",
    "height": "12",
-   "initialFocalLength": "24.998488843216997",
+   "initialFocalLength": "26",
    "initializationMode": "estimated",
    "locked": "false",
    "offsetLocked": "false",
@@ -48,9 +48,9 @@
     "0"
    ],
    "distortionType": "radialk3",
-   "focalLength": "18.748866632412746",
+   "focalLength": "26",
    "height": "16",
-   "initialFocalLength": "18.748866632412746",
+   "initialFocalLength": "26",
    "initializationMode": "estimated",
    "locked": "false",
    "offsetLocked": "false",
@@ -61,8 +61,8 @@
     "0"
    ],
    "scaleLocked": "false",
-   "sensorHeight": "19.469976887505545",
-   "sensorWidth": "25.959969183340725",
+   "sensorHeight": "25.959969183340725",
+   "sensorWidth": "34.6132922444543",
    "serialNumber": "{DATA}/folders/portrait_Phone_P35",
    "type": "pinhole",
    "undistortionOffset": [
@@ -129,8 +129,8 @@
     "0"
    ],
    "scaleLocked": "false",
-   "sensorHeight": "3.1825923758422521",
-   "sensorWidth": "4.2434565011230028",
+   "sensorHeight": "4.2434565011230037",
+   "sensorWidth": "5.6579420014973376",
    "serialNumber": "{DATA}/folders/portrait_Phone_P35",
    "type": "pinhole",
    "undistortionOffset": [
@@ -192,7 +192,7 @@
    "imageGroup": "{DATA}/folders/portrait/only35_landscape.jpg",
    "intrinsic": "{DATA}/folders/portrait/phone_portrait.jpg",
    "metadata": {
-    "AliceVision:SensorWidthEstimation": "4.243457",
+    "AliceVision:SensorWidthEstimation": "5.657942",
     "Exif:DateTimeOriginal": "2024:03:01 10:00:01",
     "Exif:FocalLength": "4.25",
     "Exif:FocalLengthIn35mmFilm": "26",

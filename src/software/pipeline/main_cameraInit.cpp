@@ -5,6 +5,8 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file,
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
+#include <aliceVision/cameraInit/IntrinsicInitializer.hpp>
+#include <aliceVision/cameraInit/Report.hpp>
 #include <aliceVision/sfmData/SfMData.hpp>
 #include <aliceVision/sfmData/uid.hpp>
 #include <aliceVision/sfmDataIO/jsonIO.hpp>
@@ -17,7 +19,6 @@
 #include <aliceVision/cmdline/cmdline.hpp>
 #include <aliceVision/image/io.cpp>
 #include <aliceVision/image/dcp.hpp>
-#include <aliceVision/camera/Pinhole.hpp>
 #include <aliceVision/sfmData/ImageGroup.hpp>
 
 #include <boost/atomic/atomic_ref.hpp>
@@ -41,11 +42,12 @@
 
 // These constants define the current software version.
 // They must be updated when the command line is changed.
-#define ALICEVISION_SOFTWARE_VERSION_MAJOR 12
+#define ALICEVISION_SOFTWARE_VERSION_MAJOR 13
 #define ALICEVISION_SOFTWARE_VERSION_MINOR 1
 
 using namespace aliceVision;
 using namespace aliceVision::sfmDataIO;
+using aliceVision::cameraInit::EGroupCameraFallback;
 
 namespace po = boost::program_options;
 namespace fs = std::filesystem;
@@ -91,47 +93,6 @@ bool listFiles(const fs::path& folderOrFile, const std::vector<std::string>& ext
     }
     ALICEVISION_LOG_ERROR("'" << folderOrFile << "' is not a valid folder or file path.");
     return false;
-}
-
-enum class EGroupCameraFallback
-{
-    GLOBAL,
-    FOLDER,
-    IMAGE
-};
-
-inline std::string EGroupCameraFallback_enumToString(EGroupCameraFallback strategy)
-{
-    switch (strategy)
-    {
-        case EGroupCameraFallback::GLOBAL:
-            return "global";
-        case EGroupCameraFallback::FOLDER:
-            return "folder";
-        case EGroupCameraFallback::IMAGE:
-            return "image";
-    }
-    throw std::out_of_range("Invalid GroupCameraFallback type Enum: " + std::to_string(int(strategy)));
-}
-
-inline EGroupCameraFallback EGroupCameraFallback_stringToEnum(const std::string& strategy)
-{
-    if (strategy == "global")
-        return EGroupCameraFallback::GLOBAL;
-    if (strategy == "folder")
-        return EGroupCameraFallback::FOLDER;
-    if (strategy == "image")
-        return EGroupCameraFallback::IMAGE;
-    throw std::out_of_range("Invalid GroupCameraFallback type string " + strategy);
-}
-
-inline std::ostream& operator<<(std::ostream& os, EGroupCameraFallback s) { return os << EGroupCameraFallback_enumToString(s); }
-
-inline std::istream& operator>>(std::istream& in, EGroupCameraFallback& s)
-{
-    std::string token(std::istreambuf_iterator<char>(in), {});
-    s = EGroupCameraFallback_stringToEnum(token);
-    return in;
 }
 
 bool rigHasUniqueFrameIds(const sfmData::SfMData& sfmData)
@@ -319,6 +280,12 @@ int aliceVision_main(int argc, char** argv)
         return EXIT_FAILURE;
     }
 
+    if (defaultFieldOfView >= 180.0)
+    {
+        ALICEVISION_LOG_ERROR("Default field of view needs to be below 180 degrees: " << defaultFieldOfView);
+        return EXIT_FAILURE;
+    }
+
     if (defaultFocalRatio <= 0.0)
     {
         ALICEVISION_LOG_ERROR("Focal Ratio needs to be a positive value: " << defaultFocalRatio);
@@ -358,27 +325,9 @@ int aliceVision_main(int argc, char** argv)
         return EXIT_FAILURE;
     }
 
-    // use current time as seed for random generator for intrinsic Id without metadata
-    std::srand(std::time(0));
-
-    std::vector<std::string> noMetadataImagePaths;                                // imagePaths
-    std::map<std::string, std::pair<double, double>> intrinsicsSetFromFocal35mm;  // key imagePath value (sensor width, focal length)
-    std::vector<std::string> missingDeviceUID;
-    std::map<std::pair<std::string, std::string>, std::string> unknownSensors;  // key (make,model), value (first imagePath)
-    std::map<std::pair<std::string, std::string>, std::pair<std::string, aliceVision::sensorDB::Datasheet>>
-      unsureSensors;                                            // key (make,model), value (first imagePath,datasheet)
     std::map<IndexT, std::map<int, std::size_t>> detectedRigs;  // key rigId, value (subPoseId, nbPose)
 
     sfmData::SfMData sfmData;
-
-    // number of views with an initialized intrinsic
-    std::size_t completeViewCount = 0;
-    // number of views with LCP data used to initialize intrinsics
-    std::size_t lcpGeometryViewCount = 0;
-    // number of views with LCP data used to add vignetting params in metadata
-    std::size_t lcpVignettingViewCount = 0;
-    // number of views with LCP data used to add chromatic aberration params in metadata
-    std::size_t lcpChromaticViewCount = 0;
 
     // load known information
     if (imageFolder.empty())
@@ -442,6 +391,24 @@ int aliceVision_main(int argc, char** argv)
         ALICEVISION_LOG_INFO(lcpStore.size() << " profile(s) stored in the LCP database.");
     }
 
+    cameraInit::Options initOptions;
+    initOptions.defaultFocalLength = defaultFocalLength;
+    initOptions.defaultFieldOfView = defaultFieldOfView;
+    initOptions.defaultFocalRatio = defaultFocalRatio;
+    initOptions.defaultOffsetX = defaultOffsetX;
+    initOptions.defaultOffsetY = defaultOffsetY;
+    initOptions.defaultCameraModel = defaultCameraModel;
+    initOptions.defaultDistortionModel = defaultDistortionModel;
+    initOptions.groupCameraFallback = groupCameraFallback;
+
+    cameraInit::Databases initDatabases;
+    initDatabases.sensors = &sensorDatabase;
+    if (!lensCorrectionProfileInfo.empty())
+        initDatabases.lcp = &lcpStore;
+
+    const cameraInit::IntrinsicInitializer initializer(initOptions, initDatabases);
+    std::vector<cameraInit::IntrinsicResult> results(sfmData.getViews().size());
+
 #pragma omp parallel for
     for (int i = 0; i < sfmData.getViews().size(); ++i)
     {
@@ -500,17 +467,6 @@ int aliceVision_main(int argc, char** argv)
             }
         }
 
-        IndexT intrinsicId = view.getIntrinsicId();
-        double sensorWidth = -1;
-        double sensorHeight = -1;
-        enum class ESensorWidthSource
-        {
-            FROM_DB,
-            FROM_METADATA_ESTIMATION,
-            UNKNOWN
-        } sensorWidthSource = ESensorWidthSource::UNKNOWN;
-
-        double focalLengthmm = view.getImage().getMetadataFocalLength();
         const std::string& make = view.getImage().getMetadataMake();
         const std::string& model = view.getImage().getMetadataModel();
         const bool hasCameraMetadata = (!make.empty() || !model.empty());
@@ -573,200 +529,15 @@ int aliceVision_main(int argc, char** argv)
             }
         }
 
-        // check if the view intrinsic is already defined
-        if (intrinsicId != UndefinedIndexT)
-        {
-            camera::IntrinsicBase* intrinsicBase = sfmData.getIntrinsicPtr(view.getIntrinsicId());
-            camera::Pinhole* intrinsic = dynamic_cast<camera::Pinhole*>(intrinsicBase);
-            if (intrinsic != nullptr)
-            {
-                if (intrinsic->getFocalLengthPixX() > 0)
-                {
-                    // the view intrinsic is initialized
-                    boost::atomic_ref<std::size_t>(completeViewCount)++;
-
-                    // don't need to build a new intrinsic
-                    continue;
-                }
-            }
-        }
-
-        camera::EInitMode intrinsicInitMode = camera::EInitMode::UNKNOWN;
-
-        int errCode = view.getImage().getSensorSize(sensorDatabase, sensorWidth, sensorHeight, focalLengthmm, intrinsicInitMode, false);
-
-        // Throw a warning at the end
-        if (errCode == 1)
-        {
-#pragma omp critical(unknownSensors)
-            unknownSensors.emplace(std::make_pair(make, model), view.getImage().getImagePath());
-        }
-        else if (errCode == 2)
-        {
-#pragma omp critical(noMetadataImagePaths)
-            noMetadataImagePaths.emplace_back(view.getImage().getImagePath());
-        }
-        else if (errCode == 3)
-        {
-            sensorDB::Datasheet datasheet;
-            sensorDB::getInfo(make, model, sensorDatabase, datasheet);
-#pragma omp critical(unsureSensors)
-            unsureSensors.emplace(std::make_pair(make, model), std::make_pair(view.getImage().getImagePath(), datasheet));
-        }
-        else if (errCode == 4)
-        {
-#pragma omp critical(intrinsicsSetFromFocal35mm)
-            intrinsicsSetFromFocal35mm.emplace(view.getImage().getImagePath(), std::make_pair(sensorWidth, focalLengthmm));
-        }
-
-        // try to find an appropriate Lens Correction Profile
-        LCPinfo* lcpData = nullptr;
-        if (lcpStore.size() == 1)
-        {
-            lcpData = lcpStore.retrieveLCP();
-        }
-        else if (!lcpStore.empty())
-        {
-            // Find an LCP file that matches the camera model and the lens model.
-            const std::string& lensModel = view.getImage().getMetadataLensModel();
-            const int lensID = view.getImage().getMetadataLensID();
-
-            if (!make.empty() && !lensModel.empty())
-            {
-#pragma omp critical(lcp)
-                lcpData = lcpStore.findLCP(make, model, lensModel, lensID, 1);
-            }
-        }
-
-        const float apertureValue = 2.f * std::log(view.getImage().getMetadataFNumber()) / std::log(2.0);
-        const float focusDistance = 0.f;
-
-        LensParam lensParam;
-        if ((lcpData != nullptr) && !(lcpData->isEmpty()))
-        {
-            lcpData->getDistortionParams(focalLengthmm, focusDistance, lensParam);
-            lcpData->getVignettingParams(focalLengthmm, apertureValue, lensParam);
-            lcpData->getChromaticParams(focalLengthmm, focusDistance, lensParam);
-        }
-
-        if (lensParam.hasVignetteParams() && !lensParam.vignParams.isEmpty)
-        {
-            view.getImage().addVignettingMetadata(lensParam);
-            ++lcpVignettingViewCount;
-        }
-
-        if (lensParam.hasChromaticParams() && !lensParam.ChromaticGreenParams.isEmpty)
-        {
-            view.getImage().addChromaticMetadata(lensParam);
-            ++lcpChromaticViewCount;
-        }
-
-        // build intrinsic
-        std::shared_ptr<camera::IntrinsicBase> intrinsicBase = getViewIntrinsic(view,
-                                                                                intrinsicInitMode,
-                                                                                focalLengthmm,
-                                                                                sensorWidth,
-                                                                                defaultFocalLength,
-                                                                                defaultFieldOfView,
-                                                                                defaultFocalRatio,
-                                                                                defaultOffsetX,
-                                                                                defaultOffsetY,
-                                                                                &lensParam,
-                                                                                defaultCameraModel,
-                                                                                defaultDistortionModel);
-
-        if (!lensParam.isEmpty())
-            ++lcpGeometryViewCount;
-
-        std::shared_ptr<camera::IntrinsicScaleOffset> intrinsic = std::dynamic_pointer_cast<camera::IntrinsicScaleOffset>(intrinsicBase);
-
-        // set initialization mode
-        intrinsic->setInitializationMode(intrinsicInitMode);
-
-        // Set sensor size
-        intrinsicBase->setSensorWidth(sensorWidth);
-        intrinsicBase->setSensorHeight(sensorHeight);
-
-        if (intrinsic && intrinsic->isValid())
-        {
-            // the view intrinsic is initialized
-            boost::atomic_ref<std::size_t>(completeViewCount)++;
-        }
-
-        // Create serial number if not already filled
-        if (intrinsic->serialNumber().empty())
-        {
-            // Create custom serial number
-            const std::string& bodySerialNumber = view.getImage().getMetadataBodySerialNumber();
-            const std::string& lensSerialNumber = view.getImage().getMetadataLensSerialNumber();
-
-            if (!bodySerialNumber.empty() || !lensSerialNumber.empty())
-            {
-                // We can identify the device based on a unique ID.
-                intrinsic->setSerialNumber(bodySerialNumber + "_" + lensSerialNumber);
-            }
-            else
-            {
-                // We have no way to identify a camera device correctly.
-#pragma omp critical(missingDeviceUID)
-                {
-                    missingDeviceUID.emplace_back(view.getImage().getImagePath());  // will throw a warning message at the end
-                }
-
-                // To avoid stopping the process, we fallback to a solution selected by the user:
-                if (groupCameraFallback == EGroupCameraFallback::FOLDER)
-                {
-                    // when we don't have a serial number, the folder will become part of the device ID.
-                    // This means that 2 images in different folder will NOT share intrinsics.
-                    intrinsic->setSerialNumber(fs::path(view.getImage().getImagePath()).parent_path().string());
-                }
-                else if (groupCameraFallback == EGroupCameraFallback::IMAGE)
-                {
-                    // if no serial number, each view will get its own camera intrinsic parameters.
-                    intrinsic->setSerialNumber(view.getImage().getImagePath());
-                }
-                else if (groupCameraFallback == EGroupCameraFallback::GLOBAL)
-                {
-                    // if no serial number, images with the same make/model/focal or no make/model/focal
-                    // will be considered as a single group of camera intrinsics.
-                }
-
-                if (!make.empty() || !model.empty())
-                {
-                    // We have no correct way to identify a camera device, we fallback on the camera make/model.
-                    // If you use multiple identical devices, they will be fused together incorrectly.
-                    intrinsic->setSerialNumber(intrinsic->serialNumber() + "_" + make + "_" + model);
-                }
-
-                if (view.isPartOfRig())
-                {
-                    // when we have no unique camera identifier, so for rig images, we ensure that each camera of the rig have different serial
-                    // numbers.
-                    intrinsic->setSerialNumber(intrinsic->serialNumber() + "_rig_" + std::to_string(view.getRigId()) + "_" +
-                                               std::to_string(view.getSubPoseId()));
-                }
-            }
-
-            // If we have not managed to initialize the focal length, we need to use the focalLength in mm
-            if (intrinsic->getScale()(0) <= 0 && focalLengthmm > 0)
-            {
-                intrinsic->setSerialNumber(intrinsic->serialNumber() + "_FocalLengthMM_" + std::to_string(focalLengthmm));
-            }
-        }
-
-        // create intrinsic id
-        // group camera that share common properties (leads to more faster & stable BA).
-        if (intrinsicId == UndefinedIndexT)
-        {
-            intrinsicId = intrinsic->hashValue();
-        }
-
-#pragma omp critical(intrinsics)
-        {
-            view.setIntrinsicId(intrinsicId);
-            sfmData.getIntrinsics().emplace(intrinsicId, intrinsicBase);
-        }
+        results[i] = initializer.initialize(view, sfmData);
     }
+
+    // insert the rebuilt intrinsics serially, in view order (same order as the loop)
+    std::vector<const sfmData::View*> viewPtrs;
+    viewPtrs.reserve(sfmData.getViews().size());
+    for (const auto& viewPair : sfmData.getViews())
+        viewPtrs.push_back(viewPair.second.get());
+    cameraInit::IntrinsicInitializer::insertIntrinsics(sfmData, viewPtrs, results);
 
     // create detected rigs structures
     if (!detectedRigs.empty())
@@ -865,69 +636,11 @@ int aliceVision_main(int argc, char** argv)
         }
     }
 
-    if (!noMetadataImagePaths.empty())
-    {
-        std::stringstream ss;
-        ss << "No metadata in image(s):\n";
-        for (const auto& imagePath : noMetadataImagePaths)
-            ss << "\t- '" << imagePath << "'\n";
-        ALICEVISION_LOG_DEBUG(ss.str());
-    }
+    cameraInit::Report::logWarnings(viewPtrs, results);
+    const cameraInit::Report::Counts counts = cameraInit::Report::counts(viewPtrs, results);
 
-    if (!missingDeviceUID.empty())
-    {
-        ALICEVISION_LOG_WARNING(
-          "Some image(s) have no serial number to identify the camera/lens device.\n"
-          "This makes it impossible to correctly group the images by device if you have used multiple identical (same model) camera devices.\n"
-          "The reconstruction will assume that only one device has been used, "
-          "so if 2 images share the same focal length approximation they will share the same internal camera parameters.\n"
-          << missingDeviceUID.size() << " image(s) are concerned.");
-        ALICEVISION_LOG_DEBUG("The following images are concerned:\n");
-        ALICEVISION_LOG_DEBUG(boost::algorithm::join(missingDeviceUID, "\n"));
-    }
-
-    if (!unsureSensors.empty())
-    {
-        ALICEVISION_LOG_WARNING("The camera found in the sensor database is slightly different for image(s):");
-        for (const auto& unsureSensor : unsureSensors)
-            ALICEVISION_LOG_WARNING("image: '" << fs::path(unsureSensor.second.first).filename().string() << "'" << std::endl
-                                               << "\t- image camera brand: " << unsureSensor.first.first << std::endl
-                                               << "\t- image camera model: " << unsureSensor.first.second << std::endl
-                                               << "\t- sensor database camera brand: " << unsureSensor.second.second._brand << std::endl
-                                               << "\t- sensor database camera model: " << unsureSensor.second.second._model << std::endl
-                                               << "\t- sensor database camera sensor width: " << unsureSensor.second.second._sensorWidth << " mm");
-        ALICEVISION_LOG_WARNING("Please check and correct camera model(s) name in the sensor database." << std::endl);
-    }
-
-    if (!unknownSensors.empty())
-    {
-        std::stringstream ss;
-        ss << "Sensor width doesn't exist in the sensor database for image(s):\n";
-        for (const auto& unknownSensor : unknownSensors)
-        {
-            ss << "\t- camera brand: " << unknownSensor.first.first << "\n"
-               << "\t- camera model: " << unknownSensor.first.second << "\n"
-               << "\t   - image: " << fs::path(unknownSensor.second).filename().string() << "\n";
-        }
-        ss << "Please add camera model(s) and sensor width(s) in the database.";
-
-        ALICEVISION_LOG_WARNING(ss.str());
-    }
-
-    if (!intrinsicsSetFromFocal35mm.empty())
-    {
-        std::stringstream ss;
-        ss << "Intrinsic(s) initialized from 'FocalLengthIn35mmFilm' exif metadata in image(s):\n";
-        for (const auto& intrinsicSetFromFocal35mm : intrinsicsSetFromFocal35mm)
-        {
-            ss << "\t- image: " << fs::path(intrinsicSetFromFocal35mm.first).filename().string() << "\n"
-               << "\t   - sensor width: " << intrinsicSetFromFocal35mm.second.first << "\n"
-               << "\t   - focal length: " << intrinsicSetFromFocal35mm.second.second << "\n";
-        }
-        ALICEVISION_LOG_DEBUG(ss.str());
-    }
-
-    if (completeViewCount < 1 || (completeViewCount < 2 && !allowSingleView))
+    const std::size_t initializedViewCount = cameraInit::Report::initializedViewCount(results);
+    if (initializedViewCount < 1 || (initializedViewCount < 2 && !allowSingleView))
     {
         ALICEVISION_LOG_ERROR(
           "At least " << std::string(allowSingleView ? "one image" : "two images") << " should have an initialized intrinsic." << std::endl
@@ -964,12 +677,12 @@ int aliceVision_main(int argc, char** argv)
 
     // print report
     ALICEVISION_LOG_INFO("CameraInit report:"
-                         << "\n\t- # Views: " << sfmData.getViews().size() << "\n\t   - # with focal length initialization (from metadata): "
-                         << completeViewCount << "\n\t   - # without metadata: " << noMetadataImagePaths.size()
+                         << "\n\t- # Views: " << sfmData.getViews().size() << "\n\t   - # with an initial focal length: "
+                         << counts.initialized << "\n\t   - # without metadata: " << counts.noMetadata
                          << "\n\t   - # with DCP color calibration (raw images only): " << viewsWithDCPMetadata
-                         << "\n\t   - # with LCP lens distortion initialization: " << lcpGeometryViewCount
-                         << "\n\t   - # with LCP vignetting calibration: " << lcpVignettingViewCount
-                         << "\n\t   - # with LCP chromatic aberration correction models: " << lcpChromaticViewCount
+                         << "\n\t   - # with LCP lens distortion initialization: " << counts.lcpGeometry
+                         << "\n\t   - # with LCP vignetting calibration: " << counts.lcpVignetting
+                         << "\n\t   - # with LCP chromatic aberration correction models: " << counts.lcpChromatic
                          << "\n\t- # Cameras Intrinsics: " << sfmData.getIntrinsics().size());
 
     return EXIT_SUCCESS;
