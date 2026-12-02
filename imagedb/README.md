@@ -1,6 +1,6 @@
 # imagedb: tiny inputs covering every code path of `aliceVision_cameraInit`
 
-110 cases run `aliceVision_cameraInit` on extra-small inputs (16x12 JPEGs, 32x24 DNGs, hand-written LCP/DCP profiles,
+111 cases run `aliceVision_cameraInit` on extra-small inputs (16x12 JPEGs, 32x24 DNGs, hand-written LCP/DCP profiles,
 `.sfm` files) and compare the result with a recorded reference. Together they execute every reachable line of the
 camera initialization code; the lines that are not executed are listed below with the reason.
 
@@ -85,7 +85,7 @@ Ids used in `cases.json` (`covers`). Line numbers are those of develop @ `21af54
 | R1-R7, F1, P1-P3, X1 | `main_cameraInit.cpp` 433-490, 760-851, 927 | rig detection (`rig/<n>/`), invalid rig folders, sub-pose gaps, unequal counts, frame ids from file stems, `ps_`/`hdr_` pose groups (ambient view, median timestamp), duplicate frame ids |
 | D1-D9, C1 | `main_cameraInit.cpp` 506-562, 795-806, `dcp.cpp` | raw detection, DCP interpretations, database missing/empty/no match, cache, 1 or 2 illuminants, forward and calibration matrices, invalid profiles, optional DCP tags, every illuminant value |
 | I1-I2 | `main_cameraInit.cpp` 565-580 | intrinsic already in the input sfm: kept, or rebuilt (focal 0 / not pinhole) |
-| S1-S13 | `ImageInfo.cpp` `getSensorSize` | database hit / inexact hit / miss, 35mm keys (classic and Sony), width from diagonal, focal from 35mm, Sony effective size (and its trailing-space height key), unknown sensor, no metadata, 36 mm default, portrait ratio |
+| S1-S14 | `ImageInfo.cpp` `getSensorSize` | database hit / inexact hit / miss, 35mm keys (classic and Sony), width from diagonal, focal from 35mm, Sony effective size (and its trailing-space height key), unknown sensor, no metadata, 36 mm default, portrait ratio, 35mm sensor estimation on portrait images (`folders/portrait`) |
 | FL1-FL5 | `ImageInfo.cpp` `getMetadataFocalLength` | generic keys, Sony meters, sentinel values, DJI lists, ARRI nominal focal |
 | MD | `ImageInfo.cpp/.hpp` | alternative metadata key spellings, `ApertureValue` when `FNumber` is not numeric |
 | LC1-LC14 | `main_cameraInit.cpp` 611-650, `lcp.cpp` | LCP folder walk, single profile, search by make/model/lens/lens id, caches, camera/lens/lens id/raw profile matching, broken XML, no geometry, interpolation in focal and aperture, vignetting and chromatic metadata |

@@ -494,6 +494,25 @@
   "defaultOutput": true
  },
  {
+  "name": "portrait_35mm",
+  "covers": [
+   "S14"
+  ],
+  "args": [
+   "--imageFolder",
+   "{DATA}/folders/portrait",
+   "--allowSingleView",
+   "1"
+  ],
+  "expect": "ok",
+  "log": [],
+  "sensorDb": "sensors.db",
+  "env": {},
+  "note": "landscape and portrait images of one camera: the sensor width is the long side",
+  "platform": null,
+  "defaultOutput": true
+ },
+ {
   "name": "exif_folder_fov",
   "covers": [
    "G1",
