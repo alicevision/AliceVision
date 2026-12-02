@@ -18,6 +18,7 @@ add_subdirectory(robustEstimation)
 add_subdirectory(sensorDB)
 add_subdirectory(sfmData)
 add_subdirectory(sfmDataIO)
+add_subdirectory(cameraInit)
 
 # SfM modules
 
