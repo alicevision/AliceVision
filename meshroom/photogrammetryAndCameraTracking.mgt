@@ -2,7 +2,11 @@
     "header": {
         "releaseVersion": "2026.1.0+develop",
         "fileVersion": "2.2",
-        "template": true
+        "template": true,
+        "templateInfo": {
+            "category": "Camera Tracking",
+            "icon": "videocam"
+        }
     },
     "nodeDescriptions": {
         "ApplyCalibration": {
@@ -1669,14 +1673,16 @@
                         "type": "ShapeList",
                         "shape": {
                             "type": "Rectangle",
-                            "name": "bbox"
+                            "name": "bbox",
+                            "keyable": true
                         }
                     },
                     "negativeBoxes": {
                         "type": "ShapeList",
                         "shape": {
                             "type": "Rectangle",
-                            "name": "bbox"
+                            "name": "bbox",
+                            "keyable": true
                         }
                     },
                     "verboseLevel": {
@@ -3561,8 +3567,8 @@
             "nodeType": "ConvertSfMFormat",
             "version": "2.0",
             "position": [
-                4802,
-                171
+                4980,
+                164
             ],
             "inputs": {
                 "input": "{SfMTransfer_1.output}",
@@ -3579,7 +3585,7 @@
             "nodeType": "CopyFiles",
             "version": "1.3",
             "position": [
-                5368,
+                5520,
                 -145
             ],
             "inputs": {
@@ -3641,8 +3647,8 @@
             "nodeType": "ExportAlembic",
             "version": "1.0",
             "position": [
-                4522.0,
-                218.0
+                4700.0,
+                211.0
             ],
             "inputs": {
                 "input": "{ExportImages_2.outputSfMData}"
@@ -3685,8 +3691,8 @@
             "nodeType": "ExportImages",
             "version": "1.1",
             "position": [
-                4316.0,
-                206.0
+                4494.0,
+                199.0
             ],
             "inputs": {
                 "input": "{IntrinsicsTransforming_2.input}",
@@ -3942,8 +3948,8 @@
             "nodeType": "IntrinsicsTransforming",
             "version": "1.1",
             "position": [
-                4116.0,
-                206.0
+                4294.0,
+                199.0
             ],
             "inputs": {
                 "input": "{SfMTransfer_1.output}"
@@ -3975,8 +3981,8 @@
             "nodeType": "MeshDecimate",
             "version": "1.0",
             "position": [
-                4164,
-                24
+                4342,
+                17
             ],
             "inputs": {
                 "input": "{MeshFiltering_2.outputMesh}",
@@ -4036,8 +4042,8 @@
             "nodeType": "ScenePreview",
             "version": "3.0",
             "position": [
-                4991,
-                150
+                5169,
+                143
             ],
             "inputs": {
                 "cameras": "{ConvertSfMFormat_1.output}",
@@ -4068,11 +4074,11 @@
             "nodeType": "SfMColorizing",
             "version": "1.0",
             "position": [
-                3663,
-                132
+                3841,
+                125
             ],
             "inputs": {
-                "input": "{SfMExpanding_3.output}"
+                "input": "{SfMExpanding_4.output}"
             },
             "internalInputs": {
                 "color": "#80766f"
@@ -4152,12 +4158,38 @@
                 "color": "#80766f"
             }
         },
+        "SfMExpanding_4": {
+            "nodeType": "SfMExpanding",
+            "version": "2.8",
+            "position": [
+                3652.0,
+                132.0
+            ],
+            "inputs": {
+                "input": "{SfMExpanding_3.output}",
+                "tracksFilename": "{SfMExpanding_3.tracksFilename}",
+                "meshFilename": "{SfMExpanding_3.meshFilename}",
+                "useLocalBA": false,
+                "useTemporalConstraint": true,
+                "nbFirstUnstableCameras": 0,
+                "maxImagesPerGroup": 0,
+                "bundleAdjustmentMaxOutliers": 5000000,
+                "minNumberOfObservationsForTriangulation": 3,
+                "minAngleForTriangulation": 1.0,
+                "minAngleForLandmark": 0.5
+            },
+            "internalInputs": {
+                "comment": "Estimate cameras parameters for the complete camera tracking sequence.",
+                "label": "Filtering",
+                "color": "#80766f"
+            }
+        },
         "SfMTransfer_1": {
             "nodeType": "SfMTransfer",
             "version": "2.2",
             "position": [
-                3903.0,
-                207.0
+                4081.0,
+                200.0
             ],
             "inputs": {
                 "input": "{ApplyCalibration_1.output}",
@@ -4264,8 +4296,8 @@
             "nodeType": "TracksMerging",
             "version": "3.0",
             "position": [
-                3273,
-                102
+                3271,
+                168
             ],
             "inputs": {
                 "inputs": [

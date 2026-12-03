@@ -2,7 +2,11 @@
     "header": {
         "releaseVersion": "2026.1.0+develop",
         "fileVersion": "2.2",
-        "template": true
+        "template": true,
+        "templateInfo": {
+            "category": "Camera Tracking",
+            "icon": "videocam"
+        }
     },
     "nodeDescriptions": {
         "ApplyCalibration": {
@@ -1596,14 +1600,16 @@
                         "type": "ShapeList",
                         "shape": {
                             "type": "Rectangle",
-                            "name": "bbox"
+                            "name": "bbox",
+                            "keyable": true
                         }
                     },
                     "negativeBoxes": {
                         "type": "ShapeList",
                         "shape": {
                             "type": "Rectangle",
-                            "name": "bbox"
+                            "name": "bbox",
+                            "keyable": true
                         }
                     },
                     "verboseLevel": {
@@ -3559,8 +3565,8 @@
             "nodeType": "ConvertDistortion",
             "version": "1.0",
             "position": [
-                3016,
-                398
+                3223,
+                394
             ],
             "inputs": {
                 "input": "{SfMColorizing_2.output}"
@@ -3573,8 +3579,8 @@
             "nodeType": "ConvertSfMFormat",
             "version": "2.0",
             "position": [
-                4585,
-                200
+                4792,
+                196
             ],
             "inputs": {
                 "input": "{SfMColorizing_2.output}",
@@ -3591,8 +3597,8 @@
             "nodeType": "CopyFiles",
             "version": "1.3",
             "position": [
-                5228,
-                100
+                5435,
+                96
             ],
             "inputs": {
                 "inputFiles": [
@@ -3608,8 +3614,8 @@
             "nodeType": "DepthMapFilter",
             "version": "4.0",
             "position": [
-                4028,
-                0
+                4235,
+                -4
             ],
             "inputs": {
                 "input": "{DepthMap_1.input}",
@@ -3623,8 +3629,8 @@
             "nodeType": "DepthMap",
             "version": "5.1",
             "position": [
-                3828,
-                0
+                4035,
+                -4
             ],
             "inputs": {
                 "input": "{ExportImages_1.input}",
@@ -3639,8 +3645,8 @@
             "nodeType": "ExportAlembic",
             "version": "1.0",
             "position": [
-                3465.0,
-                191.0
+                3672.0,
+                187.0
             ],
             "inputs": {
                 "input": "{ExportImages_2.outputSfMData}"
@@ -3653,8 +3659,8 @@
             "nodeType": "ExportDistortion",
             "version": "2.0",
             "position": [
-                3216,
-                398
+                3423,
+                394
             ],
             "inputs": {
                 "input": "{ConvertDistortion_1.output}",
@@ -3668,8 +3674,8 @@
             "nodeType": "ExportImages",
             "version": "1.1",
             "position": [
-                3630.5,
-                0.0
+                3837.5,
+                -4.0
             ],
             "inputs": {
                 "input": "{IntrinsicsTransforming_1.input}",
@@ -3684,8 +3690,8 @@
             "nodeType": "ExportImages",
             "version": "1.1",
             "position": [
-                3259.0,
-                179.0
+                3466.0,
+                175.0
             ],
             "inputs": {
                 "input": "{IntrinsicsTransforming_2.input}",
@@ -3843,8 +3849,8 @@
             "nodeType": "IntrinsicsTransforming",
             "version": "1.1",
             "position": [
-                3429.5,
-                0.0
+                3636.5,
+                -4.0
             ],
             "inputs": {
                 "input": "{SfMTriangulation_1.output}"
@@ -3857,8 +3863,8 @@
             "nodeType": "IntrinsicsTransforming",
             "version": "1.1",
             "position": [
-                3059.0,
-                179.0
+                3266.0,
+                175.0
             ],
             "inputs": {
                 "input": "{SfMColorizing_2.output}"
@@ -3890,8 +3896,8 @@
             "nodeType": "MeshDecimate",
             "version": "1.0",
             "position": [
-                4628,
-                0
+                4835,
+                -4
             ],
             "inputs": {
                 "input": "{MeshFiltering_1.outputMesh}",
@@ -3905,8 +3911,8 @@
             "nodeType": "MeshFiltering",
             "version": "3.0",
             "position": [
-                4428,
-                0
+                4635,
+                -4
             ],
             "inputs": {
                 "inputMesh": "{Meshing_1.outputMesh}",
@@ -3920,8 +3926,8 @@
             "nodeType": "Meshing",
             "version": "7.0",
             "position": [
-                4228,
-                0
+                4435,
+                -4
             ],
             "inputs": {
                 "input": "{DepthMapFilter_1.input}",
@@ -3957,8 +3963,8 @@
             "nodeType": "ScenePreview",
             "version": "3.0",
             "position": [
-                4828,
-                200
+                5035,
+                196
             ],
             "inputs": {
                 "cameras": "{ConvertSfMFormat_1.output}",
@@ -3989,8 +3995,8 @@
             "nodeType": "SfMColorizing",
             "version": "1.0",
             "position": [
-                2801.5,
-                202.0
+                3008.5,
+                198.0
             ],
             "inputs": {
                 "input": "{SfMTransform_1.output}"
@@ -4043,12 +4049,38 @@
                 "color": "#80766f"
             }
         },
+        "SfMExpanding_3": {
+            "nodeType": "SfMExpanding",
+            "version": "2.8",
+            "position": [
+                2600.0,
+                197.0
+            ],
+            "inputs": {
+                "input": "{SfMExpanding_2.output}",
+                "tracksFilename": "{SfMExpanding_2.tracksFilename}",
+                "meshFilename": "{SfMExpanding_2.meshFilename}",
+                "useLocalBA": false,
+                "useTemporalConstraint": true,
+                "nbFirstUnstableCameras": 0,
+                "maxImagesPerGroup": 0,
+                "bundleAdjustmentMaxOutliers": 5000000,
+                "minNumberOfObservationsForTriangulation": 3,
+                "minAngleForTriangulation": 1.0,
+                "minAngleForLandmark": 0.5
+            },
+            "internalInputs": {
+                "comment": "Estimate cameras parameters for the complete camera tracking sequence.",
+                "label": "Filtering",
+                "color": "#80766f"
+            }
+        },
         "SfMTransfer_1": {
             "nodeType": "SfMTransfer",
             "version": "2.2",
             "position": [
-                3016,
-                -2
+                3223,
+                -6
             ],
             "inputs": {
                 "input": "{KeyframeSelection_1.outputSfMDataKeyframes}",
@@ -4064,11 +4096,11 @@
             "nodeType": "SfMTransform",
             "version": "3.3",
             "position": [
-                2600.5,
-                201.0
+                2807.5,
+                197.0
             ],
             "inputs": {
-                "input": "{SfMExpanding_2.output}"
+                "input": "{SfMExpanding_3.output}"
             },
             "internalInputs": {
                 "color": "#80766f"
@@ -4078,8 +4110,8 @@
             "nodeType": "SfMTriangulation",
             "version": "1.1",
             "position": [
-                3216,
-                -2
+                3423,
+                -6
             ],
             "inputs": {
                 "input": "{SfMTransfer_1.output}",
@@ -4096,8 +4128,8 @@
             "nodeType": "Texturing",
             "version": "6.0",
             "position": [
-                4828,
-                0
+                5035,
+                -4
             ],
             "inputs": {
                 "input": "{Meshing_1.output}",
