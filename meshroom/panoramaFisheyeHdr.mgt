@@ -2,7 +2,11 @@
     "header": {
         "releaseVersion": "2026.1.0+develop",
         "fileVersion": "2.2",
-        "template": true
+        "template": true,
+        "templateInfo": {
+            "category": "HDR & Panorama",
+            "icon": "panorama"
+        }
     },
     "nodeDescriptions": {
         "CameraInit": {
