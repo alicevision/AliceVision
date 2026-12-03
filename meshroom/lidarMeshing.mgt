@@ -2,7 +2,11 @@
     "header": {
         "releaseVersion": "2026.1.0+develop",
         "fileVersion": "2.2",
-        "template": true
+        "template": true,
+        "templateInfo": {
+            "category": "3D Reconstruction",
+            "icon": "view_in_ar"
+        }
     },
     "nodeDescriptions": {
         "CopyFiles": {
