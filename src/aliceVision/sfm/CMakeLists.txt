@@ -145,6 +145,7 @@ alicevision_add_library(aliceVision_sfm
         Boost::boost
     PRIVATE_LINKS
         nanoflann::nanoflann
+        Boost::json
 )
 
 # Unit tests

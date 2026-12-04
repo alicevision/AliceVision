@@ -131,5 +131,28 @@ void computeObservationsLengthsPerView(const sfmData::SfMData& sfmData,
                                        std::vector<double>& nbResidualsPerViewFirstQuartile,
                                        std::vector<double>& nbResidualsPerViewThirdQuartile);
 
+/**
+ * @brief Quantile of a sorted, non-empty vector, with linear interpolation between samples
+ * @param[in] sortedValues values sorted in ascending order
+ * @param[in] fraction the fraction of the values that lie under the returned value, in [0, 1]
+ * @return the value under which the given fraction of the values is
+ */
+double quantile(const std::vector<double>& sortedValues, double fraction);
+
+/**
+ * @brief Write per-view statistics of the reconstruction in a json file.
+ *
+ * "views" lists, for each view, its frameId, the number of observed landmarks and the reprojection error
+ * (in pixels): mean, and the residuals under which lie 15.87% / 84.13% (+/- 1 sigma) and 0.135% / 99.865% (+/- 3 sigma)
+ * of the observations.
+ * "curves" and "bands" hold the same statistics along the frameIds, as read by Meshroom's Curve Editor:
+ * the reprojection error with its quantiles as envelopes, the number of observed landmarks, and whether the view is
+ * reconstructed. Each camera of a rig gets its own curves and bands. A missing value is null.
+ * @param[in] sfmData the reconstructed scene
+ * @param[in] outputFilename the output json file path
+ * @return false if the file cannot be written
+ */
+bool writeViewsStatistics(const sfmData::SfMData& sfmData, const std::string& outputFilename);
+
 }  // namespace sfm
 }  // namespace aliceVision
