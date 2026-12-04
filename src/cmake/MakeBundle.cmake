@@ -242,6 +242,26 @@ foreach(_extra_lib IN LISTS BUNDLE_EXTRA_LIBS)
     list(APPEND BUNDLE_EXTRA_LIBS_IN_BUNDLE "${_extra_lib_dest}/${_extra_lib_name}")
 endforeach()
 
+# ─── OpenImageIO Python package ──────────────────────────────────────────────
+# Shipped next to pyalicevision, so that Python code running with AliceVision (e.g. Meshroom plugins)
+# imports the very same OpenImageIO library, instead of installing another copy from PyPI.
+# OpenImageIO installs it in <prefix>/lib/pythonX.Y/site-packages/OpenImageIO: look in the dependencies'
+# lib folders (Linux) and next to their bin folder (vcpkg). Its libraries are already in the bundle.
+# On Windows its .pyd is scanned with the other extension modules below.
+
+foreach(_lookup_path IN LISTS BUNDLE_LIBS_PATHS)
+    file(GLOB _oiio_python_inits "${_lookup_path}/python3*/site-packages/OpenImageIO/__init__.py"
+                                 "${_lookup_path}/../lib/python3*/site-packages/OpenImageIO/__init__.py")
+    if(_oiio_python_inits)
+        list(GET _oiio_python_inits 0 _oiio_python_init)
+        get_filename_component(_oiio_python_dir "${_oiio_python_init}" DIRECTORY)
+        message(STATUS "  Copying OpenImageIO Python package: ${_oiio_python_dir}")
+        file(COPY "${_oiio_python_dir}" DESTINATION "${BUNDLE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}/python"
+             USE_SOURCE_PERMISSIONS PATTERN "__pycache__" EXCLUDE)
+        break()
+    endif()
+endforeach()
+
 # ─── Runtime dependencies ────────────────────────────────────────────────────
 
 if(WIN32)
