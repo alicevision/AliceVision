@@ -23,6 +23,7 @@
 #include <aliceVision/sfm/pipeline/expanding/LocalizationValidationPolicyLegacy.hpp>
 #include <aliceVision/sfm/pipeline/expanding/SfmTriangulation.hpp>
 #include <aliceVision/sfmData/MeshPointFetcher.hpp>
+#include <aliceVision/sfm/sfmStatistics.hpp>
 
 
 #include <boost/program_options.hpp>
@@ -32,7 +33,7 @@
 // These constants define the current software version.
 // They must be updated when the command line is changed.
 #define ALICEVISION_SOFTWARE_VERSION_MAJOR 2
-#define ALICEVISION_SOFTWARE_VERSION_MINOR 8
+#define ALICEVISION_SOFTWARE_VERSION_MINOR 9
 
 using namespace aliceVision;
 
@@ -47,6 +48,7 @@ int aliceVision_main(int argc, char** argv)
     std::string tracksFilename;
     std::string meshFilename;
     std::string outputSfMViewsAndPoses;
+    std::string outputStatisticsFilename;
 
     std::size_t localizerEstimatorMaxIterations = 50000;
     double localizerEstimatorError = 0.0;
@@ -88,6 +90,7 @@ int aliceVision_main(int argc, char** argv)
     po::options_description optionalParams("Optional parameters");
     optionalParams.add_options()
     ("outputViewsAndPoses", po::value<std::string>(&outputSfMViewsAndPoses)->default_value(outputSfMViewsAndPoses), "Path to the output SfMData file (with only views and poses).")
+    ("statistics", po::value<std::string>(&outputStatisticsFilename)->default_value(outputStatisticsFilename), "Path to the output json file with per-view statistics (frameId, number of observed landmarks, reprojection error).")
     ("localizerEstimatorMaxIterations", po::value<std::size_t>(&localizerEstimatorMaxIterations)->default_value(localizerEstimatorMaxIterations), "Maximum number of RANSAC iterations.")
     ("localizerEstimatorError", po::value<double>(&localizerEstimatorError)->default_value(0.0), "Reprojection error threshold (in pixels) for the localizer estimator (0 for default value according to the estimator).")
     ("enableDepthPrior", po::value<bool>(&enableDepthPrior)->default_value(enableDepthPrior),"If available in the tracks, use the depth prior.")
@@ -305,6 +308,7 @@ int aliceVision_main(int argc, char** argv)
         return EXIT_FAILURE;
     }
 
+    ALICEVISION_LOG_INFO("Writing the final SfM data to '" << sfmDataOutputFilename << "'");
     sfmDataIO::save(sfmData, sfmDataOutputFilename, sfmDataIO::ESfMData::ALL);
 
     if (!outputSfMViewsAndPoses.empty())
@@ -312,6 +316,16 @@ int aliceVision_main(int argc, char** argv)
         sfmDataIO::save(sfmData, outputSfMViewsAndPoses,
             sfmDataIO::ESfMData(sfmDataIO::VIEWS | sfmDataIO::EXTRINSICS | sfmDataIO::INTRINSICS)
         );
+    }
+
+    if (!outputStatisticsFilename.empty())
+    {
+        ALICEVISION_LOG_INFO("Writing the statistics to '" << outputStatisticsFilename << "'");
+        if (!sfm::writeViewsStatistics(sfmData, outputStatisticsFilename))
+        {
+            ALICEVISION_LOG_ERROR("The statistics file '" << outputStatisticsFilename << "' cannot be written.");
+            return EXIT_FAILURE;
+        }
     }
 
     return EXIT_SUCCESS;

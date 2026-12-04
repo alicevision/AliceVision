@@ -12,6 +12,15 @@
 #include <aliceVision/sfm/pipeline/pairwiseMatchesIO.hpp>
 #include <aliceVision/track/TracksBuilder.hpp>
 
+#include <boost/json.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <map>
+#include <string>
+#include <vector>
+
 namespace aliceVision {
 namespace sfm {
 
@@ -471,6 +480,158 @@ void computeObservationsLengthsPerView(const sfmData::SfMData& sfmData,
         nbObservationsLengthsPerViewFirstQuartile[viewIdx] = observationsLengthsStats.firstQuartile;
         nbObservationsLengthsPerViewThirdQuartile[viewIdx] = observationsLengthsStats.thirdQuartile;
     }
+}
+
+double quantile(const std::vector<double>& sortedValues, double fraction)
+{
+    const double position = fraction * static_cast<double>(sortedValues.size() - 1);
+    const std::size_t lower = static_cast<std::size_t>(std::floor(position));
+    const std::size_t upper = std::min(lower + 1, sortedValues.size() - 1);
+    const double weight = position - static_cast<double>(lower);
+    return (1.0 - weight) * sortedValues[lower] + weight * sortedValues[upper];
+}
+
+bool writeViewsStatistics(const sfmData::SfMData& sfmData, const std::string& outputFilename)
+{
+    // Collect the reprojection error of each observation, per view
+    std::map<IndexT, std::vector<double>> residualsPerView;
+    for (const auto& [landmarkId, landmark] : sfmData.getLandmarks())
+    {
+        for (const auto& [viewId, observation] : landmark.getObservations())
+        {
+            const sfmData::View& view = sfmData.getView(viewId);
+            if (!sfmData.isPoseAndIntrinsicDefined(view))
+            {
+                continue;
+            }
+
+            const geometry::Pose3 pose = sfmData.getPose(view).getTransform();
+            const camera::IntrinsicBase& intrinsic = sfmData.getIntrinsic(view.getIntrinsicId());
+            const Vec2 residual = intrinsic.residual(pose, landmark.getX().homogeneous(), observation.getCoordinates());
+            residualsPerView[viewId].push_back(residual.norm());
+        }
+    }
+
+    // Sort views by frameId, then by viewId, for a readable output
+    std::vector<std::pair<IndexT, IndexT>> frameAndViewIds;
+    for (const auto& [viewId, view] : sfmData.getViews())
+    {
+        frameAndViewIds.emplace_back(view->getFrameId(), viewId);
+    }
+    std::sort(frameAndViewIds.begin(), frameAndViewIds.end());
+
+    // Series along the frames of one camera, for the Curve Editor
+    struct CameraSeries
+    {
+        boost::json::array frames;
+        boost::json::array nbObservations;
+        boost::json::array mean;
+        boost::json::array minus1Sigma;
+        boost::json::array plus1Sigma;
+        boost::json::array minus3Sigma;
+        boost::json::array plus3Sigma;
+        boost::json::array reconstructed;
+    };
+    // Each camera of a rig gets its own series: their views share the frameIds
+    std::map<std::string, CameraSeries> cameras;
+
+    boost::json::array views;
+    for (const auto& [frameId, viewId] : frameAndViewIds)
+    {
+        const sfmData::View& view = sfmData.getView(viewId);
+        const bool isReconstructed = sfmData.isPoseAndIntrinsicDefined(view);
+
+        boost::json::object item;
+        item["viewId"] = viewId;
+        item["frameId"] = frameId;
+        item["reconstructed"] = isReconstructed;
+
+        const auto it = residualsPerView.find(viewId);
+        const std::size_t nbObservations = (it == residualsPerView.end()) ? 0 : it->second.size();
+        item["nbObservedLandmarks"] = nbObservations;
+
+        const std::string camera = view.isPartOfRig() && !view.isPoseIndependant()
+                                     ? "rig " + std::to_string(view.getRigId()) + " camera " + std::to_string(view.getSubPoseId()) + " "
+                                     : std::string();
+        CameraSeries& series = cameras[camera];
+        series.frames.push_back(frameId);
+        series.nbObservations.push_back(nbObservations);
+        series.reconstructed.push_back(isReconstructed ? "#4caf50" : "#f44336");
+
+        if (nbObservations > 0)
+        {
+            // Sorted copy, to read the quantiles
+            std::vector<double> residuals = it->second;
+            std::sort(residuals.begin(), residuals.end());
+
+            double sum = 0.0;
+            for (const double r : residuals)
+            {
+                sum += r;
+            }
+            const double mean = sum / static_cast<double>(nbObservations);
+
+            // Quantiles at the levels matching +/- 1 sigma and +/- 3 sigma of a normal distribution:
+            // the residual under which the given fraction of the observations is
+            const double minus1Sigma = quantile(residuals, 0.158655);
+            const double plus1Sigma = quantile(residuals, 0.841345);
+            const double minus3Sigma = quantile(residuals, 0.001350);
+            const double plus3Sigma = quantile(residuals, 0.998650);
+
+            boost::json::object error;
+            error["mean"] = mean;
+            error["minus1Sigma"] = minus1Sigma;
+            error["plus1Sigma"] = plus1Sigma;
+            error["minus3Sigma"] = minus3Sigma;
+            error["plus3Sigma"] = plus3Sigma;
+            item["reprojectionError"] = error;
+
+            series.mean.push_back(mean);
+            series.minus1Sigma.push_back(minus1Sigma);
+            series.plus1Sigma.push_back(plus1Sigma);
+            series.minus3Sigma.push_back(minus3Sigma);
+            series.plus3Sigma.push_back(plus3Sigma);
+        }
+        else
+        {
+            // No reprojection error for this view: a missing value
+            series.mean.push_back(nullptr);
+            series.minus1Sigma.push_back(nullptr);
+            series.plus1Sigma.push_back(nullptr);
+            series.minus3Sigma.push_back(nullptr);
+            series.plus3Sigma.push_back(nullptr);
+        }
+
+        views.push_back(item);
+    }
+
+    boost::json::array curves;
+    boost::json::array bands;
+    for (const auto& [camera, series] : cameras)
+    {
+        // Envelopes are drawn outermost first
+        boost::json::array envelopes;
+        envelopes.push_back(boost::json::object{{"lower", series.minus3Sigma}, {"upper", series.plus3Sigma}, {"opacity", 0.15}});
+        envelopes.push_back(boost::json::object{{"lower", series.minus1Sigma}, {"upper", series.plus1Sigma}, {"opacity", 0.3}});
+
+        curves.push_back(boost::json::object{
+          {"name", camera + "reprojection error (px)"}, {"x", series.frames}, {"y", series.mean}, {"envelopes", envelopes}});
+        curves.push_back(boost::json::object{{"name", camera + "observed landmarks"}, {"x", series.frames}, {"y", series.nbObservations}});
+        bands.push_back(boost::json::object{{"name", camera + "reconstructed"}, {"x", series.frames}, {"colors", series.reconstructed}});
+    }
+
+    boost::json::object root;
+    root["views"] = views;
+    root["curves"] = curves;
+    root["bands"] = bands;
+
+    std::ofstream of(outputFilename);
+    if (!of.is_open())
+    {
+        return false;
+    }
+    of << boost::json::serialize(root);
+    return of.good();
 }
 
 }  // namespace sfm
