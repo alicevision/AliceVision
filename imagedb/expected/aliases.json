@@ -29,7 +29,7 @@
    "scaleLocked": "false",
    "sensorHeight": "26.849999999999998",
    "sensorWidth": "35.799999999999997",
-   "serialNumber": "98",
+   "serialNumber": "9_8",
    "type": "pinhole",
    "undistortionOffset": [
     "0",
@@ -63,7 +63,7 @@
    "scaleLocked": "false",
    "sensorHeight": "26.849999999999998",
    "sensorWidth": "35.799999999999997",
-   "serialNumber": "7",
+   "serialNumber": "7_",
    "type": "pinhole",
    "undistortionOffset": [
     "0",
@@ -74,14 +74,15 @@
    "width": "16"
   },
   "{DATA}/img/base.jpg#0003": {
-   "distortionInitializationMode": "none",
+   "distortionInitializationMode": "estimated",
    "distortionLocked": "false",
    "distortionParams": [
-    "0",
-    "0",
-    "0"
+    "0.052400000000000002",
+    "0.0094000000000000004",
+    "-0.0037000000000000002",
+    "-0.00040000000000000002"
    ],
-   "distortionType": "radialk3",
+   "distortionType": "fisheye",
    "focalLength": "3",
    "height": "12",
    "initialFocalLength": "3",

@@ -6,6 +6,7 @@
 
 #include "KeyframeSelector.hpp"
 #include <aliceVision/sfmDataIO/viewIO.hpp>
+#include <aliceVision/cameraInit/PipelineFactory.hpp>
 #include <aliceVision/sfmData/ImageSet.hpp>
 #include <aliceVision/system/Logger.hpp>
 #include <aliceVision/utils/filesIO.hpp>
@@ -1463,7 +1464,6 @@ bool KeyframeSelector::writeSfMDataFromSequences(const std::string& mediaPath,
         if (model.empty() && !models[mediaIndex].empty())
             model = models[mediaIndex];
 
-        const double imageRatio = static_cast<double>(image.width()) / static_cast<double>(image.height());
         double sensorWidth = -1.0;
         sensorDB::Datasheet datasheet;
 
@@ -1473,7 +1473,7 @@ bool KeyframeSelector::writeSfMDataFromSequences(const std::string& mediaPath,
         }
 
         // Create the intrinsic for the view
-        auto intrinsic = createIntrinsic(*view, focalLength == -1.0 ? 0 : focalLength, sensorWidth, imageRatio, mediaIndex);
+        auto intrinsic = createIntrinsic(*view, focalLength == -1.0 ? 0 : focalLength, sensorWidth, mediaIndex);
 
         // Update intrinsics ID if this is a new one
         if (previousIntrinsic != nullptr && *previousIntrinsic != *intrinsic)
@@ -1556,34 +1556,18 @@ std::shared_ptr<sfmData::View> KeyframeSelector::createView(const std::string& i
 std::shared_ptr<camera::IntrinsicBase> KeyframeSelector::createIntrinsic(const sfmData::View& view,
                                                                          const double focalLength,
                                                                          const double sensorWidth,
-                                                                         const double imageRatio,
                                                                          const std::size_t mediaIndex)
 {
-    camera::EInitMode mode = camera::EInitMode::ESTIMATED;
-    if (sensorWidth <= 0)
-    {
-        mode = camera::EInitMode::UNKNOWN;
-    }
+    cameraInit::Options options;
+    options.providedFocalMm = focalLength;
+    options.providedSensorWidth = sensorWidth;
+    options.providedInitMode = sensorWidth > 0 ? camera::EInitMode::ESTIMATED : camera::EInitMode::UNKNOWN;
 
-    auto intrinsic = sfmDataIO::getViewIntrinsic(view, mode, focalLength, sensorWidth);
-    if (imageRatio > 1.0 && sensorWidth > -1.0)
-    {
-        intrinsic->setSensorWidth(sensorWidth);
-        intrinsic->setSensorHeight(sensorWidth / imageRatio);
-    }
-    else if (imageRatio <= 1.0 && sensorWidth > -1.0)
-    {
-        intrinsic->setSensorWidth(sensorWidth);
-        intrinsic->setSensorHeight(sensorWidth * imageRatio);
-    }
-    else
-    {
-        // Set default values for the sensor width and sensor height
-        intrinsic->setSensorWidth(36.0);
-        intrinsic->setSensorHeight(24.0);
-    }
+    const cameraInit::IntrinsicPipeline pipeline = cameraInit::PipelineFactory::createIntrinsicPipeline(options, cameraInit::Databases{});
+    const cameraInit::IntrinsicResult result = pipeline.run(view);
+    auto intrinsic = result.intrinsic;
 
-    if (intrinsic->serialNumber().empty())  // Likely to happen with video feeds
+    if (result.serialOrigin == cameraInit::ESerialOrigin::Fallback)  // No body / lens serial: likely to happen with video feeds
     {
         intrinsic->setSerialNumber(fs::path(view.getImage().getImagePath()).parent_path().string() + std::to_string(mediaIndex));
     }

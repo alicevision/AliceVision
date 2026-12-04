@@ -7,9 +7,6 @@
 #pragma once
 
 #include <aliceVision/sfmData/View.hpp>
-#include <aliceVision/camera/cameraCommon.hpp>
-#include <aliceVision/camera/IntrinsicBase.hpp>
-
 #include <aliceVision/sfmData/uid.hpp>
 
 #include <filesystem>
@@ -62,34 +59,6 @@ inline std::istream& operator>>(std::istream& in, EViewIdMethod& s)
  * @param[in] viewIdRegex Optional regex used when viewIdMethod is FILENAME
  */
 void bootstrapView(sfmData::View& view, EViewIdMethod viewIdMethod = EViewIdMethod::METADATA, const std::string& viewIdRegex = "");
-
-/**
- * @brief create an intrinsic for the given View
- * @param[in] view The given view
- * @param[in] intrinsicInitMode validity flags
- * @param[in] mmFocalLength (-1 if unknown)
- * @param[in] sensorWidth (-1 if unknown)
- * @param[in] defaultFocalLength (-1 if unknown)
- * @param[in] defaultFieldOfView (-1 if unknown)
- * @param[in] defaultFocalRatio
- * @param[in] defaultOffsetX
- * @param[in] defaultOffsetY
- * @param[in] lensParam Lens data from LCP file
- * @param[in] defaultIntrinsicType (unknown by default)
- * @return shared_ptr IntrinsicBase
- */
-std::shared_ptr<camera::IntrinsicBase> getViewIntrinsic(const sfmData::View& view,
-                                                        const camera::EInitMode intrinsicInitMode,
-                                                        double mmFocalLength = -1.0,
-                                                        double sensorWidth = -1,
-                                                        double defaultFocalLength = -1,
-                                                        double defaultFieldOfView = -1,
-                                                        double defaultFocalRatio = 1.0,
-                                                        double defaultOffsetX = 0.0,
-                                                        double defaultOffsetY = 0.0,
-                                                        LensParam* lensParam = nullptr,
-                                                        camera::EINTRINSIC defaultIntrinsicType = camera::EINTRINSIC::UNKNOWN,
-                                                        camera::EDISTORTION defaultDistortionType = camera::EDISTORTION::DISTORTION_NONE);
 
 /**
  * @brief Allows you to retrieve the files paths corresponding to a view by searching through a list of folders.

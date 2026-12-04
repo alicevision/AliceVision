@@ -65,7 +65,7 @@
    "scaleLocked": "false",
    "sensorHeight": "26.849999999999998",
    "sensorWidth": "35.799999999999997",
-   "serialNumber": "10012002",
+   "serialNumber": "1001_2002",
    "type": "pinhole",
    "undistortionOffset": [
     "0",
@@ -286,7 +286,7 @@
    "width": "16"
   },
   "{DATA}/folders/exif/gopro_fisheye.jpg": {
-   "distortionInitializationMode": "none",
+   "distortionInitializationMode": "estimated",
    "distortionLocked": "false",
    "distortionParams": [
     "0.052400000000000002",
@@ -310,7 +310,7 @@
    "scaleLocked": "false",
    "sensorHeight": "4.6275000000000004",
    "sensorWidth": "6.1699999999999999",
-   "serialNumber": "G9",
+   "serialNumber": "G9_",
    "type": "pinhole",
    "undistortionOffset": [
     "0",
@@ -345,7 +345,7 @@
    "scaleLocked": "false",
    "sensorHeight": "17.625",
    "sensorWidth": "23.5",
-   "serialNumber": "L77",
+   "serialNumber": "_L77",
    "type": "pinhole",
    "undistortionOffset": [
     "0",
@@ -400,9 +400,9 @@
     "0"
    ],
    "distortionType": "fisheye",
-   "focalLength": "26.921449523464457",
+   "focalLength": "28.000000000000004",
    "height": "12",
-   "initialFocalLength": "26.921449523464457",
+   "initialFocalLength": "28.000000000000004",
    "initializationMode": "estimated",
    "locked": "false",
    "offsetLocked": "false",

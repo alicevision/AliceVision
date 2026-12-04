@@ -1,4 +1,4 @@
-__version__ = "5.1"
+__version__ = "5.2"
 
 from meshroom.core import desc
 from meshroom.core.desc.validators import success, error
