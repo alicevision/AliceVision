@@ -2311,7 +2311,7 @@
                 "forceDetection": true
             },
             "internalInputs": {
-                "color": "#8A5560"
+                "color": "#575963"
             }
         },
         "ImageMatching_1": {
@@ -2344,7 +2344,7 @@
                 "extensionOut": "png"
             },
             "internalInputs": {
-                "color": "#8A5560"
+                "color": "#575963"
             }
         },
         "MeshFiltering_1": {
