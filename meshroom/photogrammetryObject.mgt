@@ -2213,7 +2213,10 @@
                 -28,
                 2
             ],
-            "inputs": {}
+            "inputs": {},
+            "internalInputs": {
+                "color": "#575963"
+            }
         },
         "CopyFiles_1": {
             "nodeType": "CopyFiles",
@@ -2228,6 +2231,9 @@
                     "{Texturing_1.outputMaterial}",
                     "{Texturing_1.outputTextures}"
                 ]
+            },
+            "internalInputs": {
+                "color": "#80766F"
             }
         },
         "DepthMapFilter_1": {
@@ -2240,6 +2246,9 @@
             "inputs": {
                 "input": "{DepthMap_1.input}",
                 "depthMapsFolder": "{DepthMap_1.output}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "DepthMap_1": {
@@ -2252,6 +2261,9 @@
             "inputs": {
                 "input": "{PrepareDenseScene_1.input}",
                 "imagesFolder": "{PrepareDenseScene_1.output}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "FeatureExtraction_1": {
@@ -2263,6 +2275,9 @@
             ],
             "inputs": {
                 "input": "{CameraInit_1.output}"
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "FeatureMatching_1": {
@@ -2277,6 +2292,9 @@
                 "featuresFolders": "{ImageMatching_1.featuresFolders}",
                 "imagePairsList": "{ImageMatching_1.output}",
                 "describerTypes": "{FeatureExtraction_1.describerTypes}"
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "ImageDetectionPrompt_1": {
@@ -2293,7 +2311,7 @@
                 "forceDetection": true
             },
             "internalInputs": {
-                "color": "#575963"
+                "color": "#8A5560"
             }
         },
         "ImageMatching_1": {
@@ -2308,6 +2326,9 @@
                 "featuresFolders": [
                     "{FeatureExtraction_1.output}"
                 ]
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "ImageSegmentationBox_1": {
@@ -2323,7 +2344,7 @@
                 "extensionOut": "png"
             },
             "internalInputs": {
-                "color": "#575963"
+                "color": "#8A5560"
             }
         },
         "MeshFiltering_1": {
@@ -2335,6 +2356,9 @@
             ],
             "inputs": {
                 "inputMesh": "{Meshing_1.outputMesh}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "Meshing_1": {
@@ -2347,6 +2371,9 @@
             "inputs": {
                 "input": "{DepthMapFilter_1.input}",
                 "depthMapsFolder": "{DepthMapFilter_1.output}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "PrepareDenseScene_1": {
@@ -2361,6 +2388,9 @@
                 "masksFolders": [
                     "{ImageSegmentationBox_1.output}"
                 ]
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "StructureFromMotion_1": {
@@ -2377,6 +2407,9 @@
                     "{FeatureMatching_1.output}"
                 ],
                 "describerTypes": "{FeatureMatching_1.describerTypes}"
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "Texturing_1": {
@@ -2390,6 +2423,9 @@
                 "input": "{Meshing_1.output}",
                 "imagesFolder": "{DepthMap_1.imagesFolder}",
                 "inputMesh": "{MeshFiltering_1.outputMesh}"
+            },
+            "internalInputs": {
+                "color": "#9A7448"
             }
         }
     }
