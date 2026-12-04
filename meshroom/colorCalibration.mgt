@@ -452,7 +452,10 @@
                 -309,
                 -26
             ],
-            "inputs": {}
+            "inputs": {},
+            "internalInputs": {
+                "color": "#575963"
+            }
         },
         "ColorCheckerCorrection_1": {
             "nodeType": "ColorCheckerCorrection",
@@ -466,6 +469,9 @@
                 "input": "{ColorCheckerDetection_1.input}",
                 "correctionMethod": "full",
                 "keepImageName": false
+            },
+            "internalInputs": {
+                "color": "#7A7045"
             }
         },
         "ColorCheckerDetection_1": {
@@ -477,6 +483,9 @@
             ],
             "inputs": {
                 "input": "{CameraInit_1.output}"
+            },
+            "internalInputs": {
+                "color": "#7A7045"
             }
         },
         "CopyFiles_1": {
@@ -490,6 +499,9 @@
                 "inputFiles": [
                     "{ColorCheckerCorrection_1.output}"
                 ]
+            },
+            "internalInputs": {
+                "color": "#80766F"
             }
         }
     }

@@ -496,7 +496,10 @@
                 0,
                 0
             ],
-            "inputs": {}
+            "inputs": {},
+            "internalInputs": {
+                "color": "#575963"
+            }
         },
         "CheckerboardDetection_1": {
             "nodeType": "CheckerboardDetection",
@@ -509,6 +512,9 @@
                 "input": "{CameraInit_1.output}",
                 "useNestedGrids": true,
                 "exportDebugImages": true
+            },
+            "internalInputs": {
+                "color": "#7A7045"
             }
         },
         "CopyFiles_1": {
@@ -522,6 +528,9 @@
                 "inputFiles": [
                     "{ExportDistortion_1.output}"
                 ]
+            },
+            "internalInputs": {
+                "color": "#80766F"
             }
         },
         "DistortionCalibration_1": {
@@ -534,6 +543,9 @@
             "inputs": {
                 "input": "{CheckerboardDetection_1.input}",
                 "checkerboards": "{CheckerboardDetection_1.output}"
+            },
+            "internalInputs": {
+                "color": "#7A7045"
             }
         },
         "ExportDistortion_1": {
@@ -545,6 +557,9 @@
             ],
             "inputs": {
                 "input": "{DistortionCalibration_1.output}"
+            },
+            "internalInputs": {
+                "color": "#7A7045"
             }
         }
     }

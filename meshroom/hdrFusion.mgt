@@ -674,7 +674,10 @@
                 0,
                 0
             ],
-            "inputs": {}
+            "inputs": {},
+            "internalInputs": {
+                "color": "#575963"
+            }
         },
         "CopyFiles_1": {
             "nodeType": "CopyFiles",
@@ -687,6 +690,9 @@
                 "inputFiles": [
                     "{LdrToHdrMerge_1.outputFolder}"
                 ]
+            },
+            "internalInputs": {
+                "color": "#80766F"
             }
         },
         "LdrToHdrCalibration_1": {
@@ -704,6 +710,9 @@
                 "calibrationMethod": "{LdrToHdrSampling_1.calibrationMethod}",
                 "channelQuantizationPower": "{LdrToHdrSampling_1.channelQuantizationPower}",
                 "workingColorSpace": "{LdrToHdrSampling_1.workingColorSpace}"
+            },
+            "internalInputs": {
+                "color": "#3F7A82"
             }
         },
         "LdrToHdrMerge_1": {
@@ -721,6 +730,9 @@
                 "byPass": "{LdrToHdrCalibration_1.byPass}",
                 "channelQuantizationPower": "{LdrToHdrCalibration_1.channelQuantizationPower}",
                 "workingColorSpace": "{LdrToHdrCalibration_1.workingColorSpace}"
+            },
+            "internalInputs": {
+                "color": "#3F7A82"
             }
         },
         "LdrToHdrSampling_1": {
@@ -732,6 +744,9 @@
             ],
             "inputs": {
                 "input": "{CameraInit_1.output}"
+            },
+            "internalInputs": {
+                "color": "#3F7A82"
             }
         }
     }

@@ -1870,7 +1870,10 @@
                 0,
                 0
             ],
-            "inputs": {}
+            "inputs": {},
+            "internalInputs": {
+                "color": "#575963"
+            }
         },
         "CopyFiles_1": {
             "nodeType": "CopyFiles",
@@ -1885,6 +1888,9 @@
                     "{PanoramaPostProcessing_1.outputPanoramaPreview}",
                     "{PanoramaPostProcessing_1.downscaledPanoramaLevels}"
                 ]
+            },
+            "internalInputs": {
+                "color": "#80766F"
             }
         },
         "FeatureExtraction_1": {
@@ -1901,6 +1907,9 @@
                 ],
                 "describerPreset": "high",
                 "describerQuality": "high"
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "FeatureMatching_1": {
@@ -1916,6 +1925,9 @@
                 "imagePairsList": "{ImageMatching_1.output}",
                 "describerTypes": "{FeatureExtraction_1.describerTypes}",
                 "minRequired2DMotion": 5.0
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "ImageMatching_1": {
@@ -1931,6 +1943,9 @@
                     "{FeatureExtraction_1.output}"
                 ],
                 "method": "FrustumOrVocabularyTree"
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "LdrToHdrCalibration_1": {
@@ -1948,6 +1963,9 @@
                 "calibrationMethod": "{LdrToHdrSampling_1.calibrationMethod}",
                 "channelQuantizationPower": "{LdrToHdrSampling_1.channelQuantizationPower}",
                 "workingColorSpace": "{LdrToHdrSampling_1.workingColorSpace}"
+            },
+            "internalInputs": {
+                "color": "#3F7A82"
             }
         },
         "LdrToHdrMerge_1": {
@@ -1965,6 +1983,9 @@
                 "byPass": "{LdrToHdrCalibration_1.byPass}",
                 "channelQuantizationPower": "{LdrToHdrCalibration_1.channelQuantizationPower}",
                 "workingColorSpace": "{LdrToHdrCalibration_1.workingColorSpace}"
+            },
+            "internalInputs": {
+                "color": "#3F7A82"
             }
         },
         "LdrToHdrSampling_1": {
@@ -1976,6 +1997,9 @@
             ],
             "inputs": {
                 "input": "{PanoramaPrepareImages_1.output}"
+            },
+            "internalInputs": {
+                "color": "#3F7A82"
             }
         },
         "PanoramaCompositing_1": {
@@ -1990,6 +2014,9 @@
                 "warpingFolder": "{PanoramaSeams_1.warpingFolder}",
                 "labels": "{PanoramaSeams_1.output}",
                 "useTiling": false
+            },
+            "internalInputs": {
+                "color": "#3F7A82"
             }
         },
         "PanoramaEstimation_1": {
@@ -2006,6 +2033,9 @@
                     "{FeatureMatching_1.output}"
                 ],
                 "describerTypes": "{FeatureMatching_1.describerTypes}"
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "PanoramaInit_1": {
@@ -2018,6 +2048,9 @@
             "inputs": {
                 "input": "{LdrToHdrMerge_1.outSfMData}",
                 "useFisheye": true
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "PanoramaMerging_1": {
@@ -2031,6 +2064,9 @@
                 "input": "{PanoramaCompositing_1.input}",
                 "compositingFolder": "{PanoramaCompositing_1.output}",
                 "useTiling": "{PanoramaCompositing_1.useTiling}"
+            },
+            "internalInputs": {
+                "color": "#3F7A82"
             }
         },
         "PanoramaPostProcessing_1": {
@@ -2043,6 +2079,9 @@
             "inputs": {
                 "inputPanorama": "{PanoramaMerging_1.outputPanorama}",
                 "fillHoles": true
+            },
+            "internalInputs": {
+                "color": "#3F7A82"
             }
         },
         "PanoramaPrepareImages_1": {
@@ -2054,6 +2093,9 @@
             ],
             "inputs": {
                 "input": "{CameraInit_1.output}"
+            },
+            "internalInputs": {
+                "color": "#575963"
             }
         },
         "PanoramaSeams_1": {
@@ -2066,6 +2108,9 @@
             "inputs": {
                 "input": "{PanoramaWarping_1.input}",
                 "warpingFolder": "{PanoramaWarping_1.output}"
+            },
+            "internalInputs": {
+                "color": "#3F7A82"
             }
         },
         "PanoramaWarping_1": {
@@ -2077,6 +2122,9 @@
             ],
             "inputs": {
                 "input": "{SfMTransform_1.output}"
+            },
+            "internalInputs": {
+                "color": "#3F7A82"
             }
         },
         "SfMTransform_1": {
@@ -2089,6 +2137,9 @@
             "inputs": {
                 "input": "{PanoramaEstimation_1.output}",
                 "method": "manual"
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         }
     }
