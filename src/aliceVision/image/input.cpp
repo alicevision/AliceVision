@@ -444,6 +444,165 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
     exportPixels(inBuf, format, nchannels, allocatePixels, path);
 }
 
+/**
+ * @brief Configure the LibRaw decoding of a camera raw image file from the read options.
+ * @param[in] path Raw image file path, used to read the camera neutral from its metadata.
+ * @param[in] imageReadOptions Read options.
+ * @param[in,out] configSpec Receives the LibRaw configuration attributes.
+ * @param[in,out] neutral Camera neutral, read from the metadata for the DCP raw color interpretations.
+ */
+void configureRawRead(const std::string& path,
+                      const ImageReadOptions& imageReadOptions,
+                      oiio::ImageSpec& configSpec,
+                      image::DCPProfile::Triple& neutral)
+{
+    if ((imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpLinearProcessing) ||
+        (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpMetadata))
+    {
+        oiio::ParamValueList imgMetadata = readImageMetadata(path);
+        std::string cam_mul = "";
+        if (!imgMetadata.getattribute("raw:cam_mul", cam_mul))
+        {
+            cam_mul = "{1024, 1024, 1024, 1024}";
+            ALICEVISION_LOG_WARNING(
+              "[readImage]: cam_mul metadata not available, the openImageIO version might be too old (>= 2.4.5.0 requested for dcp management).");
+        }
+
+        std::vector<float> v_mult;
+        size_t last = 1;
+        size_t next = 1;
+        while ((next = cam_mul.find(",", last)) != std::string::npos)
+        {
+            v_mult.push_back(std::stof(cam_mul.substr(last, next - last)));
+            last = next + 1;
+        }
+        v_mult.push_back(std::stof(cam_mul.substr(last, cam_mul.find("}", last) - last)));
+
+        for (int i = 0; i < 3; i++)
+        {
+            neutral[i] = v_mult[i] / v_mult[1];
+        }
+    }
+
+    ALICEVISION_LOG_TRACE("Neutral from camera = {" << neutral[0] << ", " << neutral[1] << ", " << neutral[2] << "}");
+
+    // libRAW configuration
+    // See https://openimageio.readthedocs.io/en/master/builtinplugins.html#raw-digital-camera-files
+    // and https://www.libraw.org/docs/API-datastruct-eng.html#libraw_raw_unpack_params_t for raw:balance_clamped and raw:adjust_maximum_thr
+    // behavior
+
+#if OIIO_VERSION >= (10000 * 2 + 100 * 4 + 12)  // OIIO_VERSION >= 2.4.12
+    // To disable the application of the orientation, we need the PR https://github.com/OpenImageIO/oiio/pull/3669,
+    // so we can disable the auto orientation and keep the metadata.
+    configSpec.attribute("raw:user_flip", 0);  // disable auto rotation of the image buffer but keep exif metadata orientation valid
+#endif
+
+    if (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::None)
+    {
+        if (imageReadOptions.workingColorSpace != EImageColorSpace::NO_CONVERSION)
+        {
+            ALICEVISION_THROW_ERROR("Working color space must be set to \"no_conversion\" if raw color interpretation is set to \"none\"");
+        }
+
+        float user_mul[4] = {1.f, 1.f, 1.f, 1.f};
+
+        configSpec.attribute("raw:auto_bright", 0);                                                // disable exposure correction
+        configSpec.attribute("raw:use_camera_wb", 0);                                              // no white balance correction
+        configSpec.attribute("raw:user_mul", oiio::TypeDesc(oiio::TypeDesc::FLOAT, 4), user_mul);  // no neutralization
+        configSpec.attribute("raw:use_camera_matrix", 0);                                          // do not use embedded color profile if any
+        configSpec.attribute("raw:ColorSpace", "raw");                                             // use raw data
+        configSpec.attribute("raw:HighlightMode", imageReadOptions.highlightMode);
+        configSpec.attribute("raw:balance_clamped", (imageReadOptions.highlightMode == 0) ? 1 : 0);
+        configSpec.attribute("raw:adjust_maximum_thr",
+                             static_cast<float>(1.0));  // Use libRaw default value: values above 75% of max are clamped to max.
+        configSpec.attribute("raw:Demosaic", imageReadOptions.demosaicingAlgo);
+    }
+    else if (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::LibRawNoWhiteBalancing)
+    {
+        configSpec.attribute("raw:auto_bright", imageReadOptions.rawAutoBright);       // automatic exposure correction
+        configSpec.attribute("raw:Exposure", imageReadOptions.rawExposureAdjustment);  // manual exposure adjustment
+        configSpec.attribute("raw:use_camera_wb", 0);                                  // no white balance correction
+        configSpec.attribute("raw:use_camera_matrix", 1);  // do not use embedded color profile if any, except for dng files
+        configSpec.attribute("raw:ColorSpace", "Linear");  // use linear colorspace with sRGB primaries
+        configSpec.attribute("raw:HighlightMode", imageReadOptions.highlightMode);
+        configSpec.attribute("raw:balance_clamped", (imageReadOptions.highlightMode == 0) ? 1 : 0);
+        configSpec.attribute("raw:adjust_maximum_thr",
+                             static_cast<float>(1.0));  // Use libRaw default value: values above 75% of max are clamped to max.
+        configSpec.attribute("raw:Demosaic", imageReadOptions.demosaicingAlgo);
+    }
+    else if (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::LibRawWhiteBalancing)
+    {
+        configSpec.attribute("raw:auto_bright", imageReadOptions.rawAutoBright);       // automatic exposure correction
+        configSpec.attribute("raw:Exposure", imageReadOptions.rawExposureAdjustment);  // manual exposure adjustment
+        configSpec.attribute("raw:use_camera_wb", 1);                                  // white balance correction
+        configSpec.attribute("raw:use_camera_matrix", 1);  // do not use embedded color profile if any, except for dng files
+        configSpec.attribute("raw:ColorSpace", "Linear");  // use linear colorspace with sRGB primaries
+        configSpec.attribute("raw:HighlightMode", imageReadOptions.highlightMode);
+        configSpec.attribute("raw:balance_clamped", (imageReadOptions.highlightMode == 0) ? 1 : 0);
+        configSpec.attribute("raw:adjust_maximum_thr",
+                             static_cast<float>(1.0));  // Use libRaw default value: values above 75% of max are clamped to max.
+        configSpec.attribute("raw:Demosaic", imageReadOptions.demosaicingAlgo);
+    }
+    else if (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpLinearProcessing)
+    {
+        if (imageReadOptions.colorProfileFileName.empty())
+        {
+            ALICEVISION_THROW_ERROR("A DCP color profile is required but cannot be found");
+        }
+        float user_mul[4] = {
+          static_cast<float>(neutral[0]), static_cast<float>(neutral[1]), static_cast<float>(neutral[2]), static_cast<float>(neutral[1])};
+        if (imageReadOptions.doWBAfterDemosaicing)
+        {
+            for (int i = 0; i < 4; ++i)
+            {
+                user_mul[i] = 1.0;
+            }
+        }
+        configSpec.attribute("raw:auto_bright", imageReadOptions.rawAutoBright);       // automatic exposure correction
+        configSpec.attribute("raw:Exposure", imageReadOptions.rawExposureAdjustment);  // manual exposure adjustment
+        configSpec.attribute("raw:use_camera_wb", 0);                                  // No White balance correction => user_mul is used
+        configSpec.attribute("raw:user_mul", oiio::TypeDesc(oiio::TypeDesc::FLOAT, 4), user_mul);
+        configSpec.attribute("raw:use_camera_matrix", 0);  // do not use embedded color profile if any
+        configSpec.attribute("raw:ColorSpace", "raw");
+        configSpec.attribute("raw:HighlightMode", imageReadOptions.highlightMode);
+        configSpec.attribute("raw:balance_clamped", (imageReadOptions.highlightMode == 0) ? 1 : 0);
+        configSpec.attribute("raw:adjust_maximum_thr",
+                             static_cast<float>(1.0));  // Use libRaw default value: values above 75% of max are clamped to max.
+        configSpec.attribute("raw:Demosaic", imageReadOptions.demosaicingAlgo);
+    }
+    else if (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpMetadata)
+    {
+        if (imageReadOptions.colorProfileFileName.empty())
+        {
+            ALICEVISION_THROW_ERROR("A DCP color profile is required but cannot be found");
+        }
+        float user_mul[4] = {
+          static_cast<float>(neutral[0]), static_cast<float>(neutral[1]), static_cast<float>(neutral[2]), static_cast<float>(neutral[1])};
+        if (imageReadOptions.doWBAfterDemosaicing)
+        {
+            for (int i = 0; i < 4; ++i)
+            {
+                user_mul[i] = 1.0;
+            }
+        }
+        configSpec.attribute("raw:auto_bright", 0);                                                // disable exposure correction
+        configSpec.attribute("raw:use_camera_wb", 0);                                              // no white balance correction
+        configSpec.attribute("raw:user_mul", oiio::TypeDesc(oiio::TypeDesc::FLOAT, 4), user_mul);  // no neutralization
+        configSpec.attribute("raw:use_camera_matrix", 0);                                          // do not use embedded color profile if any
+        configSpec.attribute("raw:ColorSpace", "raw");                                             // use raw data
+        configSpec.attribute("raw:HighlightMode", imageReadOptions.highlightMode);
+        configSpec.attribute("raw:balance_clamped", (imageReadOptions.highlightMode == 0) ? 1 : 0);
+        configSpec.attribute("raw:adjust_maximum_thr",
+                             static_cast<float>(1.0));  // Use libRaw default value: values above 75% of max are clamped to max.
+        configSpec.attribute("raw:Demosaic", imageReadOptions.demosaicingAlgo);
+    }
+    else
+    {
+        ALICEVISION_THROW_ERROR("[image] readImage: invalid rawColorInterpretation "
+                                << ERawColorInterpretation_enumToString(imageReadOptions.rawColorInterpretation) << ".");
+    }
+}
+
 void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, const PixelAllocator& allocatePixels, const ImageReadOptions& imageReadOptions)
 {
     ALICEVISION_LOG_DEBUG("[IO] Read Image: " << path);
@@ -457,151 +616,7 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, co
 
     if (isRawImage)
     {
-        if ((imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpLinearProcessing) ||
-            (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpMetadata))
-        {
-            oiio::ParamValueList imgMetadata = readImageMetadata(path);
-            std::string cam_mul = "";
-            if (!imgMetadata.getattribute("raw:cam_mul", cam_mul))
-            {
-                cam_mul = "{1024, 1024, 1024, 1024}";
-                ALICEVISION_LOG_WARNING(
-                  "[readImage]: cam_mul metadata not available, the openImageIO version might be too old (>= 2.4.5.0 requested for dcp management).");
-            }
-
-            std::vector<float> v_mult;
-            size_t last = 1;
-            size_t next = 1;
-            while ((next = cam_mul.find(",", last)) != std::string::npos)
-            {
-                v_mult.push_back(std::stof(cam_mul.substr(last, next - last)));
-                last = next + 1;
-            }
-            v_mult.push_back(std::stof(cam_mul.substr(last, cam_mul.find("}", last) - last)));
-
-            for (int i = 0; i < 3; i++)
-            {
-                neutral[i] = v_mult[i] / v_mult[1];
-            }
-        }
-
-        ALICEVISION_LOG_TRACE("Neutral from camera = {" << neutral[0] << ", " << neutral[1] << ", " << neutral[2] << "}");
-
-        // libRAW configuration
-        // See https://openimageio.readthedocs.io/en/master/builtinplugins.html#raw-digital-camera-files
-        // and https://www.libraw.org/docs/API-datastruct-eng.html#libraw_raw_unpack_params_t for raw:balance_clamped and raw:adjust_maximum_thr
-        // behavior
-
-#if OIIO_VERSION >= (10000 * 2 + 100 * 4 + 12)  // OIIO_VERSION >= 2.4.12
-        // To disable the application of the orientation, we need the PR https://github.com/OpenImageIO/oiio/pull/3669,
-        // so we can disable the auto orientation and keep the metadata.
-        configSpec.attribute("raw:user_flip", 0);  // disable auto rotation of the image buffer but keep exif metadata orientation valid
-#endif
-
-        if (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::None)
-        {
-            if (imageReadOptions.workingColorSpace != EImageColorSpace::NO_CONVERSION)
-            {
-                ALICEVISION_THROW_ERROR("Working color space must be set to \"no_conversion\" if raw color interpretation is set to \"none\"");
-            }
-
-            float user_mul[4] = {1.f, 1.f, 1.f, 1.f};
-
-            configSpec.attribute("raw:auto_bright", 0);                                                // disable exposure correction
-            configSpec.attribute("raw:use_camera_wb", 0);                                              // no white balance correction
-            configSpec.attribute("raw:user_mul", oiio::TypeDesc(oiio::TypeDesc::FLOAT, 4), user_mul);  // no neutralization
-            configSpec.attribute("raw:use_camera_matrix", 0);                                          // do not use embedded color profile if any
-            configSpec.attribute("raw:ColorSpace", "raw");                                             // use raw data
-            configSpec.attribute("raw:HighlightMode", imageReadOptions.highlightMode);
-            configSpec.attribute("raw:balance_clamped", (imageReadOptions.highlightMode == 0) ? 1 : 0);
-            configSpec.attribute("raw:adjust_maximum_thr",
-                                 static_cast<float>(1.0));  // Use libRaw default value: values above 75% of max are clamped to max.
-            configSpec.attribute("raw:Demosaic", imageReadOptions.demosaicingAlgo);
-        }
-        else if (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::LibRawNoWhiteBalancing)
-        {
-            configSpec.attribute("raw:auto_bright", imageReadOptions.rawAutoBright);       // automatic exposure correction
-            configSpec.attribute("raw:Exposure", imageReadOptions.rawExposureAdjustment);  // manual exposure adjustment
-            configSpec.attribute("raw:use_camera_wb", 0);                                  // no white balance correction
-            configSpec.attribute("raw:use_camera_matrix", 1);  // do not use embedded color profile if any, except for dng files
-            configSpec.attribute("raw:ColorSpace", "Linear");  // use linear colorspace with sRGB primaries
-            configSpec.attribute("raw:HighlightMode", imageReadOptions.highlightMode);
-            configSpec.attribute("raw:balance_clamped", (imageReadOptions.highlightMode == 0) ? 1 : 0);
-            configSpec.attribute("raw:adjust_maximum_thr",
-                                 static_cast<float>(1.0));  // Use libRaw default value: values above 75% of max are clamped to max.
-            configSpec.attribute("raw:Demosaic", imageReadOptions.demosaicingAlgo);
-        }
-        else if (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::LibRawWhiteBalancing)
-        {
-            configSpec.attribute("raw:auto_bright", imageReadOptions.rawAutoBright);       // automatic exposure correction
-            configSpec.attribute("raw:Exposure", imageReadOptions.rawExposureAdjustment);  // manual exposure adjustment
-            configSpec.attribute("raw:use_camera_wb", 1);                                  // white balance correction
-            configSpec.attribute("raw:use_camera_matrix", 1);  // do not use embedded color profile if any, except for dng files
-            configSpec.attribute("raw:ColorSpace", "Linear");  // use linear colorspace with sRGB primaries
-            configSpec.attribute("raw:HighlightMode", imageReadOptions.highlightMode);
-            configSpec.attribute("raw:balance_clamped", (imageReadOptions.highlightMode == 0) ? 1 : 0);
-            configSpec.attribute("raw:adjust_maximum_thr",
-                                 static_cast<float>(1.0));  // Use libRaw default value: values above 75% of max are clamped to max.
-            configSpec.attribute("raw:Demosaic", imageReadOptions.demosaicingAlgo);
-        }
-        else if (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpLinearProcessing)
-        {
-            if (imageReadOptions.colorProfileFileName.empty())
-            {
-                ALICEVISION_THROW_ERROR("A DCP color profile is required but cannot be found");
-            }
-            float user_mul[4] = {
-              static_cast<float>(neutral[0]), static_cast<float>(neutral[1]), static_cast<float>(neutral[2]), static_cast<float>(neutral[1])};
-            if (imageReadOptions.doWBAfterDemosaicing)
-            {
-                for (int i = 0; i < 4; ++i)
-                {
-                    user_mul[i] = 1.0;
-                }
-            }
-            configSpec.attribute("raw:auto_bright", imageReadOptions.rawAutoBright);       // automatic exposure correction
-            configSpec.attribute("raw:Exposure", imageReadOptions.rawExposureAdjustment);  // manual exposure adjustment
-            configSpec.attribute("raw:use_camera_wb", 0);                                  // No White balance correction => user_mul is used
-            configSpec.attribute("raw:user_mul", oiio::TypeDesc(oiio::TypeDesc::FLOAT, 4), user_mul);
-            configSpec.attribute("raw:use_camera_matrix", 0);  // do not use embedded color profile if any
-            configSpec.attribute("raw:ColorSpace", "raw");
-            configSpec.attribute("raw:HighlightMode", imageReadOptions.highlightMode);
-            configSpec.attribute("raw:balance_clamped", (imageReadOptions.highlightMode == 0) ? 1 : 0);
-            configSpec.attribute("raw:adjust_maximum_thr",
-                                 static_cast<float>(1.0));  // Use libRaw default value: values above 75% of max are clamped to max.
-            configSpec.attribute("raw:Demosaic", imageReadOptions.demosaicingAlgo);
-        }
-        else if (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpMetadata)
-        {
-            if (imageReadOptions.colorProfileFileName.empty())
-            {
-                ALICEVISION_THROW_ERROR("A DCP color profile is required but cannot be found");
-            }
-            float user_mul[4] = {
-              static_cast<float>(neutral[0]), static_cast<float>(neutral[1]), static_cast<float>(neutral[2]), static_cast<float>(neutral[1])};
-            if (imageReadOptions.doWBAfterDemosaicing)
-            {
-                for (int i = 0; i < 4; ++i)
-                {
-                    user_mul[i] = 1.0;
-                }
-            }
-            configSpec.attribute("raw:auto_bright", 0);                                                // disable exposure correction
-            configSpec.attribute("raw:use_camera_wb", 0);                                              // no white balance correction
-            configSpec.attribute("raw:user_mul", oiio::TypeDesc(oiio::TypeDesc::FLOAT, 4), user_mul);  // no neutralization
-            configSpec.attribute("raw:use_camera_matrix", 0);                                          // do not use embedded color profile if any
-            configSpec.attribute("raw:ColorSpace", "raw");                                             // use raw data
-            configSpec.attribute("raw:HighlightMode", imageReadOptions.highlightMode);
-            configSpec.attribute("raw:balance_clamped", (imageReadOptions.highlightMode == 0) ? 1 : 0);
-            configSpec.attribute("raw:adjust_maximum_thr",
-                                 static_cast<float>(1.0));  // Use libRaw default value: values above 75% of max are clamped to max.
-            configSpec.attribute("raw:Demosaic", imageReadOptions.demosaicingAlgo);
-        }
-        else
-        {
-            ALICEVISION_THROW_ERROR("[image] readImage: invalid rawColorInterpretation "
-                                    << ERawColorInterpretation_enumToString(imageReadOptions.rawColorInterpretation) << ".");
-        }
+        configureRawRead(path, imageReadOptions, configSpec, neutral);
     }
 
     oiio::ImageBuf inBuf(path, 0, 0, NULL, &configSpec);
