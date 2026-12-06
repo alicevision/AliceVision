@@ -26,6 +26,7 @@
 
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <stdexcept>
 #include <iostream>
 #include <cmath>
@@ -156,6 +157,93 @@ void readImageSize(const std::string& path, int& width, int& height)
     height = spec.height;
 }
 
+namespace {
+
+/// Allocates the output image for the given size and returns the buffer receiving its pixels.
+using PixelAllocator = std::function<void*(int width, int height)>;
+
+/**
+ * @brief Pixel allocator resizing an Image (without initializing it) and returning its pixel buffer.
+ */
+template<typename T>
+PixelAllocator pixelAllocator(Image<T>& image)
+{
+    return [&image](int width, int height) -> void* {
+        image.resize(width, height, false);
+        return image.data();
+    };
+}
+
+/**
+ * @brief Check the number of channels requested for the output image: 1, 3 or 4.
+ */
+void checkRequestedChannels(int nchannels, const std::string& name)
+{
+    if (nchannels == 0)
+    {
+        ALICEVISION_THROW_ERROR("Requested channels is 0. Image: '" << name << "'.");
+    }
+    if (nchannels == 2)
+    {
+        ALICEVISION_THROW_ERROR("Load of 2 channels is not supported. Image: '" << name << "'.");
+    }
+}
+
+/**
+ * @brief Read all the pixels of an image buffer in the given format.
+ * @throws std::runtime_error if the image cannot be read.
+ */
+void readPixels(oiio::ImageBuf& inBuf, oiio::TypeDesc readFormat, const std::string& name)
+{
+    if (!inBuf.read(0, 0, true, readFormat))
+    {
+        const std::string error = inBuf.geterror();
+        ALICEVISION_THROW_ERROR("Failed to read image '" << name << "': " << (error.empty() ? "unknown OpenImageIO error" : error));
+    }
+    if (!inBuf.initialized())
+    {
+        ALICEVISION_THROW_ERROR("Failed to open image '" << name << "'. The file might not exist.");
+    }
+}
+
+/**
+ * @brief Check the number of channels of the source image: 1, 3 or more.
+ */
+void checkSourceChannels(const oiio::ImageBuf& inBuf, const std::string& name)
+{
+    if (inBuf.spec().nchannels == 0)
+    {
+        ALICEVISION_THROW_ERROR("No channel in the input image: '" << name << "'.");
+    }
+    if (inBuf.spec().nchannels == 2)
+    {
+        ALICEVISION_THROW_ERROR("Load of 2 channels is not supported. Image: '" << name << "'.");
+    }
+}
+
+/**
+ * @brief Allocate the output image and copy the first channels of an image buffer into it.
+ * @param[in] inBuf Source image buffer.
+ * @param[in] format Pixel type of the output image.
+ * @param[in] nchannels Number of channels of the output image.
+ * @param[in] allocatePixels Allocates the output image.
+ * @param[in] name Image name, used in messages.
+ */
+void exportPixels(const oiio::ImageBuf& inBuf, oiio::TypeDesc format, int nchannels, const PixelAllocator& allocatePixels, const std::string& name)
+{
+    void* const pixels = allocatePixels(inBuf.spec().width, inBuf.spec().height);
+
+    oiio::ROI exportROI = inBuf.roi();
+    exportROI.chbegin = 0;
+    exportROI.chend = nchannels;
+
+    if (!inBuf.get_pixels(exportROI, format, pixels))
+    {
+        const std::string error = inBuf.geterror();
+        ALICEVISION_THROW_ERROR("Failed to export pixels from image '" << name << "': " << (error.empty() ? "unknown OpenImageIO error" : error));
+    }
+}
+
 /**
  * @brief Finish an image read: DCP processing, color conversion, channel adaptation and export to an Image.
  * @param[in,out] inBuf Decoded image, in float.
@@ -165,10 +253,9 @@ void readImageSize(const std::string& path, int& width, int& height)
  * @param[in,out] neutral Camera neutral, updated when a DCP profile is applied from the metadata.
  * @param[in] format Pixel type of the output image.
  * @param[in] nchannels Number of channels of the output image.
- * @param[out] image Output image.
+ * @param[in] allocatePixels Allocates the output image.
  * @param[in] imageReadOptions Read options.
  */
-template<typename T>
 void finalizeReadImage(oiio::ImageBuf& inBuf,
                        const oiio::ParamValueList& imgMetadata,
                        const std::string& path,
@@ -176,7 +263,7 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
                        image::DCPProfile::Triple& neutral,
                        oiio::TypeDesc format,
                        int nchannels,
-                       Image<T>& image,
+                       const PixelAllocator& allocatePixels,
                        const ImageReadOptions& imageReadOptions)
 {
     // Apply DCP profile
@@ -354,31 +441,14 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
     }
 
     // copy pixels from oiio to eigen
-    image.resize(inBuf.spec().width, inBuf.spec().height, false);
-    {
-        oiio::ROI exportROI = inBuf.roi();
-        exportROI.chbegin = 0;
-        exportROI.chend = nchannels;
-
-        if (!inBuf.get_pixels(exportROI, format, image.data()))
-        {
-            const std::string error = inBuf.geterror();
-            ALICEVISION_THROW_ERROR("Failed to export pixels from image file '" << path << "': "
-                                    << (error.empty() ? "unknown OpenImageIO error" : error));
-        }
-    }
+    exportPixels(inBuf, format, nchannels, allocatePixels, path);
 }
 
-template<typename T>
-void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, Image<T>& image, const ImageReadOptions& imageReadOptions)
+void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, const PixelAllocator& allocatePixels, const ImageReadOptions& imageReadOptions)
 {
     ALICEVISION_LOG_DEBUG("[IO] Read Image: " << path);
 
-    // check requested channels number
-    if (nchannels == 0)
-        ALICEVISION_THROW_ERROR("Requested channels is 0. Image file: '" + path + "'.");
-    if (nchannels == 2)
-        ALICEVISION_THROW_ERROR("Load of 2 channels is not supported. Image file: '" + path + "'.")
+    checkRequestedChannels(nchannels, path);
 
     oiio::ImageSpec configSpec;
 
@@ -536,19 +606,8 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, Im
 
     oiio::ImageBuf inBuf(path, 0, 0, NULL, &configSpec);
 
-    if (!inBuf.read(0, 0, true, oiio::TypeDesc::FLOAT))  // force image conversion to float (for grayscale and color space conversion)
-    {
-        const std::string error = inBuf.geterror();
-        ALICEVISION_THROW_ERROR("Failed to read image file '" << path << "': " << (error.empty() ? "unknown OpenImageIO error" : error));
-    }
-
-    if (!inBuf.initialized())
-        ALICEVISION_THROW_ERROR("Failed to open the image file: '" << path << "'. The file might not exist.");
-    // check picture channels number
-    if (inBuf.spec().nchannels == 0)
-        ALICEVISION_THROW_ERROR("No channel in the input image file: '" + path + "'.");
-    if (inBuf.spec().nchannels == 2)
-        ALICEVISION_THROW_ERROR("Load of 2 channels is not supported. Image file: '" + path + "'.");
+    readPixels(inBuf, oiio::TypeDesc::FLOAT, path);  // force image conversion to float (for grayscale and color space conversion)
+    checkSourceChannels(inBuf, path);
 
     oiio::ParamValueList imgMetadata = readImageMetadata(path);
     if (isRawImage)
@@ -566,7 +625,7 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, Im
         }
     }
 
-    finalizeReadImage(inBuf, imgMetadata, path, isRawImage, neutral, format, nchannels, image, imageReadOptions);
+    finalizeReadImage(inBuf, imgMetadata, path, isRawImage, neutral, format, nchannels, allocatePixels, imageReadOptions);
 }
 
 /**
@@ -576,16 +635,15 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, Im
  * @param[in] formatHint File extension identifying the format, without the dot (e.g. "png", "exr").
  * @param[in] format Pixel type of the output image.
  * @param[in] nchannels Number of channels of the output image (1, 3 or 4).
- * @param[out] image Output image.
+ * @param[in] allocatePixels Allocates the output image.
  * @param[in] imageReadOptions Read options. Camera raw images are not supported.
  */
-template<typename T>
 void readImageFromMemory(const void* data,
                          std::size_t size,
                          const std::string& formatHint,
                          oiio::TypeDesc format,
                          int nchannels,
-                         Image<T>& image,
+                         const PixelAllocator& allocatePixels,
                          const ImageReadOptions& imageReadOptions)
 {
     // Only used as a name for OIIO to choose its reader and for messages: nothing is read from disk.
@@ -597,84 +655,44 @@ void readImageFromMemory(const void* data,
     {
         ALICEVISION_THROW_ERROR("No data to read for image '" << sourceName << "'.");
     }
-    if (nchannels == 0)
-    {
-        ALICEVISION_THROW_ERROR("Requested channels is 0. Image: '" << sourceName << "'.");
-    }
-    if (nchannels == 2)
-    {
-        ALICEVISION_THROW_ERROR("Load of 2 channels is not supported. Image: '" << sourceName << "'.");
-    }
+    checkRequestedChannels(nchannels, sourceName);
 
     // The proxy must outlive every access of inBuf to the encoded data.
     oiio::Filesystem::IOMemReader memReader(data, size);
     const oiio::ImageSpec configSpec;
     oiio::ImageBuf inBuf(sourceName, 0, 0, nullptr, &configSpec, &memReader);
 
-    if (!inBuf.read(0, 0, true, oiio::TypeDesc::FLOAT))  // force image conversion to float (for grayscale and color space conversion)
-    {
-        const std::string error = inBuf.geterror();
-        ALICEVISION_THROW_ERROR("Failed to read image '" << sourceName << "' from memory: " << (error.empty() ? "unknown OpenImageIO error" : error));
-    }
-    if (!inBuf.initialized())
-    {
-        ALICEVISION_THROW_ERROR("Failed to decode image '" << sourceName << "' from memory.");
-    }
+    readPixels(inBuf, oiio::TypeDesc::FLOAT, sourceName);  // force image conversion to float (for grayscale and color space conversion)
     if (inBuf.file_format_name() == "raw")
     {
         ALICEVISION_THROW_ERROR("Camera raw images cannot be read from memory. Image: '" << sourceName << "'.");
     }
-    if (inBuf.spec().nchannels == 0)
-    {
-        ALICEVISION_THROW_ERROR("No channel in the input image: '" << sourceName << "'.");
-    }
-    if (inBuf.spec().nchannels == 2)
-    {
-        ALICEVISION_THROW_ERROR("Load of 2 channels is not supported. Image: '" << sourceName << "'.");
-    }
+    checkSourceChannels(inBuf, sourceName);
 
     image::DCPProfile::Triple neutral = {1.0, 1.0, 1.0};
     const oiio::ParamValueList imgMetadata = inBuf.spec().extra_attribs;
-    finalizeReadImage(inBuf, imgMetadata, sourceName, false, neutral, format, nchannels, image, imageReadOptions);
+    finalizeReadImage(inBuf, imgMetadata, sourceName, false, neutral, format, nchannels, allocatePixels, imageReadOptions);
 }
 
-template<typename T>
-void readImageNoFloat(const std::string& path, oiio::TypeDesc format, Image<T>& image)
+/**
+ * @brief Read a single-channel image in the given format, without any conversion.
+ */
+void readImageNoFloat(const std::string& path, oiio::TypeDesc format, const PixelAllocator& allocatePixels)
 {
     oiio::ImageSpec configSpec;
 
     oiio::ImageBuf inBuf(path, 0, 0, NULL, &configSpec);
 
-    if (!inBuf.read(0, 0, true, format))
-    {
-        const std::string error = inBuf.geterror();
-        throw std::runtime_error("Failed to read image file '" + path + "': " + (error.empty() ? "unknown OpenImageIO error" : error));
-    }
-
-    if (!inBuf.initialized())
-    {
-        throw std::runtime_error("Cannot find/open image file '" + path + "'.");
-    }
+    readPixels(inBuf, format, path);
 
     // check picture channels number
     if (inBuf.spec().nchannels != 1)
     {
-        throw std::runtime_error("Can't load channels of image file '" + path + "'.");
+        ALICEVISION_THROW_ERROR("Can't load channels of image file '" << path << "'.");
     }
 
     // copy pixels from oiio to eigen
-    image.resize(inBuf.spec().width, inBuf.spec().height, false);
-    {
-        oiio::ROI exportROI = inBuf.roi();
-        exportROI.chbegin = 0;
-        exportROI.chend = 1;
-
-        if (!inBuf.get_pixels(exportROI, format, image.data()))
-        {
-            const std::string error = inBuf.geterror();
-            throw std::runtime_error("Failed to export pixels from image file '" + path + "': " + (error.empty() ? "unknown OpenImageIO error" : error));
-        }
-    }
+    exportPixels(inBuf, format, 1, allocatePixels, path);
 }
 
 /**
@@ -684,17 +702,29 @@ template<ReadablePixel T>
 constexpr std::pair<oiio::TypeDesc::BASETYPE, int> oiioPixelFormat()
 {
     if constexpr (std::same_as<T, float>)
+    {
         return {oiio::TypeDesc::FLOAT, 1};
+    }
     else if constexpr (std::same_as<T, unsigned char>)
+    {
         return {oiio::TypeDesc::UINT8, 1};
+    }
     else if constexpr (std::same_as<T, IndexT>)
+    {
         return {oiio::TypeDesc::UINT32, 1};
+    }
     else if constexpr (std::same_as<T, RGBfColor>)
+    {
         return {oiio::TypeDesc::FLOAT, 3};
+    }
     else if constexpr (std::same_as<T, RGBColor>)
+    {
         return {oiio::TypeDesc::UINT8, 3};
+    }
     else if constexpr (std::same_as<T, RGBAfColor>)
+    {
         return {oiio::TypeDesc::FLOAT, 4};
+    }
     else
     {
         static_assert(std::same_as<T, RGBAColor>);
@@ -702,11 +732,13 @@ constexpr std::pair<oiio::TypeDesc::BASETYPE, int> oiioPixelFormat()
     }
 }
 
+}  // namespace
+
 template<ReadablePixel T>
 void readImage(const std::string& path, Image<T>& image, const ImageReadOptions& imageReadOptions)
 {
     const auto [format, nchannels] = oiioPixelFormat<T>();
-    readImage(path, format, nchannels, image, imageReadOptions);
+    readImage(path, format, nchannels, pixelAllocator(image), imageReadOptions);
 }
 
 template void readImage(const std::string&, Image<float>&, const ImageReadOptions&);
@@ -717,9 +749,15 @@ template void readImage(const std::string&, Image<RGBColor>&, const ImageReadOpt
 template void readImage(const std::string&, Image<RGBAfColor>&, const ImageReadOptions&);
 template void readImage(const std::string&, Image<RGBAColor>&, const ImageReadOptions&);
 
-void readImageDirect(const std::string& path, Image<unsigned char>& image) { readImageNoFloat(path, oiio::TypeDesc::UINT8, image); }
+void readImageDirect(const std::string& path, Image<unsigned char>& image)
+{
+    readImageNoFloat(path, oiio::TypeDesc::UINT8, pixelAllocator(image));
+}
 
-void readImageDirect(const std::string& path, Image<IndexT>& image) { readImageNoFloat(path, oiio::TypeDesc::UINT32, image); }
+void readImageDirect(const std::string& path, Image<IndexT>& image)
+{
+    readImageNoFloat(path, oiio::TypeDesc::UINT32, pixelAllocator(image));
+}
 
 template<ReadablePixel T>
 void readImageFromMemory(const void* data,
@@ -729,7 +767,7 @@ void readImageFromMemory(const void* data,
                          const ImageReadOptions& imageReadOptions)
 {
     const auto [format, nchannels] = oiioPixelFormat<T>();
-    readImageFromMemory(data, size, formatHint, format, nchannels, image, imageReadOptions);
+    readImageFromMemory(data, size, formatHint, format, nchannels, pixelAllocator(image), imageReadOptions);
 }
 
 template void readImageFromMemory(const void*, std::size_t, const std::string&, Image<float>&, const ImageReadOptions&);
