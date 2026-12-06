@@ -29,7 +29,7 @@ set(image_files_sources
     convolution.cpp
     dcp.cpp
     filtering.cpp
-    io.cpp
+    input.cpp
     imageAlgo.cpp
     jetColorMap.cpp
     remap.cpp
