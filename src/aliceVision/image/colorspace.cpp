@@ -154,7 +154,10 @@ std::string getDefaultColorConfigFilePath()
     ALICEVISION_THROW_ERROR("No OCIO config file found (ALICEVISION_ROOT, source tree or install directory).");
 }
 
-std::string getAliceVisionOCIOConfig() { return getDefaultColorConfigFilePath(); }
+std::string getAliceVisionOCIOConfig()
+{
+    return getDefaultColorConfigFilePath();
+}
 
 void initColorConfigOCIO(const std::string& colorConfigFilePath)
 {
