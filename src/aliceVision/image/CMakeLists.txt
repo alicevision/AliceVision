@@ -14,6 +14,8 @@ set(image_files_headers
     drawing.hpp
     filtering.hpp
     io.hpp
+    input.hpp
+    output.hpp
     jetColorMap.cpp
     resampling.hpp
     pixelTypes.hpp
@@ -30,6 +32,7 @@ set(image_files_sources
     dcp.cpp
     filtering.cpp
     input.cpp
+    output.cpp
     imageAlgo.cpp
     jetColorMap.cpp
     remap.cpp
