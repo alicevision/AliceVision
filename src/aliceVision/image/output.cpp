@@ -258,14 +258,6 @@ std::istream& operator>>(std::istream& in, EImageQuality& imageQuality)
     return in;
 }
 
-bool isSupportedUndistortFormat(const std::string& ext)
-{
-    static const std::array<std::string, 6> supportedExtensions = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".exr"};
-    const auto start = supportedExtensions.begin();
-    const auto end = supportedExtensions.end();
-    return (std::find(start, end, boost::to_lower_copy(ext)) != end);
-}
-
 // Warning: type conversion problems from string to param value, we may lose some metadata with string maps
 oiio::ParamValueList getMetadataFromMap(const std::map<std::string, std::string>& metadataMap)
 {

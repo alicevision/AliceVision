@@ -85,6 +85,7 @@ int NumPyType<image::RGBColor>()
 %include <aliceVision/image/Image.hpp>
 %include <aliceVision/image/input.hpp>
 %include <aliceVision/image/output.hpp>
+%include <aliceVision/image/io.hpp>
 %include <aliceVision/image/imageAlgo.hpp>
 
 

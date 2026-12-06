@@ -237,13 +237,6 @@ class ImageWriteOptions
 };
 
 /**
- * @brief Test if the extension is supported for undistorted images.
- * @param[in] ext The extension with the dot (eg ".png")
- * @return \p true if the extension is supported.
- */
-bool isSupportedUndistortFormat(const std::string& ext);
-
-/**
  * @brief convert a metadata string map into an oiio::ParamValueList
  * @param[in] metadataMap string map
  * @return oiio::ParamValueList
