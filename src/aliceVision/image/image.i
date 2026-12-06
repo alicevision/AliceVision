@@ -250,3 +250,20 @@ class oiioParams
 %template(Image_RGBAColor) aliceVision::image::Image<RGBAColor>;
 %template(Image_RGBfColor) aliceVision::image::Image<RGBfColor>; 
 %template(Image_RGBColor) aliceVision::image::Image<RGBColor>;
+
+// readImage and readImageFromMemory are function templates: expose each one as an overloaded function.
+%template(readImage) aliceVision::image::readImage<float>;
+%template(readImage) aliceVision::image::readImage<unsigned char>;
+%template(readImage) aliceVision::image::readImage<aliceVision::IndexT>;
+%template(readImage) aliceVision::image::readImage<RGBAfColor>;
+%template(readImage) aliceVision::image::readImage<RGBAColor>;
+%template(readImage) aliceVision::image::readImage<RGBfColor>;
+%template(readImage) aliceVision::image::readImage<RGBColor>;
+
+%template(readImageFromMemory) aliceVision::image::readImageFromMemory<float>;
+%template(readImageFromMemory) aliceVision::image::readImageFromMemory<unsigned char>;
+%template(readImageFromMemory) aliceVision::image::readImageFromMemory<aliceVision::IndexT>;
+%template(readImageFromMemory) aliceVision::image::readImageFromMemory<RGBAfColor>;
+%template(readImageFromMemory) aliceVision::image::readImageFromMemory<RGBAColor>;
+%template(readImageFromMemory) aliceVision::image::readImageFromMemory<RGBfColor>;
+%template(readImageFromMemory) aliceVision::image::readImageFromMemory<RGBColor>;

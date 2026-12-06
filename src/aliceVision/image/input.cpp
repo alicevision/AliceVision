@@ -30,6 +30,7 @@
 #include <cmath>
 #include <algorithm>
 #include <cctype>
+#include <utility>
 
 namespace aliceVision {
 namespace image {
@@ -838,107 +839,68 @@ void readImageNoFloat(const std::string& path, oiio::TypeDesc format, Image<T>& 
     }
 }
 
-void readImage(const std::string& path, Image<float>& image, const ImageReadOptions& imageReadOptions)
+/**
+ * @brief OpenImageIO pixel format and number of channels matching a pixel type.
+ */
+template<ReadablePixel T>
+constexpr std::pair<oiio::TypeDesc::BASETYPE, int> oiioPixelFormat()
 {
-    readImage(path, oiio::TypeDesc::FLOAT, 1, image, imageReadOptions);
+    if constexpr (std::same_as<T, float>)
+        return {oiio::TypeDesc::FLOAT, 1};
+    else if constexpr (std::same_as<T, unsigned char>)
+        return {oiio::TypeDesc::UINT8, 1};
+    else if constexpr (std::same_as<T, IndexT>)
+        return {oiio::TypeDesc::UINT32, 1};
+    else if constexpr (std::same_as<T, RGBfColor>)
+        return {oiio::TypeDesc::FLOAT, 3};
+    else if constexpr (std::same_as<T, RGBColor>)
+        return {oiio::TypeDesc::UINT8, 3};
+    else if constexpr (std::same_as<T, RGBAfColor>)
+        return {oiio::TypeDesc::FLOAT, 4};
+    else
+    {
+        static_assert(std::same_as<T, RGBAColor>);
+        return {oiio::TypeDesc::UINT8, 4};
+    }
 }
 
-void readImage(const std::string& path, Image<IndexT>& image, const ImageReadOptions& imageReadOptions)
+template<ReadablePixel T>
+void readImage(const std::string& path, Image<T>& image, const ImageReadOptions& imageReadOptions)
 {
-    readImage(path, oiio::TypeDesc::UINT32, 1, image, imageReadOptions);
+    const auto [format, nchannels] = oiioPixelFormat<T>();
+    readImage(path, format, nchannels, image, imageReadOptions);
 }
 
-void readImage(const std::string& path, Image<unsigned char>& image, const ImageReadOptions& imageReadOptions)
-{
-    readImage(path, oiio::TypeDesc::UINT8, 1, image, imageReadOptions);
-}
+template void readImage(const std::string&, Image<float>&, const ImageReadOptions&);
+template void readImage(const std::string&, Image<unsigned char>&, const ImageReadOptions&);
+template void readImage(const std::string&, Image<IndexT>&, const ImageReadOptions&);
+template void readImage(const std::string&, Image<RGBfColor>&, const ImageReadOptions&);
+template void readImage(const std::string&, Image<RGBColor>&, const ImageReadOptions&);
+template void readImage(const std::string&, Image<RGBAfColor>&, const ImageReadOptions&);
+template void readImage(const std::string&, Image<RGBAColor>&, const ImageReadOptions&);
 
 void readImageDirect(const std::string& path, Image<unsigned char>& image) { readImageNoFloat(path, oiio::TypeDesc::UINT8, image); }
 
 void readImageDirect(const std::string& path, Image<IndexT>& image) { readImageNoFloat(path, oiio::TypeDesc::UINT32, image); }
 
-void readImage(const std::string& path, Image<RGBAfColor>& image, const ImageReadOptions& imageReadOptions)
-{
-    readImage(path, oiio::TypeDesc::FLOAT, 4, image, imageReadOptions);
-}
-
-void readImage(const std::string& path, Image<RGBAColor>& image, const ImageReadOptions& imageReadOptions)
-{
-    readImage(path, oiio::TypeDesc::UINT8, 4, image, imageReadOptions);
-}
-
-void readImage(const std::string& path, Image<RGBfColor>& image, const ImageReadOptions& imageReadOptions)
-{
-    readImage(path, oiio::TypeDesc::FLOAT, 3, image, imageReadOptions);
-}
-
-void readImage(const std::string& path, Image<RGBColor>& image, const ImageReadOptions& imageReadOptions)
-{
-    readImage(path, oiio::TypeDesc::UINT8, 3, image, imageReadOptions);
-}
-
+template<ReadablePixel T>
 void readImageFromMemory(const void* data,
                          std::size_t size,
                          const std::string& formatHint,
-                         Image<float>& image,
+                         Image<T>& image,
                          const ImageReadOptions& imageReadOptions)
 {
-    readImageFromMemory(data, size, formatHint, oiio::TypeDesc::FLOAT, 1, image, imageReadOptions);
+    const auto [format, nchannels] = oiioPixelFormat<T>();
+    readImageFromMemory(data, size, formatHint, format, nchannels, image, imageReadOptions);
 }
 
-void readImageFromMemory(const void* data,
-                         std::size_t size,
-                         const std::string& formatHint,
-                         Image<IndexT>& image,
-                         const ImageReadOptions& imageReadOptions)
-{
-    readImageFromMemory(data, size, formatHint, oiio::TypeDesc::UINT32, 1, image, imageReadOptions);
-}
-
-void readImageFromMemory(const void* data,
-                         std::size_t size,
-                         const std::string& formatHint,
-                         Image<unsigned char>& image,
-                         const ImageReadOptions& imageReadOptions)
-{
-    readImageFromMemory(data, size, formatHint, oiio::TypeDesc::UINT8, 1, image, imageReadOptions);
-}
-
-void readImageFromMemory(const void* data,
-                         std::size_t size,
-                         const std::string& formatHint,
-                         Image<RGBAfColor>& image,
-                         const ImageReadOptions& imageReadOptions)
-{
-    readImageFromMemory(data, size, formatHint, oiio::TypeDesc::FLOAT, 4, image, imageReadOptions);
-}
-
-void readImageFromMemory(const void* data,
-                         std::size_t size,
-                         const std::string& formatHint,
-                         Image<RGBAColor>& image,
-                         const ImageReadOptions& imageReadOptions)
-{
-    readImageFromMemory(data, size, formatHint, oiio::TypeDesc::UINT8, 4, image, imageReadOptions);
-}
-
-void readImageFromMemory(const void* data,
-                         std::size_t size,
-                         const std::string& formatHint,
-                         Image<RGBfColor>& image,
-                         const ImageReadOptions& imageReadOptions)
-{
-    readImageFromMemory(data, size, formatHint, oiio::TypeDesc::FLOAT, 3, image, imageReadOptions);
-}
-
-void readImageFromMemory(const void* data,
-                         std::size_t size,
-                         const std::string& formatHint,
-                         Image<RGBColor>& image,
-                         const ImageReadOptions& imageReadOptions)
-{
-    readImageFromMemory(data, size, formatHint, oiio::TypeDesc::UINT8, 3, image, imageReadOptions);
-}
+template void readImageFromMemory(const void*, std::size_t, const std::string&, Image<float>&, const ImageReadOptions&);
+template void readImageFromMemory(const void*, std::size_t, const std::string&, Image<unsigned char>&, const ImageReadOptions&);
+template void readImageFromMemory(const void*, std::size_t, const std::string&, Image<IndexT>&, const ImageReadOptions&);
+template void readImageFromMemory(const void*, std::size_t, const std::string&, Image<RGBfColor>&, const ImageReadOptions&);
+template void readImageFromMemory(const void*, std::size_t, const std::string&, Image<RGBColor>&, const ImageReadOptions&);
+template void readImageFromMemory(const void*, std::size_t, const std::string&, Image<RGBAfColor>&, const ImageReadOptions&);
+template void readImageFromMemory(const void*, std::size_t, const std::string&, Image<RGBAColor>&, const ImageReadOptions&);
 
 void logOIIOImageCacheInfo()
 {

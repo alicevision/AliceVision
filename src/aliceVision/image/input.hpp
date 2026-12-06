@@ -27,6 +27,7 @@
 #include <OpenImageIO/imagebuf.h>
 #include <OpenImageIO/color.h>
 
+#include <concepts>
 #include <cstddef>
 #include <map>
 #include <string>
@@ -168,18 +169,21 @@ oiio::ImageSpec readImageSpec(const std::string& path);
 void readImageSize(const std::string& path, int& width, int& height);
 
 /**
+ * @brief Pixel types that readImage and readImageFromMemory can decode into.
+ */
+template<typename T>
+concept ReadablePixel = std::same_as<T, float> || std::same_as<T, unsigned char> || std::same_as<T, IndexT> ||
+                        std::same_as<T, RGBAfColor> || std::same_as<T, RGBAColor> || std::same_as<T, RGBfColor> ||
+                        std::same_as<T, RGBColor>;
+
+/**
  * @brief read an image with a given path and buffer
  * @param[in] path The given path to the image
  * @param[out] image The output image buffer
- * @param[in] image color space
+ * @param[in] imageReadOptions Read options (color spaces, raw processing, ROI...)
  */
-void readImage(const std::string& path, Image<float>& image, const ImageReadOptions& imageReadOptions);
-void readImage(const std::string& path, Image<unsigned char>& image, const ImageReadOptions& imageReadOptions);
-void readImage(const std::string& path, Image<IndexT>& image, const ImageReadOptions& imageReadOptions);
-void readImage(const std::string& path, Image<RGBAfColor>& image, const ImageReadOptions& imageReadOptions);
-void readImage(const std::string& path, Image<RGBAColor>& image, const ImageReadOptions& imageReadOptions);
-void readImage(const std::string& path, Image<RGBfColor>& image, const ImageReadOptions& imageReadOptions);
-void readImage(const std::string& path, Image<RGBColor>& image, const ImageReadOptions& imageReadOptions);
+template<ReadablePixel T>
+void readImage(const std::string& path, Image<T>& image, const ImageReadOptions& imageReadOptions);
 
 /**
  * @brief Read an image from an encoded image file held in memory (PNG, JPEG, EXR...).
@@ -192,13 +196,8 @@ void readImage(const std::string& path, Image<RGBColor>& image, const ImageReadO
  *       metadata says otherwise.
  * @throws std::exception when the data cannot be decoded.
  */
-void readImageFromMemory(const void* data, std::size_t size, const std::string& formatHint, Image<float>& image, const ImageReadOptions& imageReadOptions);
-void readImageFromMemory(const void* data, std::size_t size, const std::string& formatHint, Image<unsigned char>& image, const ImageReadOptions& imageReadOptions);
-void readImageFromMemory(const void* data, std::size_t size, const std::string& formatHint, Image<IndexT>& image, const ImageReadOptions& imageReadOptions);
-void readImageFromMemory(const void* data, std::size_t size, const std::string& formatHint, Image<RGBAfColor>& image, const ImageReadOptions& imageReadOptions);
-void readImageFromMemory(const void* data, std::size_t size, const std::string& formatHint, Image<RGBAColor>& image, const ImageReadOptions& imageReadOptions);
-void readImageFromMemory(const void* data, std::size_t size, const std::string& formatHint, Image<RGBfColor>& image, const ImageReadOptions& imageReadOptions);
-void readImageFromMemory(const void* data, std::size_t size, const std::string& formatHint, Image<RGBColor>& image, const ImageReadOptions& imageReadOptions);
+template<ReadablePixel T>
+void readImageFromMemory(const void* data, std::size_t size, const std::string& formatHint, Image<T>& image, const ImageReadOptions& imageReadOptions);
 
 /**
  * @brief read an image with a given path and buffer without any processing such as color conversion
