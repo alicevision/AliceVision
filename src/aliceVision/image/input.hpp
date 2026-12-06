@@ -221,20 +221,6 @@ bool tryLoadMask(Image<unsigned char>* mask,
                  const std::string& fileExtension);
 
 /**
- * Returns the value of ALICEVISION_ROOT environmental variable, or empty string if it is not
- * defined. The returned value can be overridden by `setAliceVisionRootOverride` if needed, for
- * example in tests.
- */
-// TODO: use std::optional when the C++ standard version is upgraded to C++17
-std::string getAliceVisionRoot();
-
-/// Returns path to OpenColorIO config that is shipped with aliceVision.
-/// Throws if no config file can be found.
-std::string getAliceVisionOCIOConfig();
-
-void setAliceVisionRootOverride(const std::string& value);
-
-/**
 * @brief List all images found in the directory path
 * if path is a file, then only this path is considered
 * A file is considered an image if its extension match oiio known extensions

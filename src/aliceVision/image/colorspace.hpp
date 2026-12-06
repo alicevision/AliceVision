@@ -11,6 +11,7 @@
 #include <ostream>
 
 #include <OpenImageIO/color.h>
+#include <OpenImageIO/imageio.h>
 
 namespace oiio = OIIO;
 
@@ -61,6 +62,29 @@ std::istream& operator>>(std::istream& in, EImageColorSpace& dataType);
 std::string getDefaultColorConfigFilePath();
 void initColorConfigOCIO(const std::string& colorConfigFilePath);
 oiio::ColorConfig& getGlobalColorConfigOCIO();
+
+/**
+ * Returns the value of ALICEVISION_ROOT environmental variable, or empty string if it is not
+ * defined. The returned value can be overridden by `setAliceVisionRootOverride` if needed, for
+ * example in tests.
+ */
+// TODO: use std::optional when the C++ standard version is upgraded to C++17
+std::string getAliceVisionRoot();
+
+/// Returns path to OpenColorIO config that is shipped with aliceVision.
+/// Throws if no config file can be found.
+std::string getAliceVisionOCIOConfig();
+
+void setAliceVisionRootOverride(const std::string& value);
+
+/**
+ * @brief Detect the color space of an image from its metadata and its file name.
+ * @param[in] oiioSpec Image specification holding the metadata.
+ * @param[in] defaultColorSpace Color space returned when none is found or the one found is not supported.
+ * @param[in] imagePath Image path: when not empty, its file name is matched against the OCIO config.
+ * @return The OIIO name of the detected color space.
+ */
+std::string getImageColorSpace(const oiio::ImageSpec& oiioSpec, const std::string& defaultColorSpace = "", const std::string& imagePath = "");
 
 }  // namespace image
 }  // namespace aliceVision

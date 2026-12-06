@@ -5,7 +5,6 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "colorspace.hpp"
-#include "io.hpp"
 
 #include <aliceVision/system/Logger.hpp>
 #include <aliceVision/utils/filesIO.hpp>
@@ -14,7 +13,9 @@
 
 #include <boost/algorithm/string.hpp>
 
+#include <cstdlib>
 #include <filesystem>
+#include <map>
 #include <vector>
 
 namespace aliceVision {
@@ -27,6 +28,29 @@ oiio::ColorConfig colorConfigOCIO(getDefaultColorConfigFilePath());
 namespace fs = std::filesystem;
 
 oiio::ColorConfig& getGlobalColorConfigOCIO() { return colorConfigOCIO; }
+
+namespace {
+// Function-local static: safe to use during static initialization
+// (getAliceVisionRoot is called to build the global OCIO config colorConfigOCIO above).
+std::string& aliceVisionRootOverride()
+{
+    static std::string value;
+    return value;
+}
+}  // namespace
+
+std::string getAliceVisionRoot()
+{
+    if (!aliceVisionRootOverride().empty())
+        return aliceVisionRootOverride();
+    const char* value = std::getenv("ALICEVISION_ROOT");
+    return value ? value : "";
+}
+
+void setAliceVisionRootOverride(const std::string& value)
+{
+    aliceVisionRootOverride() = value;
+}
 
 std::string getColorConfigFilePathFromSourceCode()
 {
@@ -129,6 +153,8 @@ std::string getDefaultColorConfigFilePath()
     ALICEVISION_LOG_ERROR("No OCIO config file found (ALICEVISION_ROOT, source tree or install directory).");
     ALICEVISION_THROW_ERROR("No OCIO config file found (ALICEVISION_ROOT, source tree or install directory).");
 }
+
+std::string getAliceVisionOCIOConfig() { return getDefaultColorConfigFilePath(); }
 
 void initColorConfigOCIO(const std::string& colorConfigFilePath)
 {
@@ -406,6 +432,67 @@ std::istream& operator>>(std::istream& in, EImageColorSpace& dataType)
     std::string token(std::istreambuf_iterator<char>(in), {});
     dataType = EImageColorSpace_stringToEnum(token);
     return in;
+}
+
+std::string getImageColorSpace(const oiio::ImageSpec& oiioSpec, const std::string& defaultColorSpace, const std::string& imagePath)
+{
+    std::string colorSpaceFromFileName = "";
+    if (!imagePath.empty())
+    {
+        // Use only filename for color space inferring
+        const std::string filename = fs::path(imagePath).filename().string();
+        colorSpaceFromFileName = getGlobalColorConfigOCIO().getColorSpaceFromFilepath(filename);
+        boost::algorithm::to_lower(colorSpaceFromFileName);
+    }
+
+    std::map<std::string, std::string> mapColorSpaces;
+
+    for (const auto& m : oiioSpec.extra_attribs)
+    {
+        const std::string name = m.name().string();
+
+        if (name.find("oiio:ColorSpace") != name.npos)
+        {
+            mapColorSpaces.emplace("oiio:ColorSpace", m.get_string());
+        }
+        else if (name.find("AliceVision:ColorSpace") != name.npos)
+        {
+            mapColorSpaces.emplace("AliceVision:ColorSpace", m.get_string());
+        }
+        else if (name.find(":workPlateColourSpace") != name.npos)
+        {
+            mapColorSpaces.emplace("workPlateColourSpace", m.get_string());
+        }
+    }
+
+    std::string colorSpace = defaultColorSpace;
+
+    if (mapColorSpaces.find("AliceVision:ColorSpace") != mapColorSpaces.end())
+    {
+        colorSpace = mapColorSpaces.at("AliceVision:ColorSpace");
+    }
+    else if (mapColorSpaces.find("workPlateColourSpace") != mapColorSpaces.end())
+    {
+        colorSpace = mapColorSpaces.at("workPlateColourSpace");
+    }
+    else if (!colorSpaceFromFileName.empty() && colorSpaceFromFileName != "raw")
+    {
+        colorSpace = colorSpaceFromFileName;
+    }
+    else if (mapColorSpaces.find("oiio:ColorSpace") != mapColorSpaces.end())
+    {
+        colorSpace = mapColorSpaces.at("oiio:ColorSpace");
+    }
+
+    ALICEVISION_LOG_TRACE("Detected image color space: " << colorSpace);
+
+    if (!EImageColorSpace_isSupportedOIIOstring(colorSpace))
+    {
+        colorSpace = defaultColorSpace;
+        ALICEVISION_LOG_WARNING("Detected color space " << colorSpace << " is not supported. Set image color space to " << defaultColorSpace);
+    }
+
+    return colorSpace;
 }
 
 }  // namespace image
