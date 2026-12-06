@@ -123,11 +123,8 @@ oiio::ParamValueList readImageMetadata(const std::string& path, int& width, int&
 oiio::ImageSpec readImageSpec(const std::string& path)
 {
     oiio::ImageSpec configSpec;
-#if OIIO_VERSION >= (10000 * 2 + 100 * 4 + 12)  // OIIO_VERSION >= 2.4.12
-    // To disable the application of the orientation, we need the PR https://github.com/OpenImageIO/oiio/pull/3669,
-    // so we can disable the auto orientation and keep the metadata.
     configSpec.attribute("raw:user_flip", 0);  // disable auto rotation of the image buffer but keep exif metadata orientation valid
-#endif
+
 
     std::unique_ptr<oiio::ImageInput> in(oiio::ImageInput::open(path, &configSpec));
 
@@ -491,11 +488,9 @@ void configureRawRead(const std::string& path,
     // and https://www.libraw.org/docs/API-datastruct-eng.html#libraw_raw_unpack_params_t for raw:balance_clamped and raw:adjust_maximum_thr
     // behavior
 
-#if OIIO_VERSION >= (10000 * 2 + 100 * 4 + 12)  // OIIO_VERSION >= 2.4.12
-    // To disable the application of the orientation, we need the PR https://github.com/OpenImageIO/oiio/pull/3669,
-    // so we can disable the auto orientation and keep the metadata.
+
     configSpec.attribute("raw:user_flip", 0);  // disable auto rotation of the image buffer but keep exif metadata orientation valid
-#endif
+
 
     if (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::None)
     {
