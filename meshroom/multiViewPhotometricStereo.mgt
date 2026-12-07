@@ -2357,7 +2357,10 @@
                 -400,
                 200
             ],
-            "inputs": {}
+            "inputs": {},
+            "internalInputs": {
+                "color": "#575963"
+            }
         },
         "CopyFiles_1": {
             "nodeType": "CopyFiles",
@@ -2370,6 +2373,9 @@
                 "inputFiles": [
                     "{PhotometricStereo_1.outputPath}"
                 ]
+            },
+            "internalInputs": {
+                "color": "#80766F"
             }
         },
         "DepthMapFilter_1": {
@@ -2382,6 +2388,9 @@
             "inputs": {
                 "input": "{DepthMap_1.input}",
                 "depthMapsFolder": "{DepthMap_1.output}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "DepthMap_1": {
@@ -2394,6 +2403,9 @@
             "inputs": {
                 "input": "{PrepareDenseScene_1.input}",
                 "imagesFolder": "{PrepareDenseScene_1.output}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "FeatureExtraction_1": {
@@ -2405,6 +2417,9 @@
             ],
             "inputs": {
                 "input": "{SfMFilter_1.outputSfMData_selected}"
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "FeatureMatching_1": {
@@ -2420,6 +2435,9 @@
                 "imagePairsList": "{ImageMatching_1.output}",
                 "describerTypes": "{FeatureExtraction_1.describerTypes}",
                 "maxIteration": 2048
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "ImageMatching_1": {
@@ -2434,6 +2452,9 @@
                 "featuresFolders": [
                     "{FeatureExtraction_1.output}"
                 ]
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "LightingCalibration_1": {
@@ -2446,6 +2467,9 @@
             "inputs": {
                 "inputPath": "{SphereDetection_1.input}",
                 "inputDetection": "{SphereDetection_1.output}"
+            },
+            "internalInputs": {
+                "color": "#4F7566"
             }
         },
         "MeshFiltering_1": {
@@ -2457,6 +2481,9 @@
             ],
             "inputs": {
                 "inputMesh": "{Meshing_1.outputMesh}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "Meshing_1": {
@@ -2469,6 +2496,9 @@
             "inputs": {
                 "input": "{DepthMapFilter_1.input}",
                 "depthMapsFolder": "{DepthMapFilter_1.output}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "PhotometricStereo_1": {
@@ -2481,6 +2511,9 @@
             "inputs": {
                 "inputPath": "{LightingCalibration_1.inputPath}",
                 "pathToJSONLightFile": "{LightingCalibration_1.outputFile}"
+            },
+            "internalInputs": {
+                "color": "#4F7566"
             }
         },
         "PrepareDenseScene_1": {
@@ -2492,6 +2525,9 @@
             ],
             "inputs": {
                 "input": "{StructureFromMotion_1.output}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "PrepareDenseScene_2": {
@@ -2503,6 +2539,9 @@
             ],
             "inputs": {
                 "input": "{PhotometricStereo_1.outputSfmDataAlbedo}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "PrepareDenseScene_3": {
@@ -2514,6 +2553,9 @@
             ],
             "inputs": {
                 "input": "{PhotometricStereo_1.outputSfmDataNormal}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "PrepareDenseScene_4": {
@@ -2525,6 +2567,9 @@
             ],
             "inputs": {
                 "input": "{PhotometricStereo_1.outputSfmDataNormalPNG}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "SfMFilter_1": {
@@ -2537,6 +2582,9 @@
             "inputs": {
                 "inputFile": "{CameraInit_1.output}",
                 "expression": "contains(path, \"ambient\")"
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "SfMTransfer_1": {
@@ -2550,6 +2598,9 @@
                 "input": "{SfMFilter_1.outputSfMData_unselected}",
                 "reference": "{StructureFromMotion_1.output}",
                 "method": "from_poseid"
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "SphereDetection_1": {
@@ -2561,6 +2612,9 @@
             ],
             "inputs": {
                 "input": "{SfMTransfer_1.output}"
+            },
+            "internalInputs": {
+                "color": "#4F7566"
             }
         },
         "StructureFromMotion_1": {
@@ -2578,6 +2632,9 @@
                 ],
                 "describerTypes": "{FeatureMatching_1.describerTypes}",
                 "localizerEstimatorMaxIterations": 4096
+            },
+            "internalInputs": {
+                "color": "#3E5C76"
             }
         },
         "Texturing_1": {
@@ -2591,6 +2648,9 @@
                 "input": "{Meshing_1.output}",
                 "imagesFolder": "{DepthMap_1.imagesFolder}",
                 "inputMesh": "{MeshFiltering_1.outputMesh}"
+            },
+            "internalInputs": {
+                "color": "#9A7448"
             }
         },
         "Texturing_2": {
@@ -2604,6 +2664,9 @@
                 "input": "{Meshing_1.output}",
                 "imagesFolder": "{PrepareDenseScene_2.output}",
                 "inputMesh": "{MeshFiltering_1.outputMesh}"
+            },
+            "internalInputs": {
+                "color": "#9A7448"
             }
         },
         "Texturing_3": {
@@ -2617,6 +2680,9 @@
                 "input": "{Meshing_1.output}",
                 "imagesFolder": "{PrepareDenseScene_3.output}",
                 "inputMesh": "{MeshFiltering_1.outputMesh}"
+            },
+            "internalInputs": {
+                "color": "#9A7448"
             }
         },
         "Texturing_4": {
@@ -2630,6 +2696,9 @@
                 "input": "{Meshing_1.output}",
                 "imagesFolder": "{PrepareDenseScene_4.output}",
                 "inputMesh": "{MeshFiltering_1.outputMesh}"
+            },
+            "internalInputs": {
+                "color": "#9A7448"
             }
         }
     }

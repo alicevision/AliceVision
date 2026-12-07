@@ -259,6 +259,9 @@
                 "inputFiles": [
                     "{LidarMerging_1.output}"
                 ]
+            },
+            "internalInputs": {
+                "color": "#80766F"
             }
         },
         "ImportE57_1": {
@@ -268,7 +271,10 @@
                 0,
                 0
             ],
-            "inputs": {}
+            "inputs": {},
+            "internalInputs": {
+                "color": "#575963"
+            }
         },
         "LidarDecimating_1": {
             "nodeType": "LidarDecimating",
@@ -279,6 +285,9 @@
             ],
             "inputs": {
                 "input": "{LidarMeshing_1.outputJson}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "LidarMerging_1": {
@@ -290,6 +299,9 @@
             ],
             "inputs": {
                 "input": "{LidarDecimating_1.outputJson}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         },
         "LidarMeshing_1": {
@@ -301,6 +313,9 @@
             ],
             "inputs": {
                 "input": "{ImportE57_1.output}"
+            },
+            "internalInputs": {
+                "color": "#6B5B7B"
             }
         }
     }

@@ -796,7 +796,10 @@
                 0,
                 0
             ],
-            "inputs": {}
+            "inputs": {},
+            "internalInputs": {
+                "color": "#575963"
+            }
         },
         "CopyFiles_1": {
             "nodeType": "CopyFiles",
@@ -809,6 +812,9 @@
                 "inputFiles": [
                     "{ImageProcessing_1.output}"
                 ]
+            },
+            "internalInputs": {
+                "color": "#80766F"
             }
         },
         "ImageProcessing_1": {
@@ -822,6 +828,9 @@
                 "input": "{CameraInit_1.output}",
                 "extension": "exr",
                 "keepImageFilename": true
+            },
+            "internalInputs": {
+                "color": "#575963"
             }
         }
     }
