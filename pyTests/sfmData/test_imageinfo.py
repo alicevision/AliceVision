@@ -56,9 +56,6 @@ from ..constants import IMAGE_PATH, IMAGE_WIDTH, IMAGE_HEIGHT, METADATA
 # - void addDCPMetadata(imaage::DCPProfile& dcpProf)
 # - void addVignettingMetadata(LensParam& lensParam)
 # - void addChromaticMetadata(LensParam& lensParam)
-# - void getSensorSize(vector<sensorDB::Datasheet> sensorDB, double& sensorWidth,
-#                      double& sensorHeight, double& focalLengthmm,
-#                      camera::EInitMode& intrinsicInitMode, bool verbose = false)
 ##################
 
 def test_imageinfo_default_constructor():

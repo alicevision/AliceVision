@@ -29,7 +29,7 @@
    "scaleLocked": "false",
    "sensorHeight": "26.849999999999998",
    "sensorWidth": "35.799999999999997",
-   "serialNumber": "B0",
+   "serialNumber": "B0_",
    "type": "pinhole",
    "undistortionOffset": [
     "0",
@@ -63,7 +63,7 @@
    "scaleLocked": "false",
    "sensorHeight": "26.849999999999998",
    "sensorWidth": "35.799999999999997",
-   "serialNumber": "B1",
+   "serialNumber": "B1_",
    "type": "pinhole",
    "undistortionOffset": [
     "0",

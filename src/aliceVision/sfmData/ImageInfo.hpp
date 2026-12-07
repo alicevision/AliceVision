@@ -12,8 +12,6 @@
 #include <aliceVision/lensCorrectionProfile/lcp.hpp>
 #include <aliceVision/sfmData/ExposureSetting.hpp>
 #include <aliceVision/sfmData/exif.hpp>
-#include <aliceVision/sensorDB/Datasheet.hpp>
-#include <aliceVision/camera/IntrinsicInitMode.hpp>
 
 #include <regex>
 
@@ -204,6 +202,46 @@ class ImageInfo
      * @return the metadata value float or -1 if no corresponding value
      */
     double getMetadataFocalLength() const;
+
+    /**
+     * @brief Get the corresponding "FocalLengthIn35mmFilm" metadata value (Sony fallback: LensZoom35mmStillCameraEquivalent)
+     * @return the metadata value in mm or -1 if no corresponding value
+     */
+    double getMetadataFocalLengthIn35mm() const;
+
+    /**
+     * @brief Get the corresponding "ImageSensorEffectiveWidth" metadata value (Sony)
+     * @return the metadata value in micrometers or -1 if no corresponding value
+     */
+    double getMetadataSensorEffectiveWidth() const { return getDoubleMetadata({"ImageSensorEffectiveWidth"}); }
+
+    /**
+     * @brief Get the corresponding "ImageSensorEffectiveHeight" metadata value (Sony)
+     *        Also accepts the "ImageSensorEffectiveHeight " spelling (trailing space) read by previous versions.
+     * @return the metadata value in micrometers or -1 if no corresponding value
+     */
+    double getMetadataSensorEffectiveHeight() const
+    {
+        return getDoubleMetadata({"ImageSensorEffectiveHeight", "ImageSensorEffectiveHeight "});
+    }
+
+    /**
+     * @brief Get the corresponding "PixelAspectRatio" metadata value
+     * @return the metadata value or -1 if no corresponding value
+     */
+    double getMetadataPixelAspectRatio() const { return getDoubleMetadata({"PixelAspectRatio"}); }
+
+    /**
+     * @brief Get the corresponding "PixelXDimension" metadata value
+     * @return the metadata value or -1 if no corresponding value
+     */
+    int getMetadataPixelXDimension() const { return getIntMetadata({"Exif:PixelXDimension", "PixelXDimension"}); }
+
+    /**
+     * @brief Get the corresponding "PixelYDimension" metadata value
+     * @return the metadata value or -1 if no corresponding value
+     */
+    int getMetadataPixelYDimension() const { return getIntMetadata({"Exif:PixelYDimension", "PixelYDimension"}); }
 
     /**
      * @brief Get the corresponding "ExposureTime" (shutter) metadata value
@@ -536,23 +574,6 @@ class ImageInfo
         addMetadata("AliceVision:CARedGreenParam3", std::to_string(lensParam.ChromaticRedGreenParams.RadialDistortParam3));
         addMetadata("AliceVision:CARedGreenScaleFactor", std::to_string(lensParam.ChromaticRedGreenParams.ScaleFactor));
     }
-
-    /**
-     * @brief Get sensor size by combining info in metadata and in sensor database
-     * @param[in] sensorDatabase The sensor database
-     * @param[out] sensorWidth The sensor width
-     * @param[out] sensorHeight The sensor height
-     * @param[out] focalLengthmm The focal length
-     * @param[out] intrinsicInitMode The intrinsic init mode
-     * @param[in] verbose Enable verbosity
-     * @return An Error or Warning code: 1 - Unknown sensor, 2 - No metadata, 3 - Unsure sensor, 4 - Computation from 35mm Focal
-     */
-    int getSensorSize(const std::vector<sensorDB::Datasheet>& sensorDatabase,
-                      double& sensorWidth,
-                      double& sensorHeight,
-                      double& focalLengthmm,
-                      camera::EInitMode& intrinsicInitMode,
-                      bool verbose = false);
 
   private:
     /// image path on disk

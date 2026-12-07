@@ -354,14 +354,12 @@ class KeyframeSelector
      * @param view the View that the intrinsic will be associated to
      * @param focalLength the focal length in millimeter (if 0, default value will be used)
      * @param sensorWidth the sensor width
-     * @param imageRatio the width over height ratio for the View's image
      * @param mediaIndex the media index
      * @return a shared pointer to the created Intrinsic
      */
     std::shared_ptr<camera::IntrinsicBase> createIntrinsic(const sfmData::View& view,
                                                            const double focalLength,
                                                            const double sensorWidth,
-                                                           const double imageRatio,
                                                            std::size_t mediaIndex);
 
     /// Selected keyframes IDs
