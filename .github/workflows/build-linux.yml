@@ -153,13 +153,6 @@ jobs:
           cd mrIntrinsicImageDecomposition
           mrIntrinsicImageDecomposition_avBranch=$(git ls-remote --heads https://github.com/meshroomHub/mrIntrinsicImageDecomposition.git "refs/heads/$GITHUB_HEAD_REF" | cut -f 1)
           if [ -n "$mrIntrinsicImageDecomposition_avBranch" ]; then git checkout "$mrIntrinsicImageDecomposition_avBranch"; echo "Use mrIntrinsicImageDecomposition/$GITHUB_HEAD_REF"; fi
-          cd ..
-
-          # Clone and checkout mrRoma, align the branch if necessary
-          git clone https://github.com/meshroomHub/mrRoma.git
-          cd mrRoma
-          mrRoma_avBranch=$(git ls-remote --heads https://github.com/meshroomHub/mrRoma "refs/heads/$GITHUB_HEAD_REF" | cut -f 1)
-          if [ -n "$mrRoma_avBranch" ]; then git checkout "$mrRoma_avBranch"; echo "Use mrRoma/$GITHUB_HEAD_REF"; fi
           cd ../Meshroom/
 
           export MESHROOM_INSTALL_DIR=$PWD
