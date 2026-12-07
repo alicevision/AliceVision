@@ -205,7 +205,9 @@ void BundleAdjustmentCeres::setSolverOptions(ceres::Solver::Options& solverOptio
     solverOptions.sparse_linear_algebra_library_type = _ceresOptions.sparseLinearAlgebraLibraryType;
     solverOptions.minimizer_progress_to_stdout = _ceresOptions.verbose;
     solverOptions.logging_type = ceres::SILENT;
-    solverOptions.update_state_every_iteration = true;
+    // Do not set update_state_every_iteration: the iteration callbacks only read the iteration summary,
+    // and the evaluation callback already gets the user parameter blocks updated before each evaluation.
+    // Copying the whole state at each iteration is a serial cost of the solve.
     solverOptions.num_threads = _ceresOptions.nbThreads;
     solverOptions.max_num_iterations = _ceresOptions.maxNumIterations;
     solverOptions.max_num_consecutive_invalid_steps = 10;
@@ -500,6 +502,43 @@ void BundleAdjustmentCeres::addLandmarksToProblem(const sfmData::SfMData& sfmDat
 {
     const bool refineStructure = refineOptions & REFINE_STRUCTURE;
 
+    // Plane tangent to the mesh at each mesh-based landmark, used when its ray leaves the mesh during the solve.
+    // The mesh intersections are the expensive part of the problem creation:
+    // compute them in parallel, before filling the problem (which is not thread-safe).
+    std::vector<std::pair<const sfmData::Landmark*, MeshTangentPlane*>> meshLandmarks;
+    for (const auto& [landmarkId, landmark] : sfmData.getLandmarks())
+    {
+        if (landmark.getState() != EEstimatorParameterState::IGNORED
+            && landmark.getReferenceViewIndex() != UndefinedIndexT
+            && landmark.getPointFetcher())
+        {
+            meshLandmarks.emplace_back(&landmark, &_meshTangentPlanes[landmarkId]);
+        }
+    }
+
+    #pragma omp parallel for schedule(dynamic, 64) num_threads(_ceresOptions.nbThreads)
+    for (int i = 0; i < static_cast<int>(meshLandmarks.size()); ++i)
+    {
+        const sfmData::Landmark& landmark = *meshLandmarks[i].first;
+        MeshTangentPlane& plane = *meshLandmarks[i].second;
+
+        const sfmData::View& refview = sfmData.getView(landmark.getReferenceViewIndex());
+        const Vec3 origin = sfmData.getPose(refview).getTransform().center();
+        const Vec3 direction = (landmark.getX() - origin).normalized();
+
+        Vec3 meshPoint;
+        if (landmark.getPointFetcher()->getPointAndNormal(meshPoint, plane.normal, origin, direction))
+        {
+            plane.point = meshPoint;
+        }
+        else
+        {
+            // The landmark is not on the mesh anymore: use the plane facing the reference camera
+            plane.point = landmark.getX();
+            plane.normal = -direction;
+        }
+    }
+
     // build the residual blocks corresponding to the track observations
     for (const auto& landmarkPair : sfmData.getLandmarks())
     {
@@ -533,24 +572,9 @@ void BundleAdjustmentCeres::addLandmarksToProblem(const sfmData::SfMData& sfmDat
             Vec3 refX = refPose(landmark.getX());
 
             // If there is a point fetcher, the landmark is only a bearing vector
+            // (its tangent plane has been computed above)
             if (landmark.getPointFetcher())
             {
-                // Plane tangent to the mesh at the landmark, used when its ray leaves the mesh during the solve
-                const Vec3 origin = refPose.center();
-                const Vec3 direction = (landmark.getX() - origin).normalized();
-                MeshTangentPlane & plane = _meshTangentPlanes[landmarkId];
-                Vec3 meshPoint;
-                if (landmark.getPointFetcher()->getPointAndNormal(meshPoint, plane.normal, origin, direction))
-                {
-                    plane.point = meshPoint;
-                }
-                else
-                {
-                    // The landmark is not on the mesh anymore: use the plane facing the reference camera
-                    plane.point = landmark.getX();
-                    plane.normal = -direction;
-                }
-
                 refX.x() /= refX.z();
                 refX.y() /= refX.z();
                 sizeLandmark = 2;
@@ -1192,9 +1216,21 @@ void BundleAdjustmentCeres::updateFromSolution(sfmData::SfMData& sfmData, ERefin
     // update landmarks
     if (refineStructure)
     {
-        for (const auto& [idLandmark, block] : _landmarksBlocks)
+        // The mesh intersections of the mesh-based landmarks are expensive: update the landmarks in parallel
+        std::vector<std::map<IndexT, std::array<double, 3>>::const_iterator> landmarksBlocks;
+        landmarksBlocks.reserve(_landmarksBlocks.size());
+        for (auto it = _landmarksBlocks.cbegin(); it != _landmarksBlocks.cend(); ++it)
         {
-            sfmData::Landmark& landmark = sfmData.getLandmarks().at(idLandmark);
+            landmarksBlocks.push_back(it);
+        }
+
+        sfmData::Landmarks& landmarks = sfmData.getLandmarks();
+
+        #pragma omp parallel for schedule(dynamic, 64) num_threads(_ceresOptions.nbThreads)
+        for (int i = 0; i < static_cast<int>(landmarksBlocks.size()); ++i)
+        {
+            const auto& [idLandmark, block] = *landmarksBlocks[i];
+            sfmData::Landmark& landmark = landmarks.at(idLandmark);
 
             std::array<double, 3> lblock = block;
 
@@ -1308,18 +1344,29 @@ bool BundleAdjustmentCeres::adjust(sfmData::SfMData& sfmData, ERefineOptions ref
     ceres::Problem problem(problemOptions);
     createProblem(sfmData, refineOptions, problem, landmarksBlockIds, temporalConstraintBlockIds);
 
-    ALICEVISION_LOG_INFO("landmarksBlockIds : " << landmarksBlockIds.size());
-    ceres::Problem::EvaluateOptions evaluateOptions;
-    evaluateOptions.residual_blocks = landmarksBlockIds;
-    double cost;
-    problem.Evaluate(evaluateOptions, &cost, NULL, NULL, NULL);
-    ALICEVISION_LOG_INFO("landmarksBlocks cost : " << cost);
+    // The costs are only diagnostics: evaluating them over the whole problem is expensive
+    const bool logCosts = system::isLogEnabled(system::EVerboseLevel::Trace);
+    const auto traceCosts = [&]() {
+        ceres::Problem::EvaluateOptions evaluateOptions;
+        evaluateOptions.num_threads = _ceresOptions.nbThreads;
+        double cost;
 
-    if (temporalConstraintBlockIds.size() != 0)
-    {
-        evaluateOptions.residual_blocks = temporalConstraintBlockIds;
+        evaluateOptions.residual_blocks = landmarksBlockIds;
         problem.Evaluate(evaluateOptions, &cost, NULL, NULL, NULL);
-        ALICEVISION_LOG_INFO("temporalConstraintBlocks cost : " << cost);
+        ALICEVISION_LOG_TRACE("landmarksBlocks cost : " << cost);
+
+        if (temporalConstraintBlockIds.size() != 0)
+        {
+            evaluateOptions.residual_blocks = temporalConstraintBlockIds;
+            problem.Evaluate(evaluateOptions, &cost, NULL, NULL, NULL);
+            ALICEVISION_LOG_TRACE("temporalConstraintBlocks cost : " << cost);
+        }
+    };
+
+    ALICEVISION_LOG_INFO("landmarksBlockIds : " << landmarksBlockIds.size());
+    if (logCosts)
+    {
+        traceCosts();
     }
 
     // configure a Bundle Adjustment engine and run it
@@ -1336,15 +1383,9 @@ bool BundleAdjustmentCeres::adjust(sfmData::SfMData& sfmData, ERefineOptions ref
     ceres::Solve(options, &problem, &summary);
 
     ALICEVISION_LOG_INFO("landmarksBlockIds : " << landmarksBlockIds.size());
-    evaluateOptions.residual_blocks = landmarksBlockIds;
-    problem.Evaluate(evaluateOptions, &cost, NULL, NULL, NULL);
-    ALICEVISION_LOG_INFO("landmarksBlocks cost : " << cost);
-
-    if (temporalConstraintBlockIds.size() != 0)
+    if (logCosts)
     {
-        evaluateOptions.residual_blocks = temporalConstraintBlockIds;
-        problem.Evaluate(evaluateOptions, &cost, NULL, NULL, NULL);
-        ALICEVISION_LOG_INFO("temporalConstraintBlocks cost : " << cost);
+        traceCosts();
     }
 
     // print summary

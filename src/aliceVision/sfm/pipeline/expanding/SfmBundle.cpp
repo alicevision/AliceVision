@@ -51,13 +51,19 @@ bool SfmBundle::process(sfmData::SfMData & sfmData, const track::TracksHandler &
     options.setSparseBA();
     BundleAdjustmentCeres bundleObject(options, _minNbCamerasToRefinePrincipalPoint);
 
+    // The residual statistics are only diagnostics: computing them over the whole scene is expensive
+    const bool logStatistics = system::isLogEnabled(system::EVerboseLevel::Trace);
+
     //Repeat until nothing change
     do
     {
         // Compute statistics on residuals
         double mean, median;
-        computeResidualsMeanMedian(sfmData, mean, median);
-        ALICEVISION_LOG_INFO("SfmBundle statistics before minimization - mean " << mean << ", median " << median);
+        if (logStatistics)
+        {
+            computeResidualsMeanMedian(sfmData, mean, median);
+            ALICEVISION_LOG_TRACE("SfmBundle statistics before minimization - mean " << mean << ", median " << median);
+        }
 
         if (!initializeIteration(sfmData, tracksHandler, viewIds))
         {
@@ -70,8 +76,11 @@ bool SfmBundle::process(sfmData::SfMData & sfmData, const track::TracksHandler &
             return false;
         }
 
-        computeResidualsMeanMedian(sfmData, mean, median);
-        ALICEVISION_LOG_INFO("SfmBundle statistics after minimization - mean " << mean << ", median " << median);
+        if (logStatistics)
+        {
+            computeResidualsMeanMedian(sfmData, mean, median);
+            ALICEVISION_LOG_TRACE("SfmBundle statistics after minimization - mean " << mean << ", median " << median);
+        }
     }
     while (cleanup(sfmData));
 

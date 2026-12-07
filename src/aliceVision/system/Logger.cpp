@@ -169,8 +169,10 @@ void Logger::setLogLevel(const EVerboseLevel level)
         default:
             setLogLevel(getDefaultVerboseLevel());
             ALICEVISION_LOG_WARNING("Unrecognized log level enum '" << level << "', fallback to '" << getDefaultVerboseLevel() << "'.");
-            break;
+            return;
     }
+
+    _level = level;
 }
 
 void Logger::setLogLevel(const std::string& level) { setLogLevel(EVerboseLevel_stringToEnum(level)); }
