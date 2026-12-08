@@ -56,6 +56,7 @@ enum class EImageMatchingMethod
     FRUSTUM = 4,
     FRUSTUM_OR_VOCABULARYTREE = 5,
     MIRROR = 6,
+    KEYFRAMES_WINDOW = 7,
 };
 
 /**
@@ -118,6 +119,21 @@ void convertAllMatchesToPairList(const PairList& allMatches, std::size_t numMatc
 
 void generateSequentialMatches(const sfmData::SfMData& sfmData, size_t nbMatches, OrderedPairList& outPairList);
 void generateMirrorsMatches(const sfmData::SfMData& sfmData, OrderedPairList& outPairList);
+
+/**
+ * @brief Generate pairs along the frameId axis, bounded by keyframes.
+ * Views of sfmDataAll are sorted by frameId (which must be unique).
+ * Each view is matched with all the views on each side, up to and including
+ * the nbKeyframes-th keyframe on that side (each side is handled independently).
+ * @param[in] sfmDataAll the full sfmData, containing all the views of sfmDataKeyframes
+ * @param[in] sfmDataKeyframes the keyframes sfmData
+ * @param[in] nbKeyframes the number of keyframes to reach on each side (> 0)
+ * @param[out] outPairList the output pairs
+ */
+void generateKeyframesWindowMatches(const sfmData::SfMData& sfmDataAll,
+                                    const sfmData::SfMData& sfmDataKeyframes,
+                                    std::size_t nbKeyframes,
+                                    OrderedPairList& outPairList);
 void generateAllMatchesInOneMap(const std::set<IndexT>& viewIds, OrderedPairList& outPairList);
 void generateAllMatchesBetweenTwoMap(const std::set<IndexT>& viewIdsA, const std::set<IndexT>& viewIdsB, OrderedPairList& outPairList);
 
