@@ -3,6 +3,7 @@ __version__ = "1.1"
 
 from meshroom.core import desc
 from meshroom.core.utils import DESCRIBER_TYPES, VERBOSE_LEVEL
+from .browsableSfMData import sfmDataLoader
 
 
 class GlobalSfM(desc.AVCommandLineNode):
@@ -118,3 +119,6 @@ It is known to be faster but less robust to challenging datasets than the Increm
             value="{nodeCacheFolder}",
         ),
     ]
+
+    def getBrowsableData(self, node):
+        return sfmDataLoader(node.outputViewsAndPoses.value, withReconstructed=True)

@@ -2,6 +2,7 @@ __version__ = "2.8"
 
 from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
+from .browsableSfMData import sfmDataLoader
 
 
 class SfMExpanding(desc.AVCommandLineNode):
@@ -374,3 +375,6 @@ Bundle adjustment is performed periodically to refine all camera poses and 3D po
     def onUseLocalBAChanged(self, node):
         if node.useLocalBA.value:
             node.useTemporalConstraint.value = False
+
+    def getBrowsableData(self, node):
+        return sfmDataLoader(node.outputViewsAndPoses.value, withReconstructed=True)

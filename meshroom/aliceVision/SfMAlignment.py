@@ -4,6 +4,7 @@ from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
 
 import os.path
+from .browsableSfMData import sfmDataLoader
 
 
 class SfMAlignment(desc.AVCommandLineNode):
@@ -125,3 +126,6 @@ The alignment can be based on:
             value="{nodeCacheFolder}/cameras.sfm",
         ),
     ]
+
+    def getBrowsableData(self, node):
+        return sfmDataLoader(node.outputViewsAndPoses.value, withReconstructed=True)

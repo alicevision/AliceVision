@@ -2,6 +2,7 @@ __version__ = "3.4"
 
 from meshroom.core import desc
 from meshroom.core.utils import DESCRIBER_TYPES, VERBOSE_LEVEL
+from .browsableSfMData import sfmDataLoader
 
 
 class StructureFromMotion(desc.AVCommandLineNode):
@@ -400,3 +401,6 @@ It iterates like that, adding cameras and triangulating new 2D features into 3D 
             value="{nodeCacheFolder}",
         ),
     ]
+
+    def getBrowsableData(self, node):
+        return sfmDataLoader(node.outputViewsAndPoses.value, withReconstructed=True)

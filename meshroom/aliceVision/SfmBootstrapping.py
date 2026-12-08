@@ -2,6 +2,7 @@ __version__ = "4.3"
 
 from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
+from .browsableSfMData import sfmDataLoader
 
 
 class SfMBootStrapping(desc.AVCommandLineNode):
@@ -125,3 +126,6 @@ The output is a partially initialized SfMData with the first two cameras localiz
             value="{nodeCacheFolder}/cameras.sfm",
         )
     ]
+
+    def getBrowsableData(self, node):
+        return sfmDataLoader(node.outputViewsAndPoses.value, withReconstructed=True)
