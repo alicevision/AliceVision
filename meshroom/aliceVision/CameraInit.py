@@ -708,7 +708,8 @@ The needed metadata are:
 
     def getBrowsableData(self, node):
         """ Provide the viewpoints of the node (even when there is none: images can be dropped on an empty CameraInit). """
-        fields = FIELDS[:4] + [
+        # The viewpoint attributes among the SfMData fields
+        fields = [f for f in FIELDS if f.name in ("viewId", "path", "intrinsicId", "poseId")] + [
             desc.Field("rigId", "Rig ID", desc.FieldType.INT),
             desc.Field("subPoseId", "Sub-Pose ID", desc.FieldType.INT),
         ]
