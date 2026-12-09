@@ -1,0 +1,87 @@
+name: Release Candidate
+
+# Every update of a release branch builds the packages and publishes them in the
+# "v<MAJOR>.<MINOR>.<REVISION>" pre-release, the version being read from src/aliceVision/version.hpp.
+# Once that release is published as final (pre-release unticked), it is never updated again.
+
+on:
+  push:
+    branches:
+      - 'rc*'
+      - 'release/**'
+    # Skip jobs when only documentation files are changed
+    paths-ignore:
+      - '**.md'
+      - '**.rst'
+      - 'docs/**'
+  workflow_dispatch:
+
+# Cancel any in-progress run on the same branch if a new one is triggered
+concurrency:
+  group: release-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # ───────────────────────────────────────────────
+  # 0. Read the version from version.hpp
+  # ───────────────────────────────────────────────
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build_label: ${{ steps.version.outputs.build_label }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Read version.hpp
+        id: version
+        run: |
+          FILE=src/aliceVision/version.hpp
+          MAJOR=$(grep -oP '#define ALICEVISION_VERSION_MAJOR \K[0-9]+' "$FILE")
+          MINOR=$(grep -oP '#define ALICEVISION_VERSION_MINOR \K[0-9]+' "$FILE")
+          REVISION=$(grep -oP '#define ALICEVISION_VERSION_REVISION \K[0-9]+' "$FILE")
+          STATUS=$(grep -oP '#define ALICEVISION_VERSION_STATUS "\K[^"]+' "$FILE")
+          if [ -z "$MAJOR" ] || [ -z "$MINOR" ] || [ -z "$REVISION" ]; then
+            echo "::error file=${FILE}::Cannot read the version from ${FILE}."
+            exit 1
+          fi
+          if [ "$STATUS" != "release" ]; then
+            echo "::error file=${FILE}::ALICEVISION_VERSION_STATUS is \"${STATUS}\": it must be \"release\" on a release branch."
+            exit 1
+          fi
+          VERSION="${MAJOR}.${MINOR}.${REVISION}"
+          echo "Version: ${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "build_label=$(date -u +%Y%m%d)-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+
+  # ───────────────────────────────────────────────
+  # 1. Build & archive (archives created inside each build workflow)
+  # ───────────────────────────────────────────────
+  build-linux:
+    needs: version
+    uses: ./.github/workflows/build-linux.yml
+    with:
+      archive-name: AliceVision-${{ needs.version.outputs.version }}-${{ needs.version.outputs.build_label }}
+
+  build-windows:
+    needs: version
+    uses: ./.github/workflows/build-windows.yml
+    with:
+      archive-name: AliceVision-${{ needs.version.outputs.version }}-${{ needs.version.outputs.build_label }}
+
+  # ───────────────────────────────────────────────
+  # 2. Publish to the "v<version>" GitHub pre-release
+  # ───────────────────────────────────────────────
+  publish:
+    needs: [version, build-linux, build-windows]
+    # Manual runs on other branches only build: never publish them as a release candidate.
+    if: startsWith(github.ref, 'refs/heads/rc') || startsWith(github.ref, 'refs/heads/release/')
+    permissions:
+      contents: write   # required to create/edit releases and push tags
+    uses: ./.github/workflows/publish-prerelease.yml
+    with:
+      tag: v${{ needs.version.outputs.version }}
+      title: AliceVision ${{ needs.version.outputs.version }} (pre-release ${{ needs.version.outputs.build_label }})
+      branch: ${{ github.ref_name }}
+      warning: "**Automated pre-release build** from the `${{ github.ref_name }}` release branch. Not the final release."
