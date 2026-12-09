@@ -10,6 +10,7 @@ import logging
 from meshroom.core import desc, Version
 from meshroom.core.utils import RAW_COLOR_INTERPRETATION, VERBOSE_LEVEL
 from meshroom.multiview import FilesByType, findFilesByTypeInFolder
+from .browsableSfMData import FIELDS, frameIdFromPath
 
 Viewpoint = [
     desc.IntParam(
@@ -704,3 +705,25 @@ The needed metadata are:
     def processChunk(self, chunk):
         self.createViewpointsFile(chunk.node)
         desc.CommandLineNode.processChunk(self, chunk)
+
+    def getBrowsableData(self, node):
+        """ Provide the viewpoints of the node (even when there is none: images can be dropped on an empty CameraInit). """
+        # The viewpoint attributes among the SfMData fields, and the frameId computed by CameraInit from the image path
+        fields = [f for f in FIELDS if f.name in ("viewId", "path", "intrinsicId", "poseId", "frameId", "metadata")] + [
+            desc.Field("rigId", "Rig ID", desc.FieldType.INT),
+            desc.Field("subPoseId", "Sub-Pose ID", desc.FieldType.INT),
+        ]
+        records = []
+        for viewpoint in node.viewpoints.value:
+            record = {}
+            for field in fields:
+                if field.name == "frameId":
+                    continue
+                value = getattr(viewpoint, field.name).value
+                if value is not None:
+                    record[field.name] = value
+            frameId = frameIdFromPath(record["path"]) if record.get("path") else None
+            if frameId is not None:
+                record["frameId"] = frameId
+            records.append(record)
+        return desc.BrowsableData(fields, records, key="viewId")

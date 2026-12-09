@@ -2,6 +2,7 @@ __version__ = "1.1"
 
 from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
+from .browsableSfMData import sfmDataLoader
 
 
 class ListImages(desc.AVCommandLineNode):
@@ -54,3 +55,6 @@ that accept an SfMData file without requiring reconstructed poses.
             value="{nodeCacheFolder}/sfmData.sfm",
         ),
     ]
+
+    def getBrowsableData(self, node):
+        return sfmDataLoader(node.output.value, withReconstructed=False)
