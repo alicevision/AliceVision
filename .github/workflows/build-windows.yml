@@ -2,6 +2,12 @@ name: Build Windows
 
 on:
   workflow_call:
+    inputs:
+      # Base name of the release archive (without platform and extension).
+      # Empty (as in regular CI): no archive is created.
+      archive-name:
+        type: string
+        default: ''
 
 jobs:
   build-windows:
@@ -211,7 +217,7 @@ jobs:
             -DALICEVISION_USE_POPSIFT=ON `
             -DALICEVISION_USE_ALEMBIC=ON `
             -DALICEVISION_USE_USD=ON `
-            -DALICEVISION_INSTALL_VOCTREE=${{ github.workflow == 'Nightly' && 'ON' || 'OFF' }} `
+            -DALICEVISION_INSTALL_VOCTREE=${{ inputs.archive-name != '' && 'ON' || 'OFF' }} `
             -DALICEVISION_INSTALL_SENSORDB=ON `
             -DALICEVISION_BUILD_SWIG_BINDING=ON `
             -DBOOST_NO_CXX11=ON `
@@ -253,22 +259,20 @@ jobs:
           $env:PATH = "${{ env.dependenciesDir }}\x64-windows-release\installed\x64-windows-release\bin;$env:PATH"
           ctest --test-dir "${{ env.buildDir }}" --build-config Release --output-on-failure --parallel
 
-      # ── Archive & upload for nightly release ────────
-      # Only runs when called from nightly.yml; skipped on regular CI.
+      # ── Archive & upload for release packages ────────
+      # Only runs when the caller asks for an archive (nightly, release candidate); skipped on regular CI.
       - name: Create archive
-        if: github.workflow == 'Nightly'
+        if: inputs.archive-name != ''
         id: archive
         shell: pwsh
         run: |
-          $commitShort = (git rev-parse --short=8 HEAD).Trim()
-          $date = (Get-Date -Format "yyyyMMdd")
-          $archive = "AliceVision-nightly-${date}-${commitShort}-windows.zip"
+          $archive = "${{ inputs.archive-name }}-windows.zip"
           Compress-Archive -Path "$env:ALICEVISION_BUNDLE\*" -DestinationPath $archive
           echo "filename=$archive" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
  
-      # Upload the zip so nightly.yml can attach it to the GitHub release.
+      # Upload the zip so the caller can attach it to the GitHub release.
       - name: Upload archive artifact
-        if: github.workflow == 'Nightly'
+        if: inputs.archive-name != ''
         uses: actions/upload-artifact@v7
         with:
           name: windows-package
