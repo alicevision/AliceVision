@@ -1,4 +1,6 @@
+import json
 import os
+import re
 from typing import Callable, List, Optional
 
 from meshroom.core import desc
@@ -11,6 +13,8 @@ FIELDS: List[desc.Field] = [
     desc.Field("frameId", "Frame ID", desc.FieldType.INT),
     desc.Field("width", "Width", desc.FieldType.INT),
     desc.Field("height", "Height", desc.FieldType.INT),
+    # The image metadata, as a JSON object: shown by the metadata panel of the Image Viewer
+    desc.Field("metadata", "Metadata", desc.FieldType.STR),
 ]
 
 RECONSTRUCTED = desc.Field("reconstructed", "Reconstructed", desc.FieldType.BOOL)
@@ -19,6 +23,24 @@ _SFM_EXTENSIONS = (".sfm", ".json", ".abc")
 
 # AliceVision's UndefinedIndexT (max uint32): an id that is not set
 _UNDEFINED_INDEX = 2 ** 32 - 1
+
+# Same pattern as sfmDataIO::extractNumberFromFileStem (src/aliceVision/sfmDataIO/viewIO.cpp): an optional prefix ending
+# with a non digit, the number, and an optional suffix starting with a separator and holding at least one letter
+_FRAME_NUMBER = re.compile(r"^(.*\D)?([0-9]+)([\-_\.].*[A-Za-z].*)?$")
+
+
+def frameIdFromPath(imagePath: str) -> Optional[int]:
+    """ Return the frame id CameraInit gives to an image: the number in the stem of its file name.
+
+    Returns:
+        None if the stem has no number, or a number that does not fit an AliceVision index.
+    """
+    stem = os.path.splitext(os.path.basename(imagePath))[0]
+    match = _FRAME_NUMBER.search(stem)
+    if not match:
+        return None
+    number = int(match.group(2))
+    return number if number < _UNDEFINED_INDEX else None
 
 
 def sfmDataLoader(sfmFile: str, withReconstructed: bool) -> Optional[Callable[[], desc.BrowsableData]]:
@@ -50,7 +72,8 @@ def sfmDataLoader(sfmFile: str, withReconstructed: bool) -> Optional[Callable[[]
         records = []
         for view in data.getViews().values():
             image = view.getImage()
-            record = {"path": image.getImagePath(), "width": image.getWidth(), "height": image.getHeight()}
+            record = {"path": image.getImagePath(), "width": image.getWidth(), "height": image.getHeight(),
+                      "metadata": json.dumps(dict(image.getMetadata()))}
             for name, value in (("viewId", view.getViewId()), ("intrinsicId", view.getIntrinsicId()),
                                 ("poseId", view.getPoseId()), ("frameId", view.getFrameId())):
                 if value != _UNDEFINED_INDEX:
