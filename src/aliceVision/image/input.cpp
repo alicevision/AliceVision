@@ -374,8 +374,8 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
     {
         // Shared config: building a ColorConfig parses the OCIO file and drops its processor cache.
         const oiio::ColorConfig& colorConfig = getGlobalColorConfigOCIO();
-        oiio::ImageBuf colorspaceBuf;
-        oiio::ImageBufAlgo::colorconvert(colorspaceBuf,
+        // In place: avoids allocating and copying a second full float image.
+        oiio::ImageBufAlgo::colorconvert(inBuf,
                                          inBuf,
                                          fromColorSpaceName,
                                          EImageColorSpace_enumToOIIOString(imageReadOptions.workingColorSpace),
@@ -383,14 +383,11 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
                                          "",
                                          "",
                                          &colorConfig);
-        inBuf = colorspaceBuf;
     }
     else
     {
-        oiio::ImageBuf colorspaceBuf;
-        oiio::ImageBufAlgo::colorconvert(
-          colorspaceBuf, inBuf, fromColorSpaceName, EImageColorSpace_enumToOIIOString(imageReadOptions.workingColorSpace));
-        inBuf = colorspaceBuf;
+        // In place: avoids allocating and copying a second full float image.
+        oiio::ImageBufAlgo::colorconvert(inBuf, inBuf, fromColorSpaceName, EImageColorSpace_enumToOIIOString(imageReadOptions.workingColorSpace));
     }
 
     // convert to grayscale if needed
@@ -406,7 +403,7 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
         const float weights[3] = {.2126f, .7152f, .0722f};  // To be changed if not sRGB Rec 709 Linear.
         oiio::ImageBuf grayscaleBuf;
         oiio::ImageBufAlgo::channel_sum(grayscaleBuf, inBuf, weights, convertionROI);
-        inBuf.copy(grayscaleBuf);
+        inBuf.swap(grayscaleBuf);
 
         // TODO: if inBuf.spec().nchannels == 4: premult?
     }
@@ -628,8 +625,7 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, co
         if (orientation == 2 || orientation == 4 || orientation == 5 || orientation == 7)
         {
             // horizontal mirroring
-            oiio::ImageBuf inBufMirrored = oiio::ImageBufAlgo::flop(inBuf);
-            inBuf = inBufMirrored;
+            inBuf = oiio::ImageBufAlgo::flop(inBuf);
 
             orientation += (orientation == 2 || orientation == 4) ? -1 : 1;
         }
