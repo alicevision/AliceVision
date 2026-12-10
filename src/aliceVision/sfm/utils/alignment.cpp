@@ -10,6 +10,7 @@
 #include <aliceVision/geometry/lie.hpp>
 #include <aliceVision/geometry/rigidTransformation3D.hpp>
 #include <aliceVision/stl/regex.hpp>
+#include <aliceVision/feature/regionsFactory.hpp>
 #include <aliceVision/matching/MatchesCollections.hpp>
 
 #include <boost/accumulators/accumulators.hpp>
@@ -21,6 +22,8 @@
 #include <boost/lexical_cast.hpp>
 
 #include <algorithm>
+#include <array>
+#include <set>
 #include <regex>
 #include <numeric>
 
@@ -55,6 +58,26 @@ std::istream& operator>>(std::istream& in, MarkerWithCoord& marker)
 std::ostream& operator<<(std::ostream& os, const MarkerWithCoord& marker)
 {
     os << marker.id << ":" << marker.coord(0) << "," << marker.coord(1) << "," << marker.coord(2);
+    return os;
+}
+
+std::istream& operator>>(std::istream& in, MarkerDistance& markerDistance)
+{
+    std::string token(std::istreambuf_iterator<char>(in), {});
+    std::vector<std::string> values;
+    boost::split(values, token, boost::algorithm::is_any_of(":="));
+    if (values.size() != 3)
+        throw std::invalid_argument("Failed to parse MarkerDistance from: " + token);
+
+    markerDistance.idA = boost::lexical_cast<int>(values[0]);
+    markerDistance.idB = boost::lexical_cast<int>(values[1]);
+    markerDistance.distance = boost::lexical_cast<double>(values[2]);
+    return in;
+}
+
+std::ostream& operator<<(std::ostream& os, const MarkerDistance& markerDistance)
+{
+    os << markerDistance.idA << ":" << markerDistance.idB << ":" << markerDistance.distance;
     return os;
 }
 
@@ -1338,6 +1361,222 @@ bool computeNewCoordinateSystemFromSpecificMarkers(const sfmData::SfMData& sfmDa
     const Mat4 RTS = Eigen::umeyama(ptsSrc, ptsDst, withScaling);
 
     return geometry::decomposeRTS(RTS, out_S, out_t, out_R);
+}
+
+namespace {
+
+/// Number of IDs of the AprilTag tag16h5 family: the ID of the points of a tag is "tagId + 30 * pointIndex",
+/// with pointIndex 0 for the center and 1 to 4 for the corners (see ImageDescriber_APRILTAG).
+const int apriltag16h5NbIds = 30;
+
+/// Distance under which two reconstructed markers points cannot provide a measure of the scale.
+const double minMarkersDistance = 1e-12;
+
+/**
+ * @brief Get the ID of a marker from its descriptor, which is the index of its non-null element.
+ * @return -1 if the feature does not exist or is not a marker
+ */
+template<class RegionsT>
+int getMarkerIdFromDescriptor(const RegionsT& regions, IndexT featureId)
+{
+    if (featureId >= regions.Descriptors().size())
+        return -1;
+
+    const auto& descriptor = regions.Descriptors()[featureId];
+    for (std::size_t i = 0; i < descriptor.size(); ++i)
+    {
+        if (descriptor[i] == 255)
+            return static_cast<int>(i);
+    }
+    return -1;
+}
+
+int getMarkerId(const feature::Regions& regions, IndexT featureId)
+{
+    if (const auto* apriltagRegions = dynamic_cast<const feature::APRILTAG_Regions*>(&regions))
+        return getMarkerIdFromDescriptor(*apriltagRegions, featureId);
+    if (const auto* cctagRegions = dynamic_cast<const feature::CCTAG_Regions*>(&regions))
+        return getMarkerIdFromDescriptor(*cctagRegions, featureId);
+    return -1;
+}
+
+double median(const std::vector<double>& sortedValues)
+{
+    const std::size_t n = sortedValues.size();
+    return (n % 2 == 1) ? sortedValues[n / 2] : 0.5 * (sortedValues[n / 2 - 1] + sortedValues[n / 2]);
+}
+
+/**
+ * @brief Robust estimation of the scale from a set of measures: their median.
+ * @return false if there is no measure
+ */
+bool computeScaleFromMeasures(std::vector<double> scales, double& out_S)
+{
+    if (scales.empty())
+        return false;
+
+    std::sort(scales.begin(), scales.end());
+    out_S = median(scales);
+
+    std::vector<double> deviations;
+    deviations.reserve(scales.size());
+    for (const double scale : scales)
+        deviations.push_back(std::abs(scale - out_S));
+    std::sort(deviations.begin(), deviations.end());
+
+    ALICEVISION_LOG_INFO("Scale from markers: " << out_S << " (" << scales.size() << " measures, min: " << scales.front() << ", max: "
+                                                << scales.back() << ", relative median absolute deviation: " << median(deviations) / out_S << ").");
+    return true;
+}
+
+}  // namespace
+
+std::map<int, Vec3> getMarkersPositions(const sfmData::SfMData& sfmData,
+                                        const feature::RegionsPerView& regionsPerView,
+                                        feature::EImageDescriberType imageDescriberType)
+{
+    std::map<int, Vec3> markersPositions;
+    std::set<int> duplicatedMarkers;
+
+    for (const auto& [landmarkId, landmark] : sfmData.getLandmarks())
+    {
+        if (landmark.getDescType() != imageDescriberType)
+            continue;
+
+        int markerId = -1;
+        for (const auto& [viewId, observation] : landmark.getObservations())
+        {
+            const auto viewIt = regionsPerView.getData().find(viewId);
+            if (viewIt == regionsPerView.getData().end())
+                continue;
+            const auto regionsIt = viewIt->second.find(imageDescriberType);
+            if (regionsIt == viewIt->second.end())
+                continue;
+
+            markerId = getMarkerId(*regionsIt->second, observation.getFeatureId());
+            if (markerId != -1)
+                break;
+        }
+        if (markerId == -1)
+        {
+            ALICEVISION_LOG_DEBUG("Failed to retrieve the marker ID of the landmark " << landmarkId << ".");
+            continue;
+        }
+
+        if (!markersPositions.emplace(markerId, landmark.getX()).second)
+            duplicatedMarkers.insert(markerId);
+    }
+
+    // A marker reconstructed at several places is ambiguous: it is ignored.
+    // All the points of an AprilTag (center and corners) are removed together.
+    std::set<int> ignoredMarkers;
+    for (const int markerId : duplicatedMarkers)
+    {
+        if (imageDescriberType == feature::EImageDescriberType::APRILTAG16H5)
+            ignoredMarkers.insert(markerId % apriltag16h5NbIds);
+        else
+            ignoredMarkers.insert(markerId);
+    }
+    for (const int ignoredMarker : ignoredMarkers)
+    {
+        ALICEVISION_LOG_WARNING("The marker " << ignoredMarker << " is reconstructed several times: it is ignored.");
+        if (imageDescriberType == feature::EImageDescriberType::APRILTAG16H5)
+        {
+            for (int i = 0; i < 5; ++i)
+                markersPositions.erase(ignoredMarker + apriltag16h5NbIds * i);
+        }
+        else
+        {
+            markersPositions.erase(ignoredMarker);
+        }
+    }
+    return markersPositions;
+}
+
+bool computeScaleFromMarkersSize(const std::map<int, Vec3>& markersPositions, double markerSize, double& out_S)
+{
+    if (markerSize <= 0.0)
+    {
+        ALICEVISION_LOG_ERROR("Scale from markers size: the size of the markers must be positive.");
+        return false;
+    }
+
+    std::vector<double> scales;
+    std::size_t nbMarkers = 0;
+
+    for (int tagId = 0; tagId < apriltag16h5NbIds; ++tagId)
+    {
+        // The corners are stored in a consistent winding order: consecutive corners are the ends of a side.
+        std::array<Vec3, 4> corners;
+        bool hasAllCorners = true;
+        for (int i = 0; i < 4 && hasAllCorners; ++i)
+        {
+            const auto it = markersPositions.find(tagId + apriltag16h5NbIds * (i + 1));
+            if (it == markersPositions.end())
+                hasAllCorners = false;
+            else
+                corners[i] = it->second;
+        }
+        if (!hasAllCorners)
+            continue;
+
+        ++nbMarkers;
+        for (int i = 0; i < 4; ++i)
+        {
+            const double side = (corners[(i + 1) % 4] - corners[i]).norm();
+            if (side > minMarkersDistance)
+                scales.push_back(markerSize / side);
+        }
+        for (int i = 0; i < 2; ++i)
+        {
+            const double diagonal = (corners[i + 2] - corners[i]).norm();
+            if (diagonal > minMarkersDistance)
+                scales.push_back(markerSize * std::sqrt(2.0) / diagonal);
+        }
+    }
+
+    if (!computeScaleFromMeasures(scales, out_S))
+    {
+        ALICEVISION_LOG_ERROR("Scale from markers size: no marker with its 4 corners reconstructed.");
+        return false;
+    }
+    ALICEVISION_LOG_INFO("Scale from markers size: " << nbMarkers << " markers used.");
+    return true;
+}
+
+bool computeScaleFromMarkersDistances(const std::map<int, Vec3>& markersPositions, const std::vector<MarkerDistance>& markersDistances, double& out_S)
+{
+    std::vector<double> scales;
+
+    for (const MarkerDistance& markerDistance : markersDistances)
+    {
+        if (markerDistance.distance <= 0.0)
+        {
+            ALICEVISION_LOG_WARNING("Scale from markers distances: ignore the invalid distance '" << markerDistance << "'.");
+            continue;
+        }
+
+        const auto itA = markersPositions.find(markerDistance.idA);
+        const auto itB = markersPositions.find(markerDistance.idB);
+        if (itA == markersPositions.end() || itB == markersPositions.end())
+        {
+            ALICEVISION_LOG_WARNING("Scale from markers distances: ignore '"
+                                    << markerDistance << "', marker " << (itA == markersPositions.end() ? markerDistance.idA : markerDistance.idB)
+                                    << " is not reconstructed.");
+            continue;
+        }
+
+        const double distance = (itB->second - itA->second).norm();
+        if (distance > minMarkersDistance)
+            scales.push_back(markerDistance.distance / distance);
+    }
+
+    if (!computeScaleFromMeasures(scales, out_S))
+    {
+        ALICEVISION_LOG_ERROR("Scale from markers distances: no distance between two reconstructed markers.");
+        return false;
+    }
+    return true;
 }
 
 bool computeNewCoordinateSystemFromGpsData(const sfmData::SfMData& sfmData,
