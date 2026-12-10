@@ -46,7 +46,20 @@ enum class EImageDescriberType : unsigned char
 
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
     ,
-    APRILTAG16H5 = 50
+    APRILTAG16H5 = 50,
+    APRILTAG25H9 = 51,
+    APRILTAG36H11 = 52,
+    APRILTAGCIRCLE21H7 = 53,
+    APRILTAGSTANDARD41H12 = 54
+#endif
+
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+    ,
+    ARUCO4X4_50 = 60,
+    ARUCO5X5_100 = 61,
+    ARUCO6X6_250 = 62,
+    ARUCO_ORIGINAL = 63,
+    ARUCO_MIP36H12 = 64
 #endif
     ,
     ROMA = 100
@@ -79,6 +92,135 @@ EImageDescriberType EImageDescriberType_stringToEnum(const std::string& imageDes
  */
 std::vector<EImageDescriberType> EImageDescriberType_stringToEnums(const std::string& describerMethods);
 
+/**
+ * @brief Check if the describer type is an AprilTag family
+ * @param[in] imageDescriberType The describer type
+ * @return True if the describer type is an AprilTag family
+ */
+inline bool isAprilTag([[maybe_unused]] EImageDescriberType imageDescriberType)
+{
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
+    switch (imageDescriberType)
+    {
+        case EImageDescriberType::APRILTAG16H5:
+        case EImageDescriberType::APRILTAG25H9:
+        case EImageDescriberType::APRILTAG36H11:
+        case EImageDescriberType::APRILTAGCIRCLE21H7:
+        case EImageDescriberType::APRILTAGSTANDARD41H12:
+            return true;
+        default:
+            break;
+    }
+#endif
+    return false;
+}
+
+/**
+ * @brief Get the number of tag identifiers of an AprilTag family
+ * @param[in] imageDescriberType The describer type
+ * @return The number of tag identifiers of the family, 0 if the describer type is not an AprilTag family
+ */
+inline std::size_t getAprilTagNbIds([[maybe_unused]] EImageDescriberType imageDescriberType)
+{
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
+    switch (imageDescriberType)
+    {
+        case EImageDescriberType::APRILTAG16H5:
+            return 30;
+        case EImageDescriberType::APRILTAG25H9:
+            return 35;
+        case EImageDescriberType::APRILTAG36H11:
+            return 587;
+        case EImageDescriberType::APRILTAGCIRCLE21H7:
+            return 38;
+        case EImageDescriberType::APRILTAGSTANDARD41H12:
+            return 2115;
+        default:
+            break;
+    }
+#endif
+    return 0;
+}
+
+/**
+ * @brief Check if the describer type is an ArUco dictionary
+ * @param[in] imageDescriberType The describer type
+ * @return True if the describer type is an ArUco dictionary
+ */
+inline bool isAruco([[maybe_unused]] EImageDescriberType imageDescriberType)
+{
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+    switch (imageDescriberType)
+    {
+        case EImageDescriberType::ARUCO4X4_50:
+        case EImageDescriberType::ARUCO5X5_100:
+        case EImageDescriberType::ARUCO6X6_250:
+        case EImageDescriberType::ARUCO_ORIGINAL:
+        case EImageDescriberType::ARUCO_MIP36H12:
+            return true;
+        default:
+            break;
+    }
+#endif
+    return false;
+}
+
+/**
+ * @brief Get the number of marker identifiers of an ArUco dictionary
+ * @param[in] imageDescriberType The describer type
+ * @return The number of markers of the dictionary, 0 if the describer type is not an ArUco dictionary
+ */
+inline std::size_t getArucoNbIds([[maybe_unused]] EImageDescriberType imageDescriberType)
+{
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+    switch (imageDescriberType)
+    {
+        case EImageDescriberType::ARUCO4X4_50:
+            return 50;
+        case EImageDescriberType::ARUCO5X5_100:
+            return 100;
+        case EImageDescriberType::ARUCO6X6_250:
+            return 250;
+        case EImageDescriberType::ARUCO_ORIGINAL:
+            return 1024;
+        case EImageDescriberType::ARUCO_MIP36H12:
+            return 250;
+        default:
+            break;
+    }
+#endif
+    return 0;
+}
+
+/**
+ * @brief Get all the marker describer types available in this build
+ * @return The marker describer types, sorted
+ */
+inline std::vector<EImageDescriberType> getMarkerDescriberTypes()
+{
+    std::vector<EImageDescriberType> types;
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_CCTAG)
+    types.insert(types.end(), {EImageDescriberType::CCTAG3, EImageDescriberType::CCTAG4});
+#endif
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
+    types.insert(types.end(),
+                 {EImageDescriberType::APRILTAG16H5,
+                  EImageDescriberType::APRILTAG25H9,
+                  EImageDescriberType::APRILTAG36H11,
+                  EImageDescriberType::APRILTAGCIRCLE21H7,
+                  EImageDescriberType::APRILTAGSTANDARD41H12});
+#endif
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+    types.insert(types.end(),
+                 {EImageDescriberType::ARUCO4X4_50,
+                  EImageDescriberType::ARUCO5X5_100,
+                  EImageDescriberType::ARUCO6X6_250,
+                  EImageDescriberType::ARUCO_ORIGINAL,
+                  EImageDescriberType::ARUCO_MIP36H12});
+#endif
+    return types;
+}
+
 inline bool isMarker([[maybe_unused]] EImageDescriberType imageDescriberType)
 {
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_CCTAG)
@@ -87,13 +229,7 @@ inline bool isMarker([[maybe_unused]] EImageDescriberType imageDescriberType)
         return true;
     }
 #endif
-#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
-    if (imageDescriberType == EImageDescriberType::APRILTAG16H5)
-    {
-        return true;
-    }
-#endif
-    return false;
+    return isAprilTag(imageDescriberType) || isAruco(imageDescriberType);
 }
 
 /**
@@ -122,6 +258,19 @@ inline float getStrongSupportCoeff(EImageDescriberType imageDescriberType)
 
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
         case EImageDescriberType::APRILTAG16H5:
+        case EImageDescriberType::APRILTAG25H9:
+        case EImageDescriberType::APRILTAG36H11:
+        case EImageDescriberType::APRILTAGCIRCLE21H7:
+        case EImageDescriberType::APRILTAGSTANDARD41H12:
+            return 1.0f;
+#endif
+
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+        case EImageDescriberType::ARUCO4X4_50:
+        case EImageDescriberType::ARUCO5X5_100:
+        case EImageDescriberType::ARUCO6X6_250:
+        case EImageDescriberType::ARUCO_ORIGINAL:
+        case EImageDescriberType::ARUCO_MIP36H12:
             return 1.0f;
 #endif
 

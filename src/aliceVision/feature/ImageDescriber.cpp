@@ -23,6 +23,10 @@
     #include <aliceVision/feature/apriltag/ImageDescriber_APRILTAG.hpp>
 #endif  // ALICEVISION_HAVE_APRILTAG
 
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+    #include <aliceVision/feature/aruco/ImageDescriber_ARUCO.hpp>
+#endif  // ALICEVISION_HAVE_ARUCO
+
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_OPENCV)
     #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_OCVSIFT)
         #include <aliceVision/feature/openCV/ImageDescriber_SIFT_OCV.hpp>
@@ -241,9 +245,23 @@ std::unique_ptr<ImageDescriber> createImageDescriber(EImageDescriberType imageDe
 
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
         case EImageDescriberType::APRILTAG16H5:
-            describerPtr.reset(new ImageDescriber_APRILTAG());
+        case EImageDescriberType::APRILTAG25H9:
+        case EImageDescriberType::APRILTAG36H11:
+        case EImageDescriberType::APRILTAGCIRCLE21H7:
+        case EImageDescriberType::APRILTAGSTANDARD41H12:
+            describerPtr.reset(new ImageDescriber_APRILTAG(imageDescriberType));
             break;
 #endif  // ALICEVISION_HAVE_APRILTAG
+
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+        case EImageDescriberType::ARUCO4X4_50:
+        case EImageDescriberType::ARUCO5X5_100:
+        case EImageDescriberType::ARUCO6X6_250:
+        case EImageDescriberType::ARUCO_ORIGINAL:
+        case EImageDescriberType::ARUCO_MIP36H12:
+            describerPtr.reset(new ImageDescriber_ARUCO(imageDescriberType));
+            break;
+#endif  // ALICEVISION_HAVE_ARUCO
 
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_OPENCV)
     #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_OCVSIFT)

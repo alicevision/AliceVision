@@ -12,19 +12,15 @@
 #include <aliceVision/feature/RegionsPerView.hpp>
 #include <aliceVision/sfm/pipeline/regionsIO.hpp>
 
+#include <typeinfo>
+
 namespace aliceVision {
 namespace sfm {
 
 void retrieveMarkersId(sfmData::SfMData& sfmData)
 {
-    std::set<feature::EImageDescriberType> allMarkerDescTypes;
-#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_CCTAG)
-    allMarkerDescTypes.insert(feature::EImageDescriberType::CCTAG3);
-    allMarkerDescTypes.insert(feature::EImageDescriberType::CCTAG4);
-#endif
-#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
-    allMarkerDescTypes.insert(feature::EImageDescriberType::APRILTAG16H5);
-#endif
+    const std::vector<feature::EImageDescriberType> markerDescTypesVec = feature::getMarkerDescriberTypes();
+    const std::set<feature::EImageDescriberType> allMarkerDescTypes(markerDescTypesVec.begin(), markerDescTypesVec.end());
     if (allMarkerDescTypes.empty())
         return;
 
@@ -59,32 +55,19 @@ void retrieveMarkersId(sfmData::SfMData& sfmData)
 
         const auto obs = landmark.getObservations().begin();
         const feature::Regions& regions = regionPerView.getRegions(obs->first, landmark.getDescType());
-        const feature::CCTAG_Regions* cctagRegions = dynamic_cast<const feature::CCTAG_Regions*>(&regions);
-        const feature::APRILTAG_Regions* apriltagRegions = dynamic_cast<const feature::APRILTAG_Regions*>(&regions);
-        if (cctagRegions)
+        // Markers have a one-hot descriptor: the index of the dimension set to 255 is the marker identifier
+        // (for AprilTag: tagId + pointIndex * nbIds, see ImageDescriber_APRILTAG).
+        if (!regions.IsScalar() || regions.Type_id() != typeid(unsigned char).name())
+            continue;
+        const std::size_t descLength = regions.DescriptorLength();
+        const unsigned char* d = static_cast<const unsigned char*>(regions.DescriptorRawData()) + obs->second.getFeatureId() * descLength;
+        for (std::size_t i = 0; i < descLength; ++i)
         {
-            const auto& d = cctagRegions->Descriptors()[obs->second.getFeatureId()];
-            for (int i = 0; i < d.size(); ++i)
+            if (d[i] == 255)
             {
-                if (d[i] == 255)
-                {
-                    ALICEVISION_LOG_TRACE("Found cctag marker: " << i << " (landmarkId: " << landmarkIt.first << ").");
-                    landmark.getRgb().r() = i;
-                    break;
-                }
-            }
-        }
-        else if (apriltagRegions)
-        {
-            const auto& d = apriltagRegions->Descriptors()[obs->second.getFeatureId()];
-            for (int i = 0; i < d.size(); ++i)
-            {
-                if (d[i] == 255)
-                {
-                    ALICEVISION_LOG_TRACE("Found apriltag marker: " << i << " (landmarkId: " << landmarkIt.first << ").");
-                    landmark.getRgb().r() = i;
-                    break;
-                }
+                ALICEVISION_LOG_TRACE("Found marker: " << i << " (landmarkId: " << landmarkIt.first << ").");
+                landmark.setMarkerId(i);
+                break;
             }
         }
     }

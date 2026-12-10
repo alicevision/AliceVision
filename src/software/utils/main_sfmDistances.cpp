@@ -87,12 +87,6 @@ void extractLandmarksPositions(std::vector<std::pair<std::string, Vec3>>& output
                                const std::vector<std::string>& search,
                                const std::vector<feature::EImageDescriberType>& landmarksDescriberTypes)
 {
-    const std::set<feature::EImageDescriberType> isCCTag = {
-#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_CCTAG)
-        feature::EImageDescriberType::CCTAG3,
-        feature::EImageDescriberType::CCTAG4
-#endif
-    };
     const std::set<feature::EImageDescriberType> descTypes(landmarksDescriberTypes.begin(), landmarksDescriberTypes.end());
     std::set<IndexT> searchIdx;
     for (const std::string& s : search)
@@ -104,11 +98,11 @@ void extractLandmarksPositions(std::vector<std::pair<std::string, Vec3>>& output
     {
         if (descTypes.count(landmarkIt.second.getDescType()))
         {
-            bool isMarker = isCCTag.count(landmarkIt.second.getDescType());
-            if (searchIdx.empty() || (isMarker ? searchIdx.count(landmarkIt.second.getRgb().r()) : searchIdx.count(landmarkIt.first)))
+            const bool isMarker = feature::isMarker(landmarkIt.second.getDescType());
+            const IndexT idx = isMarker ? static_cast<IndexT>(landmarkIt.second.getMarkerId()) : landmarkIt.first;
+            if (searchIdx.empty() || searchIdx.count(idx))
             {
-                outputPositions.push_back(
-                  std::make_pair(std::to_string(isMarker ? landmarkIt.second.getRgb().r() : landmarkIt.first), landmarkIt.second.getX()));
+                outputPositions.push_back(std::make_pair(std::to_string(idx), landmarkIt.second.getX()));
             }
         }
     }

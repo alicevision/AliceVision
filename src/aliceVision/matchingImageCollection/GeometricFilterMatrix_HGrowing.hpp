@@ -201,9 +201,16 @@ struct GeometricFilterMatrix_HGrowing : public GeometricFilterMatrix
         }
 #endif
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
-        if (std::find(descTypes.begin(), descTypes.end(), feature::EImageDescriberType::APRILTAG16H5) != descTypes.end())
+        if (std::any_of(descTypes.begin(), descTypes.end(), feature::isAprilTag))
         {
             ALICEVISION_LOG_ERROR("Geometric filtering by Homography Growing cannot handle AprilTag descriptors.");
+            return EstimationStatus(false, false);
+        }
+#endif
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+        if (std::any_of(descTypes.begin(), descTypes.end(), feature::isAruco))
+        {
+            ALICEVISION_LOG_ERROR("Geometric filtering by Homography Growing cannot handle ArUco descriptors.");
             return EstimationStatus(false, false);
         }
 #endif

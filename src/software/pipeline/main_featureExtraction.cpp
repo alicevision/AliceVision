@@ -85,6 +85,12 @@ int aliceVision_main(int argc, char** argv)
          feature::EFeatureConstrastFiltering_information().c_str())
         ("relativePeakThreshold", po::value<float>(&featDescConfig.relativePeakThreshold)->default_value(featDescConfig.relativePeakThreshold),
          "Peak Threshold relative to median of gradients.")
+        ("aprilTagQuadDecimate", po::value<float>(&featDescConfig.aprilTagQuadDecimate)->default_value(featDescConfig.aprilTagQuadDecimate),
+         "AprilTag only: decimation factor of the image used for the detection of the quads (1.0 = full resolution). "
+         "Higher values are faster but miss the small tags.")
+        ("aprilTagMaxHamming", po::value<int>(&featDescConfig.aprilTagMaxHamming)->default_value(featDescConfig.aprilTagMaxHamming),
+         "AprilTag only: maximum number of bit errors accepted when decoding a tag (0 to 2). "
+         "Values above 0 increase the number of false detections, especially with the small families.")
         ("workingColorSpace", po::value<image::EImageColorSpace>(&workingColorSpace)->default_value(workingColorSpace),
          ("Working color space: " + image::EImageColorSpace_informations()).c_str())
         ("forceCpuExtraction", po::value<bool>(&forceCpuExtraction)->default_value(forceCpuExtraction),
