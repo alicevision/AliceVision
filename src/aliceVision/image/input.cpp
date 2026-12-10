@@ -936,10 +936,17 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, co
     oiio::ImageSpec configSpec;
     image::DCPProfile::Triple neutral = {1.0, 1.0, 1.0};
 
+    // With an output size, or a scale <= 0.5, camera raw images are first decoded at half size: LibRaw then
+    // skips the demosaicing and produces 4x fewer pixels. With an output size, they are reopened at full size
+    // if that is too small.
+    const bool useScale = (imageReadOptions.outputWidth <= 0 && imageReadOptions.outputHeight <= 0);
+    const bool rawHalfSize = useScale ? (imageReadOptions.scale > 0.0 && imageReadOptions.scale <= 0.5) : true;
+
     // LibRaw is configured when the file is opened, so raw images are first recognized from their extension.
     if (hasRawExtension(path))
     {
         configureRawRead(path, imageReadOptions, configSpec, neutral);
+        configSpec.attribute("raw:half_size", rawHalfSize ? 1 : 0);
     }
 
     std::unique_ptr<oiio::ImageInput> in = openImage(path, configSpec, nullptr);
@@ -948,18 +955,35 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, co
         // Camera raw image without a raw extension: open it again with the LibRaw configuration.
         in.reset();
         configureRawRead(path, imageReadOptions, configSpec, neutral);
+        configSpec.attribute("raw:half_size", rawHalfSize ? 1 : 0);
         in = openImage(path, configSpec, nullptr);
     }
     const bool isRawImage = isRawInput(*in);
+
+    // Options used to resize the decoded image: a scale applies to the full size image.
+    ImageReadOptions resizeOptions = imageReadOptions;
+    if (isRawImage && rawHalfSize && useScale)
+        resizeOptions.scale *= 2.0;
+    else if (isRawImage && rawHalfSize)
+    {
+        const auto [outWidth, outHeight] = outputSize(in->spec().width, in->spec().height, imageReadOptions);
+        if (outWidth > in->spec().width || outHeight > in->spec().height)
+        {
+            // The half size image is smaller than the output: decode at full size.
+            in.reset();
+            configSpec.attribute("raw:half_size", 0);
+            in = openImage(path, configSpec, nullptr);
+        }
+    }
     const std::string fromColorSpaceName = sourceColorSpace(in->spec(), path, isRawImage, imageReadOptions);
 
-    if (readIntoFloatOutput(*in, path, isRawImage, fromColorSpaceName, format, nchannels, allocatePixels, imageReadOptions))
+    if (readIntoFloatOutput(*in, path, isRawImage, fromColorSpaceName, format, nchannels, allocatePixels, resizeOptions))
         return;
 
     oiio::ImageBuf inBuf;
     readPixels(*in, path, readFormat(in->spec(), format, isRawImage, fromColorSpaceName, imageReadOptions), usedChannels(in->spec()), inBuf);
     checkSourceChannels(inBuf, path);
-    resizeToOutputSize(inBuf, path, imageReadOptions);
+    resizeToOutputSize(inBuf, path, resizeOptions);
 
     // Copy: inBuf is replaced below (mirroring) and its metadata changed by the color conversion.
     const oiio::ParamValueList imgMetadata = inBuf.spec().extra_attribs;
