@@ -501,7 +501,7 @@ std::map<std::pair<feature::EImageDescriberType, int>, IndexT> getUniqueMarkers(
     {
         if (isMarker(landmarkIt.second.getDescType()))
         {
-            const auto p = std::make_pair(landmarkIt.second.getDescType(), landmarkIt.second.getRgb().r());
+            const auto p = std::make_pair(landmarkIt.second.getDescType(), static_cast<int>(landmarkIt.second.getMarkerId()));
             if (markers.find(p) == markers.end())
             {
                 markers[p] = landmarkIt.first;
@@ -1302,7 +1302,7 @@ bool computeNewCoordinateSystemFromSpecificMarkers(const sfmData::SfMData& sfmDa
             continue;
         for (int i = 0; i < markers.size(); ++i)
         {
-            if (landmarkIt.second.getRgb().r() == markers[i].id)
+            if (static_cast<int>(landmarkIt.second.getMarkerId()) == markers[i].id)
             {
                 landmarksIds[i] = landmarkIt.first;
             }
