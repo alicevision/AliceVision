@@ -73,8 +73,7 @@ struct ImageReadOptions
                      EImageColorSpace inputColorSpace = EImageColorSpace::AUTO,
                      ERawColorInterpretation rawColorInterpretation = ERawColorInterpretation::LibRawWhiteBalancing,
                      const std::string& colorProfile = "",
-                     const bool useDCPColorMatrixOnly = true,
-                     const oiio::ROI& roi = oiio::ROI())
+                     const bool useDCPColorMatrixOnly = true)
       : workingColorSpace(workingColorSpace),
         inputColorSpace(inputColorSpace),
         rawColorInterpretation(rawColorInterpretation),
@@ -85,8 +84,7 @@ struct ImageReadOptions
         highlightMode(0),
         rawAutoBright(false),
         rawExposureAdjustment(1.0),
-        correlatedColorTemperature(-1.0),
-        subROI(roi)
+        correlatedColorTemperature(-1.0)
     {}
 
     EImageColorSpace workingColorSpace;
@@ -100,9 +98,6 @@ struct ImageReadOptions
     bool rawAutoBright;
     float rawExposureAdjustment;
     double correlatedColorTemperature;
-    // ROI for this image.
-    // If the image contains an roi, this is the roi INSIDE the roi.
-    oiio::ROI subROI;
 };
 
 /**
@@ -156,7 +151,7 @@ concept ReadablePixel = std::same_as<T, float> || std::same_as<T, unsigned char>
  * @brief read an image with a given path and buffer
  * @param[in] path The given path to the image
  * @param[out] image The output image buffer
- * @param[in] imageReadOptions Read options (color spaces, raw processing, ROI...)
+ * @param[in] imageReadOptions Read options (color spaces, raw processing...)
  */
 template<ReadablePixel T>
 void readImage(const std::string& path, Image<T>& image, const ImageReadOptions& imageReadOptions);
