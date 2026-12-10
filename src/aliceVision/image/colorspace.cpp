@@ -16,6 +16,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <map>
+#include <memory>
+#include <mutex>
+#include <unordered_set>
 #include <vector>
 
 namespace aliceVision {
@@ -159,9 +162,42 @@ std::string getAliceVisionOCIOConfig()
     return getDefaultColorConfigFilePath();
 }
 
+namespace {
+using ColorSpaceNames = std::unordered_set<std::string>;
+
+// Lowercase names and aliases of the color spaces of colorConfigOCIO, built on first use.
+// Cleared by initColorConfigOCIO when the config changes.
+std::mutex knownColorSpacesMutex;
+std::shared_ptr<const ColorSpaceNames> knownColorSpacesCache;
+
+std::shared_ptr<const ColorSpaceNames> getKnownColorSpaces()
+{
+    std::lock_guard<std::mutex> lock(knownColorSpacesMutex);
+    if (!knownColorSpacesCache)
+    {
+        auto names = std::make_shared<ColorSpaceNames>();
+        names->insert("linear");
+        for (const auto& cs : colorConfigOCIO.getColorSpaceNames())
+        {
+            names->insert(boost::to_lower_copy(cs));
+            for (const auto& alias : colorConfigOCIO.getAliases(cs))
+            {
+                names->insert(boost::to_lower_copy(alias));
+            }
+        }
+        knownColorSpacesCache = std::move(names);
+    }
+    return knownColorSpacesCache;
+}
+}  // namespace
+
 void initColorConfigOCIO(const std::string& colorConfigFilePath)
 {
     colorConfigOCIO.reset(colorConfigFilePath);
+    {
+        std::lock_guard<std::mutex> lock(knownColorSpacesMutex);
+        knownColorSpacesCache.reset();
+    }
     if (!colorConfigOCIO.supportsOpenColorIO())
     {
         ALICEVISION_THROW_ERROR("OpenImageIO has not been compiled with OCIO.");
@@ -412,20 +448,7 @@ bool EImageColorSpace_isSupportedOIIOEnum(const EImageColorSpace& colorspace)
 
 bool EImageColorSpace_isSupportedOIIOstring(const std::string& colorspace)
 {
-    const OIIO::ColorConfig& ocioConf = getGlobalColorConfigOCIO();
-
-    std::vector<std::string> knownColorSpaces = {"linear"};
-
-    for (auto cs : ocioConf.getColorSpaceNames())
-    {
-        knownColorSpaces.push_back(boost::to_lower_copy(cs));
-        for (auto alias : ocioConf.getAliases(cs))
-        {
-            knownColorSpaces.push_back(boost::to_lower_copy(alias));
-        }
-    }
-
-    return (std::find(knownColorSpaces.begin(), knownColorSpaces.end(), boost::to_lower_copy(colorspace)) != knownColorSpaces.end());
+    return getKnownColorSpaces()->count(boost::to_lower_copy(colorspace)) > 0;
 }
 
 std::ostream& operator<<(std::ostream& os, EImageColorSpace dataType) { return os << EImageColorSpace_enumToString(dataType); }
