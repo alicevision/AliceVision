@@ -189,23 +189,14 @@ void checkRequestedChannels(int nchannels, const std::string& name)
 }
 
 /**
- * @brief Open an image once and read all its pixels in the given format.
+ * @brief Open an image. Its spec, metadata and pixels are then all read from the returned ImageInput.
  * @param[in] name File path, or a name whose extension selects the reader when ioproxy is given.
  * @param[in] configSpec Reader configuration (LibRaw attributes for camera raw images).
  * @param[in] ioproxy Source of the encoded bytes, or nullptr to read the file.
- * @param[in] readFormat Pixel type to convert to while reading.
- * @param[out] inBuf Receives the pixels. Its spec holds the metadata of the image.
- * @return Name of the OpenImageIO reader used, e.g. "raw" for camera raw images.
- * @throws std::runtime_error if the image cannot be opened or read.
+ * @throws std::runtime_error if the image cannot be opened.
  */
-std::string readPixels(const std::string& name,
-                       const oiio::ImageSpec& configSpec,
-                       oiio::Filesystem::IOProxy* ioproxy,
-                       oiio::TypeDesc readFormat,
-                       oiio::ImageBuf& inBuf)
+std::unique_ptr<oiio::ImageInput> openImage(const std::string& name, const oiio::ImageSpec& configSpec, oiio::Filesystem::IOProxy* ioproxy)
 {
-    // A single ImageInput for spec, metadata and pixels: an ImageBuf built from a file name
-    // opens the file once for its spec and again to read the pixels.
     // Readers take their proxy from the "oiio:ioproxy" configuration attribute (as ImageBuf passes it):
     // the ioproxy argument of ImageInput::open alone still makes them open the file by name.
     oiio::ImageSpec config = configSpec;
@@ -218,20 +209,117 @@ std::string readPixels(const std::string& name,
         ALICEVISION_THROW_ERROR("The input image file '" << name << "' cannot be opened or does not exist: "
                                                          << (error.empty() ? "unknown OpenImageIO error" : error));
     }
+    return in;
+}
 
-    oiio::ImageSpec spec = in->spec();
+/**
+ * @brief Whether an image was opened by the OpenImageIO camera raw reader.
+ */
+bool isRawInput(const oiio::ImageInput& in) { return std::strcmp(in.format_name(), "raw") == 0; }
+
+/**
+ * @brief Number of leading channels of an image that a read can use: RGB and alpha.
+ * @note Alpha is kept as the color conversion unpremultiplies with it. Further channels
+ *       (e.g. EXR layers) are never exported.
+ */
+int usedChannels(const oiio::ImageSpec& spec)
+{
+    int chend = std::min(spec.nchannels, 4);
+    if (spec.alpha_channel >= chend)
+        chend = spec.alpha_channel + 1;
+    return chend;
+}
+
+/**
+ * @brief Read the pixels of an opened image, then close it.
+ * @param[in,out] in Opened image.
+ * @param[in] name Image name, used in messages.
+ * @param[in] readFormat Pixel type to convert to while reading.
+ * @param[in] chend Number of leading channels to read.
+ * @param[out] inBuf Receives the pixels. Its spec holds the metadata of the image.
+ * @throws std::runtime_error if the image cannot be read.
+ */
+void readPixels(oiio::ImageInput& in, const std::string& name, oiio::TypeDesc readFormat, int chend, oiio::ImageBuf& inBuf)
+{
+    oiio::ImageSpec spec = in.spec();
+    spec.nchannels = chend;
+    spec.channelnames.resize(chend);
+    if (spec.alpha_channel >= chend)
+        spec.alpha_channel = -1;
+    if (spec.z_channel >= chend)
+        spec.z_channel = -1;
     spec.set_format(readFormat);
+
     oiio::ImageBuf buffer(spec, oiio::InitializePixels::No);
-    if (!in->read_image(0, 0, 0, spec.nchannels, readFormat, buffer.localpixels()))
+    if (!in.read_image(0, 0, 0, chend, readFormat, buffer.localpixels()))
     {
-        const std::string error = in->geterror();
+        const std::string error = in.geterror();
         ALICEVISION_THROW_ERROR("Failed to read image '" << name << "': " << (error.empty() ? "unknown OpenImageIO error" : error));
     }
-
-    const std::string formatName = in->format_name();
-    in->close();
+    in.close();
     inBuf.swap(buffer);
-    return formatName;
+}
+
+/**
+ * @brief Color space in which the pixels of an image are encoded, as readImage interprets them.
+ * @param[in] spec Image specification holding the metadata.
+ * @param[in] path Source name, used in messages and to guess the default color space from its extension.
+ * @param[in] isRawImage True when the source is a camera raw image.
+ * @param[in] imageReadOptions Read options.
+ * @throws std::runtime_error if no working color space is requested.
+ */
+std::string sourceColorSpace(const oiio::ImageSpec& spec, const std::string& path, bool isRawImage, const ImageReadOptions& imageReadOptions)
+{
+    if (imageReadOptions.workingColorSpace == EImageColorSpace::AUTO)
+        ALICEVISION_THROW_ERROR("You must specify a requested color space for image file '" + path + "'.");
+
+    std::string fromColorSpaceName;
+    if (isRawImage)
+    {
+        fromColorSpaceName = (imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpLinearProcessing) ? "aces2065-1" : "linear";
+    }
+    else if (imageReadOptions.inputColorSpace != EImageColorSpace::AUTO)
+    {
+        fromColorSpaceName = EImageColorSpace_enumToString(imageReadOptions.inputColorSpace);
+    }
+    else
+    {
+        // Default image color space is sRGB, linear for EXR.
+        const std::string ext = boost::to_lower_copy(fs::path(path).extension().string());
+        fromColorSpaceName = getImageColorSpace(spec, ext == ".exr" ? "linear" : "sRGB", path);
+    }
+
+    ALICEVISION_LOG_TRACE("Read image " << path << " (encoded in " << fromColorSpaceName << " colorspace).");
+    return fromColorSpaceName;
+}
+
+/**
+ * @brief Pixel type to read an image in: float, unless the output format can be read directly.
+ * @note An 8-bit image is read in 8 bits for an 8-bit output when nothing needs float values:
+ *       no DCP processing, no gamma removal and no color conversion. Grayscale and channel
+ *       changes give the same bytes in 8 bits.
+ */
+oiio::TypeDesc readFormat(const oiio::ImageSpec& spec,
+                          oiio::TypeDesc format,
+                          bool isRawImage,
+                          const std::string& fromColorSpaceName,
+                          const ImageReadOptions& imageReadOptions)
+{
+    const bool sourceIs8Bits = (spec.format == oiio::TypeDesc::UINT8) &&
+                               std::all_of(spec.channelformats.begin(), spec.channelformats.end(), [](const oiio::TypeDesc& t) {
+                                   return t == oiio::TypeDesc::UINT8;
+                               });
+    if (format != oiio::TypeDesc::UINT8 || !sourceIs8Bits || isRawImage)
+        return oiio::TypeDesc::FLOAT;
+    if (!imageReadOptions.colorProfileFileName.empty() && imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpLinearProcessing)
+        return oiio::TypeDesc::FLOAT;  // DCP from the read options
+    if (fromColorSpaceName.substr(0, 5) == "Gamma")
+        return oiio::TypeDesc::FLOAT;  // gamma removal
+    if (imageReadOptions.workingColorSpace == EImageColorSpace::NO_CONVERSION)
+        return format;
+    if (fromColorSpaceName == "no_conversion")
+        return oiio::TypeDesc::FLOAT;  // DCP from the metadata
+    return (imageReadOptions.workingColorSpace == EImageColorSpace_stringToEnum(fromColorSpaceName)) ? format : oiio::TypeDesc::FLOAT;
 }
 
 /**
@@ -298,10 +386,10 @@ void exportPixels(const oiio::ImageBuf& inBuf, oiio::TypeDesc format, int nchann
 
 /**
  * @brief Finish an image read: DCP processing, color conversion, channel adaptation and export to an Image.
- * @param[in,out] inBuf Decoded image, in float.
+ * @param[in,out] inBuf Decoded image: in float, or in the output format when readFormat allows it.
  * @param[in] imgMetadata Metadata of the source image.
- * @param[in] path Source name, used in messages and to guess the default color space from its extension.
- * @param[in] isRawImage True when the source is a camera raw image.
+ * @param[in] path Source name, used in messages.
+ * @param[in] sourceColorSpaceName Color space of the decoded pixels, from sourceColorSpace.
  * @param[in,out] neutral Camera neutral, updated when a DCP profile is applied from the metadata.
  * @param[in] format Pixel type of the output image.
  * @param[in] nchannels Number of channels of the output image.
@@ -311,7 +399,7 @@ void exportPixels(const oiio::ImageBuf& inBuf, oiio::TypeDesc format, int nchann
 void finalizeReadImage(oiio::ImageBuf& inBuf,
                        const oiio::ParamValueList& imgMetadata,
                        const std::string& path,
-                       bool isRawImage,
+                       const std::string& sourceColorSpaceName,
                        image::DCPProfile::Triple& neutral,
                        oiio::TypeDesc format,
                        int nchannels,
@@ -356,21 +444,7 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
     }
 
     // color conversion
-    if (imageReadOptions.workingColorSpace == EImageColorSpace::AUTO)
-        ALICEVISION_THROW_ERROR("You must specify a requested color space for image file '" + path + "'.");
-
-    // Get color space name. Default image color space is sRGB
-    const std::string ext = boost::to_lower_copy(fs::path(path).extension().string());
-    const std::string colorSpaceFromMetadata = getImageColorSpace(inBuf.spec(), ext == ".exr" ? "linear" : "sRGB", path);
-
-    std::string fromColorSpaceName = (isRawImage && imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpLinearProcessing)
-                                       ? "aces2065-1"
-                                       : (isRawImage ? "linear"
-                                                     : (imageReadOptions.inputColorSpace == EImageColorSpace::AUTO
-                                                          ? colorSpaceFromMetadata
-                                                          : EImageColorSpace_enumToString(imageReadOptions.inputColorSpace)));
-
-    ALICEVISION_LOG_TRACE("Read image " << path << " (encoded in " << fromColorSpaceName << " colorspace).");
+    std::string fromColorSpaceName = sourceColorSpaceName;
 
     // Manage oiio GammaX.Y color space assuming that the gamma correction has been applied on an image with sRGB primaries.
     if (fromColorSpaceName.substr(0, 5) == "Gamma")
@@ -665,16 +739,19 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, co
         configureRawRead(path, imageReadOptions, configSpec, neutral);
     }
 
-    // Read in float, for grayscale and color space conversions.
-    oiio::ImageBuf inBuf;
-    std::string formatName = readPixels(path, configSpec, nullptr, oiio::TypeDesc::FLOAT, inBuf);
-    if (formatName == "raw" && !hasRawExtension(path))
+    std::unique_ptr<oiio::ImageInput> in = openImage(path, configSpec, nullptr);
+    if (isRawInput(*in) && !hasRawExtension(path))
     {
-        // Camera raw image without a raw extension: read it again with the LibRaw configuration.
+        // Camera raw image without a raw extension: open it again with the LibRaw configuration.
+        in.reset();
         configureRawRead(path, imageReadOptions, configSpec, neutral);
-        formatName = readPixels(path, configSpec, nullptr, oiio::TypeDesc::FLOAT, inBuf);
+        in = openImage(path, configSpec, nullptr);
     }
-    const bool isRawImage = (formatName == "raw");
+    const bool isRawImage = isRawInput(*in);
+    const std::string fromColorSpaceName = sourceColorSpace(in->spec(), path, isRawImage, imageReadOptions);
+
+    oiio::ImageBuf inBuf;
+    readPixels(*in, path, readFormat(in->spec(), format, isRawImage, fromColorSpaceName, imageReadOptions), usedChannels(in->spec()), inBuf);
     checkSourceChannels(inBuf, path);
 
     // Copy: inBuf is replaced below (mirroring) and its metadata changed by the color conversion.
@@ -693,7 +770,7 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, co
         }
     }
 
-    finalizeReadImage(inBuf, imgMetadata, path, isRawImage, neutral, format, nchannels, allocatePixels, imageReadOptions);
+    finalizeReadImage(inBuf, imgMetadata, path, fromColorSpaceName, neutral, format, nchannels, allocatePixels, imageReadOptions);
 }
 
 /**
@@ -725,19 +802,22 @@ void readImageFromMemory(const void* data,
     }
     checkRequestedChannels(nchannels, sourceName);
 
+    // The reader only accesses the encoded data before readPixels returns.
     oiio::Filesystem::IOMemReader memReader(data, size);
-    oiio::ImageBuf inBuf;
-    // Read in float, for grayscale and color space conversions.
-    const std::string formatName = readPixels(sourceName, oiio::ImageSpec(), &memReader, oiio::TypeDesc::FLOAT, inBuf);
-    if (formatName == "raw")
+    std::unique_ptr<oiio::ImageInput> in = openImage(sourceName, oiio::ImageSpec(), &memReader);
+    if (isRawInput(*in))
     {
         ALICEVISION_THROW_ERROR("Camera raw images cannot be read from memory. Image: '" << sourceName << "'.");
     }
+    const std::string fromColorSpaceName = sourceColorSpace(in->spec(), sourceName, false, imageReadOptions);
+
+    oiio::ImageBuf inBuf;
+    readPixels(*in, sourceName, readFormat(in->spec(), format, false, fromColorSpaceName, imageReadOptions), usedChannels(in->spec()), inBuf);
     checkSourceChannels(inBuf, sourceName);
 
     image::DCPProfile::Triple neutral = {1.0, 1.0, 1.0};
     const oiio::ParamValueList imgMetadata = inBuf.spec().extra_attribs;
-    finalizeReadImage(inBuf, imgMetadata, sourceName, false, neutral, format, nchannels, allocatePixels, imageReadOptions);
+    finalizeReadImage(inBuf, imgMetadata, sourceName, fromColorSpaceName, neutral, format, nchannels, allocatePixels, imageReadOptions);
 }
 
 /**
@@ -745,8 +825,9 @@ void readImageFromMemory(const void* data,
  */
 void readImageNoFloat(const std::string& path, oiio::TypeDesc format, const PixelAllocator& allocatePixels)
 {
+    std::unique_ptr<oiio::ImageInput> in = openImage(path, oiio::ImageSpec(), nullptr);
     oiio::ImageBuf inBuf;
-    readPixels(path, oiio::ImageSpec(), nullptr, format, inBuf);
+    readPixels(*in, path, format, in->spec().nchannels, inBuf);
 
     // check picture channels number
     if (inBuf.spec().nchannels != 1)
