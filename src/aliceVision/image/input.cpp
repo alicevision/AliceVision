@@ -231,6 +231,36 @@ int usedChannels(const oiio::ImageSpec& spec)
 }
 
 /**
+ * @brief Spec of the pixels decoded from an opened image: its first chend channels, in readFormat.
+ */
+oiio::ImageSpec decodedSpec(const oiio::ImageInput& in, oiio::TypeDesc readFormat, int chend)
+{
+    oiio::ImageSpec spec = in.spec();
+    spec.nchannels = chend;
+    spec.channelnames.resize(chend);
+    if (spec.alpha_channel >= chend)
+        spec.alpha_channel = -1;
+    if (spec.z_channel >= chend)
+        spec.z_channel = -1;
+    spec.set_format(readFormat);
+    return spec;
+}
+
+/**
+ * @brief Read the first chend channels of an opened image into a contiguous buffer, then close it.
+ * @throws std::runtime_error if the image cannot be read.
+ */
+void decodePixels(oiio::ImageInput& in, const std::string& name, oiio::TypeDesc readFormat, int chend, void* pixels)
+{
+    if (!in.read_image(0, 0, 0, chend, readFormat, pixels))
+    {
+        const std::string error = in.geterror();
+        ALICEVISION_THROW_ERROR("Failed to read image '" << name << "': " << (error.empty() ? "unknown OpenImageIO error" : error));
+    }
+    in.close();
+}
+
+/**
  * @brief Read the pixels of an opened image, then close it.
  * @param[in,out] in Opened image.
  * @param[in] name Image name, used in messages.
@@ -241,23 +271,95 @@ int usedChannels(const oiio::ImageSpec& spec)
  */
 void readPixels(oiio::ImageInput& in, const std::string& name, oiio::TypeDesc readFormat, int chend, oiio::ImageBuf& inBuf)
 {
-    oiio::ImageSpec spec = in.spec();
-    spec.nchannels = chend;
-    spec.channelnames.resize(chend);
-    if (spec.alpha_channel >= chend)
-        spec.alpha_channel = -1;
-    if (spec.z_channel >= chend)
-        spec.z_channel = -1;
-    spec.set_format(readFormat);
-
-    oiio::ImageBuf buffer(spec, oiio::InitializePixels::No);
-    if (!in.read_image(0, 0, 0, chend, readFormat, buffer.localpixels()))
-    {
-        const std::string error = in.geterror();
-        ALICEVISION_THROW_ERROR("Failed to read image '" << name << "': " << (error.empty() ? "unknown OpenImageIO error" : error));
-    }
-    in.close();
+    oiio::ImageBuf buffer(decodedSpec(in, readFormat, chend), oiio::InitializePixels::No);
+    decodePixels(in, name, readFormat, chend, buffer.localpixels());
     inBuf.swap(buffer);
+}
+
+/**
+ * @brief Whether pixels in a color space must be converted to reach the working color space.
+ */
+bool needsColorConversion(const std::string& fromColorSpaceName, const ImageReadOptions& imageReadOptions)
+{
+    return (imageReadOptions.workingColorSpace != EImageColorSpace::NO_CONVERSION) &&
+           (imageReadOptions.workingColorSpace != EImageColorSpace_stringToEnum(fromColorSpaceName));
+}
+
+/**
+ * @brief Convert pixels to the working color space.
+ * @param[out] dst Converted pixels. May be src (in place), or an initialized float buffer of the same size.
+ * @param[in] src Source pixels.
+ */
+void convertColors(oiio::ImageBuf& dst, const oiio::ImageBuf& src, const std::string& fromColorSpaceName, const ImageReadOptions& imageReadOptions)
+{
+    if (EImageColorSpace_isSupportedOIIOEnum(imageReadOptions.workingColorSpace) &&
+        EImageColorSpace_isSupportedOIIOEnum(EImageColorSpace_stringToEnum(fromColorSpaceName)))
+    {
+        // Shared config: building a ColorConfig parses the OCIO file and drops its processor cache.
+        const oiio::ColorConfig& colorConfig = getGlobalColorConfigOCIO();
+        oiio::ImageBufAlgo::colorconvert(
+          dst, src, fromColorSpaceName, EImageColorSpace_enumToOIIOString(imageReadOptions.workingColorSpace), true, "", "", &colorConfig);
+    }
+    else
+    {
+        oiio::ImageBufAlgo::colorconvert(dst, src, fromColorSpaceName, EImageColorSpace_enumToOIIOString(imageReadOptions.workingColorSpace));
+    }
+}
+
+/**
+ * @brief Read an opened image straight into a float output image when it only needs a color conversion.
+ * @note Applies when the output has the decoded channels and there is no raw, DCP or gamma processing.
+ *       Saves exporting a copy of the image. Half images are decoded in half and converted to float by
+ *       the (multithreaded) color conversion or copy, instead of by the (single-threaded) reader.
+ * @return false, without reading, when the image needs the general read path.
+ */
+bool readIntoFloatOutput(oiio::ImageInput& in,
+                         const std::string& name,
+                         bool isRawImage,
+                         const std::string& fromColorSpaceName,
+                         oiio::TypeDesc format,
+                         int nchannels,
+                         const PixelAllocator& allocatePixels,
+                         const ImageReadOptions& imageReadOptions)
+{
+    const oiio::ImageSpec& spec = in.spec();
+    const int chend = usedChannels(spec);
+    if (format != oiio::TypeDesc::FLOAT || isRawImage || chend != nchannels)
+        return false;
+    if (!imageReadOptions.colorProfileFileName.empty() && imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpLinearProcessing)
+        return false;  // DCP from the read options
+    if (fromColorSpaceName.substr(0, 5) == "Gamma" || fromColorSpaceName == "no_conversion")
+        return false;  // gamma removal or DCP from the metadata
+
+    const bool sourceIsHalf = (spec.format == oiio::TypeDesc::HALF) &&
+                              std::all_of(spec.channelformats.begin(), spec.channelformats.end(), [](const oiio::TypeDesc& t) {
+                                  return t == oiio::TypeDesc::HALF;
+                              });
+    const bool convert = needsColorConversion(fromColorSpaceName, imageReadOptions);
+
+    const oiio::ImageSpec outSpec = decodedSpec(in, oiio::TypeDesc::FLOAT, chend);
+    oiio::ImageBuf outBuf(outSpec, allocatePixels(outSpec.width, outSpec.height));
+
+    if (!sourceIsHalf)
+    {
+        decodePixels(in, name, oiio::TypeDesc::FLOAT, chend, outBuf.localpixels());
+        if (convert)
+            convertColors(outBuf, outBuf, fromColorSpaceName, imageReadOptions);
+        return true;
+    }
+
+    oiio::ImageBuf halfBuf;
+    readPixels(in, name, oiio::TypeDesc::HALF, chend, halfBuf);
+    if (convert)
+    {
+        convertColors(outBuf, halfBuf, fromColorSpaceName, imageReadOptions);
+    }
+    else if (!oiio::ImageBufAlgo::copy(outBuf, halfBuf))
+    {
+        const std::string error = outBuf.geterror();
+        ALICEVISION_THROW_ERROR("Failed to convert image '" << name << "' to float: " << (error.empty() ? "unknown OpenImageIO error" : error));
+    }
+    return true;
 }
 
 /**
@@ -492,31 +594,10 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
         fromColorSpaceName = "aces2065-1";
     }
 
-    if ((imageReadOptions.workingColorSpace == EImageColorSpace::NO_CONVERSION) ||
-        (imageReadOptions.workingColorSpace == EImageColorSpace_stringToEnum(fromColorSpaceName)))
-    {
-        // Do nothing. Note that calling imageAlgo::colorconvert() will copy the source buffer
-        // even if no conversion is needed.
-    }
-    else if (EImageColorSpace_isSupportedOIIOEnum(imageReadOptions.workingColorSpace) &&
-             EImageColorSpace_isSupportedOIIOEnum(EImageColorSpace_stringToEnum(fromColorSpaceName)))
-    {
-        // Shared config: building a ColorConfig parses the OCIO file and drops its processor cache.
-        const oiio::ColorConfig& colorConfig = getGlobalColorConfigOCIO();
-        // In place: avoids allocating and copying a second full float image.
-        oiio::ImageBufAlgo::colorconvert(inBuf,
-                                         inBuf,
-                                         fromColorSpaceName,
-                                         EImageColorSpace_enumToOIIOString(imageReadOptions.workingColorSpace),
-                                         true,
-                                         "",
-                                         "",
-                                         &colorConfig);
-    }
-    else
+    if (needsColorConversion(fromColorSpaceName, imageReadOptions))
     {
         // In place: avoids allocating and copying a second full float image.
-        oiio::ImageBufAlgo::colorconvert(inBuf, inBuf, fromColorSpaceName, EImageColorSpace_enumToOIIOString(imageReadOptions.workingColorSpace));
+        convertColors(inBuf, inBuf, fromColorSpaceName, imageReadOptions);
     }
 
     // convert to grayscale if needed
@@ -750,6 +831,9 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, co
     const bool isRawImage = isRawInput(*in);
     const std::string fromColorSpaceName = sourceColorSpace(in->spec(), path, isRawImage, imageReadOptions);
 
+    if (readIntoFloatOutput(*in, path, isRawImage, fromColorSpaceName, format, nchannels, allocatePixels, imageReadOptions))
+        return;
+
     oiio::ImageBuf inBuf;
     readPixels(*in, path, readFormat(in->spec(), format, isRawImage, fromColorSpaceName, imageReadOptions), usedChannels(in->spec()), inBuf);
     checkSourceChannels(inBuf, path);
@@ -810,6 +894,9 @@ void readImageFromMemory(const void* data,
         ALICEVISION_THROW_ERROR("Camera raw images cannot be read from memory. Image: '" << sourceName << "'.");
     }
     const std::string fromColorSpaceName = sourceColorSpace(in->spec(), sourceName, false, imageReadOptions);
+
+    if (readIntoFloatOutput(*in, sourceName, false, fromColorSpaceName, format, nchannels, allocatePixels, imageReadOptions))
+        return;
 
     oiio::ImageBuf inBuf;
     readPixels(*in, sourceName, readFormat(in->spec(), format, false, fromColorSpaceName, imageReadOptions), usedChannels(in->spec()), inBuf);
