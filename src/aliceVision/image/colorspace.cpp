@@ -460,6 +460,24 @@ std::istream& operator>>(std::istream& in, EImageColorSpace& dataType)
     return in;
 }
 
+namespace {
+/**
+ * @brief Translate an oiio:ColorSpace value written by OpenImageIO 3 into the AliceVision name.
+ * @note OpenImageIO 3 uses the color interop IDs (e.g. "srgb_rec709_scene", "lin_rec709_scene")
+ *       where OpenImageIO 2 used "sRGB" or "Linear". Other values are returned unchanged.
+ */
+std::string fromOIIOColorInteropId(const std::string& colorSpace)
+{
+    static const std::map<std::string, std::string> interopIdToName = {{"srgb_rec709_scene", "sRGB"},
+                                                                        {"srgb_rec709_display", "sRGB"},
+                                                                        {"lin_rec709_scene", "linear"},
+                                                                        {"lin_ap0_scene", "aces2065-1"},
+                                                                        {"lin_ap1_scene", "ACEScg"}};
+    const auto it = interopIdToName.find(boost::to_lower_copy(colorSpace));
+    return it != interopIdToName.end() ? it->second : colorSpace;
+}
+}  // namespace
+
 std::string getImageColorSpace(const oiio::ImageSpec& oiioSpec, const std::string& defaultColorSpace, const std::string& imagePath)
 {
     std::string colorSpaceFromFileName = "";
@@ -467,8 +485,14 @@ std::string getImageColorSpace(const oiio::ImageSpec& oiioSpec, const std::strin
     {
         // Use only filename for color space inferring
         const std::string filename = fs::path(imagePath).filename().string();
-        colorSpaceFromFileName = getGlobalColorConfigOCIO().getColorSpaceFromFilepath(filename);
-        boost::algorithm::to_lower(colorSpaceFromFileName);
+        const oiio::ColorConfig& colorConfig = getGlobalColorConfigOCIO();
+        // The last file rule ("Default") matches every file: it says nothing about this image,
+        // and would otherwise hide its oiio:ColorSpace metadata.
+        if (!colorConfig.filepathOnlyMatchesDefaultRule(filename))
+        {
+            colorSpaceFromFileName = colorConfig.getColorSpaceFromFilepath(filename);
+            boost::algorithm::to_lower(colorSpaceFromFileName);
+        }
     }
 
     std::map<std::string, std::string> mapColorSpaces;
@@ -479,7 +503,7 @@ std::string getImageColorSpace(const oiio::ImageSpec& oiioSpec, const std::strin
 
         if (name.find("oiio:ColorSpace") != name.npos)
         {
-            mapColorSpaces.emplace("oiio:ColorSpace", m.get_string());
+            mapColorSpaces.emplace("oiio:ColorSpace", fromOIIOColorInteropId(m.get_string()));
         }
         else if (name.find("AliceVision:ColorSpace") != name.npos)
         {
@@ -514,8 +538,8 @@ std::string getImageColorSpace(const oiio::ImageSpec& oiioSpec, const std::strin
 
     if (!EImageColorSpace_isSupportedOIIOstring(colorSpace))
     {
-        colorSpace = defaultColorSpace;
         ALICEVISION_LOG_WARNING("Detected color space " << colorSpace << " is not supported. Set image color space to " << defaultColorSpace);
+        colorSpace = defaultColorSpace;
     }
 
     return colorSpace;
