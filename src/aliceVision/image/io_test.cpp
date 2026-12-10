@@ -9,11 +9,14 @@
 
 #include <aliceVision/image/io.hpp>
 
+#include <OpenImageIO/imagebufalgo.h>
+
 #define BOOST_TEST_MODULE imageIO
 
 #include <boost/test/unit_test.hpp>
 #include <boost/test/tools/floating_point_comparison.hpp>
 
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -337,4 +340,97 @@ BOOST_AUTO_TEST_CASE(read_from_memory_invalid)
     Image<RGBAColor> image;
     BOOST_CHECK_THROW(readImageFromMemory(garbage.data(), garbage.size(), "png", image, image::EImageColorSpace::SRGB), std::exception);
     BOOST_CHECK_THROW(readImageFromMemory(nullptr, 0, "png", image, image::EImageColorSpace::SRGB), std::exception);
+}
+
+/**
+ * @brief Read an image with an output size.
+ */
+template<typename T>
+static Image<T> readWithOutputSize(const std::string& filename, image::EImageColorSpace colorSpace, int outputWidth, int outputHeight)
+{
+    image::ImageReadOptions options(colorSpace);
+    options.outputWidth = outputWidth;
+    options.outputHeight = outputHeight;
+    Image<T> image;
+    BOOST_REQUIRE_NO_THROW(readImage(filename, image, options));
+    return image;
+}
+
+BOOST_AUTO_TEST_CASE(read_with_output_size)
+{
+    // 300 x 120 image of a single color: resizing keeps it.
+    const RGBColor color(200, 100, 50);
+    Image<RGBColor> source(300, 120, true, color);
+    const std::string filename = "test_output_size.png";
+    BOOST_REQUIRE_NO_THROW(writeImage(filename, source, image::ImageWriteOptions().toColorSpace(image::EImageColorSpace::NO_CONVERSION)));
+
+    const auto checkSize = [](const auto& image, int width, int height) {
+        BOOST_CHECK_EQUAL(image.width(), width);
+        BOOST_CHECK_EQUAL(image.height(), height);
+    };
+
+    // 8-bit path
+    checkSize(readWithOutputSize<RGBColor>(filename, image::EImageColorSpace::NO_CONVERSION, 0, 0), 300, 120);
+    checkSize(readWithOutputSize<RGBColor>(filename, image::EImageColorSpace::NO_CONVERSION, -1, -1), 300, 120);
+    checkSize(readWithOutputSize<RGBColor>(filename, image::EImageColorSpace::NO_CONVERSION, 100, 0), 100, 40);
+    checkSize(readWithOutputSize<RGBColor>(filename, image::EImageColorSpace::NO_CONVERSION, 0, 30), 75, 30);
+    checkSize(readWithOutputSize<RGBColor>(filename, image::EImageColorSpace::NO_CONVERSION, 50, 50), 50, 50);
+    checkSize(readWithOutputSize<RGBColor>(filename, image::EImageColorSpace::NO_CONVERSION, 7, 0), 7, 3);  // 2.8 rounded
+
+    // Scale, used only when both sizes are <= 0
+    const auto readWithScale = [&filename](double scale, int outputWidth) {
+        image::ImageReadOptions options(image::EImageColorSpace::NO_CONVERSION);
+        options.outputWidth = outputWidth;
+        options.scale = scale;
+        Image<RGBColor> image;
+        BOOST_REQUIRE_NO_THROW(readImage(filename, image, options));
+        return image;
+    };
+    checkSize(readWithScale(0.5, 0), 150, 60);
+    checkSize(readWithScale(0.25, -1), 75, 30);
+    checkSize(readWithScale(2.0, 0), 600, 240);
+    checkSize(readWithScale(0.001, 0), 1, 1);  // at least 1 pixel
+    checkSize(readWithScale(1.0, 0), 300, 120);
+    checkSize(readWithScale(0.0, 0), 300, 120);
+    checkSize(readWithScale(-0.5, 0), 300, 120);
+    checkSize(readWithScale(0.5, 100), 100, 40);  // ignored with an output width
+
+    const Image<RGBColor> small = readWithOutputSize<RGBColor>(filename, image::EImageColorSpace::NO_CONVERSION, 20, 0);
+    checkSize(small, 20, 8);
+    for (int y = 0; y < small.height(); ++y)
+    {
+        for (int x = 0; x < small.width(); ++x)
+        {
+            BOOST_CHECK_LE(std::abs(int(small(y, x).r()) - int(color.r())), 1);
+            BOOST_CHECK_LE(std::abs(int(small(y, x).g()) - int(color.g())), 1);
+            BOOST_CHECK_LE(std::abs(int(small(y, x).b()) - int(color.b())), 1);
+        }
+    }
+
+    // Float output read directly, with a color conversion from sRGB
+    image::ImageReadOptions srgbToLinear(image::EImageColorSpace::LINEAR, image::EImageColorSpace::SRGB);
+    Image<RGBfColor> linearFull;
+    BOOST_REQUIRE_NO_THROW(readImage(filename, linearFull, srgbToLinear));
+    BOOST_CHECK_LT(linearFull(0, 0).g(), 100.f / 255.f * 0.5f);  // converted
+    srgbToLinear.outputHeight = 12;
+    Image<RGBfColor> linear;
+    BOOST_REQUIRE_NO_THROW(readImage(filename, linear, srgbToLinear));
+    checkSize(linear, 30, 12);
+    BOOST_CHECK_CLOSE(linear(5, 10).r(), linearFull(0, 0).r(), 1.0);
+    BOOST_CHECK_CLOSE(linear(5, 10).g(), linearFull(0, 0).g(), 1.0);
+    BOOST_CHECK_CLOSE(linear(5, 10).b(), linearFull(0, 0).b(), 1.0);
+
+    // Grayscale
+    checkSize(readWithOutputSize<float>(filename, image::EImageColorSpace::LINEAR, 150, 0), 150, 60);
+
+    // From memory
+    const std::vector<char> bytes = readFileBytes(filename);
+    BOOST_REQUIRE(!bytes.empty());
+    image::ImageReadOptions options(image::EImageColorSpace::SRGB);
+    options.outputWidth = 60;
+    Image<RGBAColor> fromMemory;
+    BOOST_REQUIRE_NO_THROW(readImageFromMemory(bytes.data(), bytes.size(), "png", fromMemory, options));
+    checkSize(fromMemory, 60, 24);
+
+    remove(filename.c_str());
 }

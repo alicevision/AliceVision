@@ -84,7 +84,10 @@ struct ImageReadOptions
         highlightMode(0),
         rawAutoBright(false),
         rawExposureAdjustment(1.0),
-        correlatedColorTemperature(-1.0)
+        correlatedColorTemperature(-1.0),
+        outputWidth(0),
+        outputHeight(0),
+        scale(1.0)
     {}
 
     EImageColorSpace workingColorSpace;
@@ -98,6 +101,21 @@ struct ImageReadOptions
     bool rawAutoBright;
     float rawExposureAdjustment;
     double correlatedColorTemperature;
+
+    /**
+     * @brief Size of the output image. The image is resized right after decoding, before any color processing.
+     *        - both <= 0: scale is used
+     *        - only one > 0: it is used and the other one keeps the source aspect ratio
+     *        - both > 0: the image is resized to exactly outputWidth x outputHeight
+     */
+    int outputWidth;
+    int outputHeight;
+
+    /**
+     * @brief Scale factor of the output image, used only if both outputWidth and outputHeight are <= 0.
+     *        Each dimension is multiplied by it and rounded (at least 1 pixel). A value <= 0 or 1 means no resize.
+     */
+    double scale;
 };
 
 /**

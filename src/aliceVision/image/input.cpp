@@ -277,6 +277,94 @@ void readPixels(oiio::ImageInput& in, const std::string& name, oiio::TypeDesc re
 }
 
 /**
+ * @brief Size of the output image for a source of the given size, from the output size of the read options.
+ * @see ImageReadOptions::outputWidth, ImageReadOptions::scale
+ */
+std::pair<int, int> outputSize(int width, int height, const ImageReadOptions& imageReadOptions)
+{
+    const int requestedWidth = imageReadOptions.outputWidth;
+    const int requestedHeight = imageReadOptions.outputHeight;
+    if (width <= 0 || height <= 0)
+    {
+        return {width, height};
+    }
+
+    if (requestedWidth <= 0 && requestedHeight <= 0)
+    {
+        const double scale = imageReadOptions.scale;
+        if (scale <= 0.0 || scale == 1.0)
+        {
+            return {width, height};
+        }
+
+        const int scaledWidth = std::max(1, static_cast<int>(std::lround(width * scale)));
+        const int scaledHeight = std::max(1, static_cast<int>(std::lround(height * scale)));
+        return {scaledWidth, scaledHeight};
+    }
+
+    if (requestedWidth > 0 && requestedHeight > 0)
+    {
+        return {requestedWidth, requestedHeight};
+    }
+
+    if (requestedWidth > 0)
+    {
+        const int scaledHeight = std::max(1, static_cast<int>(std::lround(static_cast<double>(height) * requestedWidth / width)));
+        return {requestedWidth, scaledHeight};
+    }
+
+    const int scaledWidth = std::max(1, static_cast<int>(std::lround(static_cast<double>(width) * requestedHeight / height)));
+    return {scaledWidth, requestedHeight};
+}
+
+/**
+ * @brief Spec of an image buffer with a new size: same channels, pixel type and metadata, origin at 0.
+ */
+oiio::ImageSpec resizedSpec(const oiio::ImageSpec& spec, int width, int height)
+{
+    oiio::ImageSpec resized = spec;
+    resized.x = resized.y = resized.z = 0;
+    resized.full_x = resized.full_y = resized.full_z = 0;
+    resized.width = resized.full_width = width;
+    resized.height = resized.full_height = height;
+    resized.tile_width = resized.tile_height = resized.tile_depth = 0;
+    return resized;
+}
+
+/**
+ * @brief Resize the pixels of src into dst, whose spec has the output size.
+ * @param[out] dst Resized pixels, allocated with the output size.
+ * @param[in,out] src Source pixels. Its full (display) window is set to its data window.
+ * @param[in] name Image name, used in messages.
+ * @throws std::runtime_error if the image cannot be resized.
+ */
+void resizePixels(oiio::ImageBuf& dst, oiio::ImageBuf& src, const std::string& name)
+{
+    // resize maps the full windows of src and dst: only the decoded pixels are resized.
+    src.set_full(src.xbegin(), src.xend(), src.ybegin(), src.yend(), src.zbegin(), src.zend());
+
+    if (!oiio::ImageBufAlgo::resize(dst, src))
+    {
+        const std::string error = dst.geterror();
+        ALICEVISION_THROW_ERROR("Failed to resize image '" << name << "': " << (error.empty() ? "unknown OpenImageIO error" : error));
+    }
+}
+
+/**
+ * @brief Resize an image buffer in place to the output size of the read options. Does nothing without one.
+ */
+void resizeToOutputSize(oiio::ImageBuf& buf, const std::string& name, const ImageReadOptions& imageReadOptions)
+{
+    const auto [width, height] = outputSize(buf.spec().width, buf.spec().height, imageReadOptions);
+    if (width == buf.spec().width && height == buf.spec().height)
+        return;
+
+    oiio::ImageBuf resized(resizedSpec(buf.spec(), width, height), oiio::InitializePixels::No);
+    resizePixels(resized, buf, name);
+    buf.swap(resized);
+}
+
+/**
  * @brief Whether pixels in a color space must be converted to reach the working color space.
  */
 bool needsColorConversion(const std::string& fromColorSpaceName, const ImageReadOptions& imageReadOptions)
@@ -337,8 +425,23 @@ bool readIntoFloatOutput(oiio::ImageInput& in,
                               });
     const bool convert = needsColorConversion(fromColorSpaceName, imageReadOptions);
 
-    const oiio::ImageSpec outSpec = decodedSpec(in, oiio::TypeDesc::FLOAT, chend);
+    const auto [outWidth, outHeight] = outputSize(spec.width, spec.height, imageReadOptions);
+    const bool needsResize = (outWidth != spec.width || outHeight != spec.height);
+
+    const oiio::ImageSpec decoded = decodedSpec(in, oiio::TypeDesc::FLOAT, chend);
+    const oiio::ImageSpec outSpec = needsResize ? resizedSpec(decoded, outWidth, outHeight) : decoded;
     oiio::ImageBuf outBuf(outSpec, allocatePixels(outSpec.width, outSpec.height));
+
+    if (needsResize)
+    {
+        // Resize first: the color conversion then runs on the output pixels only.
+        oiio::ImageBuf sourceBuf;
+        readPixels(in, name, sourceIsHalf ? oiio::TypeDesc::HALF : oiio::TypeDesc::FLOAT, chend, sourceBuf);
+        resizePixels(outBuf, sourceBuf, name);
+        if (convert)
+            convertColors(outBuf, outBuf, fromColorSpaceName, imageReadOptions);
+        return true;
+    }
 
     if (!sourceIsHalf)
     {
@@ -837,6 +940,7 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, co
     oiio::ImageBuf inBuf;
     readPixels(*in, path, readFormat(in->spec(), format, isRawImage, fromColorSpaceName, imageReadOptions), usedChannels(in->spec()), inBuf);
     checkSourceChannels(inBuf, path);
+    resizeToOutputSize(inBuf, path, imageReadOptions);
 
     // Copy: inBuf is replaced below (mirroring) and its metadata changed by the color conversion.
     const oiio::ParamValueList imgMetadata = inBuf.spec().extra_attribs;
@@ -901,6 +1005,7 @@ void readImageFromMemory(const void* data,
     oiio::ImageBuf inBuf;
     readPixels(*in, sourceName, readFormat(in->spec(), format, false, fromColorSpaceName, imageReadOptions), usedChannels(in->spec()), inBuf);
     checkSourceChannels(inBuf, sourceName);
+    resizeToOutputSize(inBuf, sourceName, imageReadOptions);
 
     image::DCPProfile::Triple neutral = {1.0, 1.0, 1.0};
     const oiio::ParamValueList imgMetadata = inBuf.spec().extra_attribs;
