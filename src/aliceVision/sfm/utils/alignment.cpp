@@ -1369,6 +1369,16 @@ namespace {
 /// with pointIndex 0 for the center and 1 to 4 for the corners (see ImageDescriber_APRILTAG).
 const int apriltag16h5NbIds = 30;
 
+/// Whether the describer type is the AprilTag one, which only exists when AliceVision is built with AprilTag.
+bool isAprilTag(feature::EImageDescriberType imageDescriberType)
+{
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
+    return imageDescriberType == feature::EImageDescriberType::APRILTAG16H5;
+#else
+    return false;
+#endif
+}
+
 /// Distance under which two reconstructed markers points cannot provide a measure of the scale.
 const double minMarkersDistance = 1e-12;
 
@@ -1472,7 +1482,7 @@ std::map<int, Vec3> getMarkersPositions(const sfmData::SfMData& sfmData,
     std::set<int> ignoredMarkers;
     for (const int markerId : duplicatedMarkers)
     {
-        if (imageDescriberType == feature::EImageDescriberType::APRILTAG16H5)
+        if (isAprilTag(imageDescriberType))
             ignoredMarkers.insert(markerId % apriltag16h5NbIds);
         else
             ignoredMarkers.insert(markerId);
@@ -1480,7 +1490,7 @@ std::map<int, Vec3> getMarkersPositions(const sfmData::SfMData& sfmData,
     for (const int ignoredMarker : ignoredMarkers)
     {
         ALICEVISION_LOG_WARNING("The marker " << ignoredMarker << " is reconstructed several times: it is ignored.");
-        if (imageDescriberType == feature::EImageDescriberType::APRILTAG16H5)
+        if (isAprilTag(imageDescriberType))
         {
             for (int i = 0; i < 5; ++i)
                 markersPositions.erase(ignoredMarker + apriltag16h5NbIds * i);
