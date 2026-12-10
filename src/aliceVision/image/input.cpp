@@ -27,6 +27,8 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <memory>
+#include <set>
 #include <stdexcept>
 #include <iostream>
 #include <cmath>
@@ -187,20 +189,73 @@ void checkRequestedChannels(int nchannels, const std::string& name)
 }
 
 /**
- * @brief Read all the pixels of an image buffer in the given format.
- * @throws std::runtime_error if the image cannot be read.
+ * @brief Open an image once and read all its pixels in the given format.
+ * @param[in] name File path, or a name whose extension selects the reader when ioproxy is given.
+ * @param[in] configSpec Reader configuration (LibRaw attributes for camera raw images).
+ * @param[in] ioproxy Source of the encoded bytes, or nullptr to read the file.
+ * @param[in] readFormat Pixel type to convert to while reading.
+ * @param[out] inBuf Receives the pixels. Its spec holds the metadata of the image.
+ * @return Name of the OpenImageIO reader used, e.g. "raw" for camera raw images.
+ * @throws std::runtime_error if the image cannot be opened or read.
  */
-void readPixels(oiio::ImageBuf& inBuf, oiio::TypeDesc readFormat, const std::string& name)
+std::string readPixels(const std::string& name,
+                       const oiio::ImageSpec& configSpec,
+                       oiio::Filesystem::IOProxy* ioproxy,
+                       oiio::TypeDesc readFormat,
+                       oiio::ImageBuf& inBuf)
 {
-    if (!inBuf.read(0, 0, true, readFormat))
+    // A single ImageInput for spec, metadata and pixels: an ImageBuf built from a file name
+    // opens the file once for its spec and again to read the pixels.
+    // Readers take their proxy from the "oiio:ioproxy" configuration attribute (as ImageBuf passes it):
+    // the ioproxy argument of ImageInput::open alone still makes them open the file by name.
+    oiio::ImageSpec config = configSpec;
+    if (ioproxy)
+        config.attribute("oiio:ioproxy", oiio::TypeDesc::PTR, &ioproxy);
+    std::unique_ptr<oiio::ImageInput> in = oiio::ImageInput::open(name, &config, ioproxy);
+    if (!in)
     {
-        const std::string error = inBuf.geterror();
+        const std::string error = oiio::geterror();
+        ALICEVISION_THROW_ERROR("The input image file '" << name << "' cannot be opened or does not exist: "
+                                                         << (error.empty() ? "unknown OpenImageIO error" : error));
+    }
+
+    oiio::ImageSpec spec = in->spec();
+    spec.set_format(readFormat);
+    oiio::ImageBuf buffer(spec, oiio::InitializePixels::No);
+    if (!in->read_image(0, 0, 0, spec.nchannels, readFormat, buffer.localpixels()))
+    {
+        const std::string error = in->geterror();
         ALICEVISION_THROW_ERROR("Failed to read image '" << name << "': " << (error.empty() ? "unknown OpenImageIO error" : error));
     }
-    if (!inBuf.initialized())
-    {
-        ALICEVISION_THROW_ERROR("Failed to open image '" << name << "'. The file might not exist.");
-    }
+
+    const std::string formatName = in->format_name();
+    in->close();
+    inBuf.swap(buffer);
+    return formatName;
+}
+
+/**
+ * @brief Whether OpenImageIO reads files with this extension as camera raw images.
+ * @note Only the extension is checked, so that LibRaw can be configured before the file is opened.
+ */
+bool hasRawExtension(const std::string& path)
+{
+    static const std::set<std::string> rawExtensions = [] {
+        std::set<std::string> extensions;
+        const auto extensionMap = oiio::get_extension_map();
+        const auto it = extensionMap.find("raw");
+        if (it != extensionMap.end())
+        {
+            for (const auto& extension : it->second)
+                extensions.insert(boost::to_lower_copy(extension));
+        }
+        return extensions;
+    }();
+
+    std::string extension = fs::path(path).extension().string();
+    if (!extension.empty())
+        extension.erase(0, 1);  // leading dot
+    return rawExtensions.count(boost::to_lower_copy(extension)) > 0;
 }
 
 /**
@@ -602,21 +657,28 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, co
     checkRequestedChannels(nchannels, path);
 
     oiio::ImageSpec configSpec;
-
-    const bool isRawImage = isRawFormat(path);
     image::DCPProfile::Triple neutral = {1.0, 1.0, 1.0};
 
-    if (isRawImage)
+    // LibRaw is configured when the file is opened, so raw images are first recognized from their extension.
+    if (hasRawExtension(path))
     {
         configureRawRead(path, imageReadOptions, configSpec, neutral);
     }
 
-    oiio::ImageBuf inBuf(path, 0, 0, NULL, &configSpec);
-
-    readPixels(inBuf, oiio::TypeDesc::FLOAT, path);  // force image conversion to float (for grayscale and color space conversion)
+    // Read in float, for grayscale and color space conversions.
+    oiio::ImageBuf inBuf;
+    std::string formatName = readPixels(path, configSpec, nullptr, oiio::TypeDesc::FLOAT, inBuf);
+    if (formatName == "raw" && !hasRawExtension(path))
+    {
+        // Camera raw image without a raw extension: read it again with the LibRaw configuration.
+        configureRawRead(path, imageReadOptions, configSpec, neutral);
+        formatName = readPixels(path, configSpec, nullptr, oiio::TypeDesc::FLOAT, inBuf);
+    }
+    const bool isRawImage = (formatName == "raw");
     checkSourceChannels(inBuf, path);
 
-    oiio::ParamValueList imgMetadata = readImageMetadata(path);
+    // Copy: inBuf is replaced below (mirroring) and its metadata changed by the color conversion.
+    const oiio::ParamValueList imgMetadata = inBuf.spec().extra_attribs;
     if (isRawImage)
     {
         // Check orientation metadata. If image is mirrored, mirror it back and update orientation metadata
@@ -663,13 +725,11 @@ void readImageFromMemory(const void* data,
     }
     checkRequestedChannels(nchannels, sourceName);
 
-    // The proxy must outlive every access of inBuf to the encoded data.
     oiio::Filesystem::IOMemReader memReader(data, size);
-    const oiio::ImageSpec configSpec;
-    oiio::ImageBuf inBuf(sourceName, 0, 0, nullptr, &configSpec, &memReader);
-
-    readPixels(inBuf, oiio::TypeDesc::FLOAT, sourceName);  // force image conversion to float (for grayscale and color space conversion)
-    if (inBuf.file_format_name() == "raw")
+    oiio::ImageBuf inBuf;
+    // Read in float, for grayscale and color space conversions.
+    const std::string formatName = readPixels(sourceName, oiio::ImageSpec(), &memReader, oiio::TypeDesc::FLOAT, inBuf);
+    if (formatName == "raw")
     {
         ALICEVISION_THROW_ERROR("Camera raw images cannot be read from memory. Image: '" << sourceName << "'.");
     }
@@ -685,11 +745,8 @@ void readImageFromMemory(const void* data,
  */
 void readImageNoFloat(const std::string& path, oiio::TypeDesc format, const PixelAllocator& allocatePixels)
 {
-    oiio::ImageSpec configSpec;
-
-    oiio::ImageBuf inBuf(path, 0, 0, NULL, &configSpec);
-
-    readPixels(inBuf, format, path);
+    oiio::ImageBuf inBuf;
+    readPixels(path, oiio::ImageSpec(), nullptr, format, inBuf);
 
     // check picture channels number
     if (inBuf.spec().nchannels != 1)
