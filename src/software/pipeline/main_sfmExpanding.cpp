@@ -22,6 +22,8 @@
 #include <aliceVision/sfm/pipeline/expanding/ExpansionPostProcessRig.hpp>
 #include <aliceVision/sfm/pipeline/expanding/LocalizationValidationPolicyLegacy.hpp>
 #include <aliceVision/sfm/pipeline/expanding/SfmTriangulation.hpp>
+#include <aliceVision/sfm/pipeline/ReconstructionEngine.hpp>
+#include <aliceVision/feature/imageDescriberCommon.hpp>
 #include <aliceVision/sfmData/MeshPointFetcher.hpp>
 
 
@@ -32,7 +34,7 @@
 // These constants define the current software version.
 // They must be updated when the command line is changed.
 #define ALICEVISION_SOFTWARE_VERSION_MAJOR 2
-#define ALICEVISION_SOFTWARE_VERSION_MINOR 8
+#define ALICEVISION_SOFTWARE_VERSION_MINOR 9
 
 using namespace aliceVision;
 
@@ -47,6 +49,7 @@ int aliceVision_main(int argc, char** argv)
     std::string tracksFilename;
     std::string meshFilename;
     std::string outputSfMViewsAndPoses;
+    std::vector<std::string> featuresFolders;
 
     std::size_t localizerEstimatorMaxIterations = 50000;
     double localizerEstimatorError = 0.0;
@@ -87,6 +90,7 @@ int aliceVision_main(int argc, char** argv)
 
     po::options_description optionalParams("Optional parameters");
     optionalParams.add_options()
+    ("featuresFolders,f", po::value<std::vector<std::string>>(&featuresFolders)->multitoken(), "Path to folder(s) containing the extracted features. Only used to retrieve the identifiers of the markers.")
     ("outputViewsAndPoses", po::value<std::string>(&outputSfMViewsAndPoses)->default_value(outputSfMViewsAndPoses), "Path to the output SfMData file (with only views and poses).")
     ("localizerEstimatorMaxIterations", po::value<std::size_t>(&localizerEstimatorMaxIterations)->default_value(localizerEstimatorMaxIterations), "Maximum number of RANSAC iterations.")
     ("localizerEstimatorError", po::value<double>(&localizerEstimatorError)->default_value(0.0), "Reprojection error threshold (in pixels) for the localizer estimator (0 for default value according to the estimator).")
@@ -303,6 +307,21 @@ int aliceVision_main(int argc, char** argv)
         ALICEVISION_LOG_ERROR("Error processing sfmData, saving the partial scene to '" << sfmDataOutputFilename << "'");
         sfmDataIO::save(sfmData, sfmDataOutputFilename, sfmDataIO::ESfMData::ALL);
         return EXIT_FAILURE;
+    }
+
+    // Store the identifier of each marker in the color of its landmark
+    if (!featuresFolders.empty())
+    {
+        sfmData.addFeaturesFolders(featuresFolders);
+        sfm::retrieveMarkersId(sfmData);
+    }
+    else
+    {
+        const std::set<feature::EImageDescriberType> descTypes = sfmData.getLandmarkDescTypes();
+        if (std::any_of(descTypes.begin(), descTypes.end(), feature::isMarker))
+        {
+            ALICEVISION_LOG_WARNING("The scene contains markers but no features folder is given: the markers identifiers are not retrieved.");
+        }
     }
 
     sfmDataIO::save(sfmData, sfmDataOutputFilename, sfmDataIO::ESfMData::ALL);

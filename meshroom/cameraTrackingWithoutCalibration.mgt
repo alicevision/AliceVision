@@ -2560,7 +2560,7 @@
             }
         },
         "SfMExpanding": {
-            "2.8": {
+            "2.9": {
                 "inputs": {
                     "input": {
                         "type": "File",
@@ -2569,6 +2569,13 @@
                     "tracksFilename": {
                         "type": "File",
                         "value": ""
+                    },
+                    "featuresFolders": {
+                        "type": "ListAttribute",
+                        "elementDesc": {
+                            "type": "File",
+                            "value": ""
+                        }
                     },
                     "meshFilename": {
                         "type": "File",
@@ -4007,7 +4014,7 @@
         },
         "SfMExpanding_1": {
             "nodeType": "SfMExpanding",
-            "version": "2.8",
+            "version": "2.9",
             "position": [
                 1400,
                 0
@@ -4015,6 +4022,7 @@
             "inputs": {
                 "input": "{SfMBootStrapping_1.output}",
                 "tracksFilename": "{SfMBootStrapping_1.tracksFilename}",
+                "featuresFolders": "{TracksBuilding_1.featuresFolders}",
                 "meshFilename": "{SfMBootStrapping_1.meshFilename}",
                 "minAngleForTriangulation": 1.0,
                 "minAngleForLandmark": 0.5
@@ -4027,7 +4035,7 @@
         },
         "SfMExpanding_2": {
             "nodeType": "SfMExpanding",
-            "version": "2.8",
+            "version": "2.9",
             "position": [
                 2400,
                 200
@@ -4035,6 +4043,9 @@
             "inputs": {
                 "input": "{TracksBuilding_2.input}",
                 "tracksFilename": "{TracksMerging_1.output}",
+                "featuresFolders": [
+                    "{FeatureExtraction_1.output}"
+                ],
                 "meshFilename": "{SfMExpanding_1.meshFilename}",
                 "nbFirstUnstableCameras": 0,
                 "maxImagesPerGroup": 0,
@@ -4051,7 +4062,7 @@
         },
         "SfMExpanding_3": {
             "nodeType": "SfMExpanding",
-            "version": "2.8",
+            "version": "2.9",
             "position": [
                 2600.0,
                 197.0
@@ -4059,6 +4070,9 @@
             "inputs": {
                 "input": "{SfMExpanding_2.output}",
                 "tracksFilename": "{SfMExpanding_2.tracksFilename}",
+                "featuresFolders": [
+                    "{FeatureExtraction_1.output}"
+                ],
                 "meshFilename": "{SfMExpanding_2.meshFilename}",
                 "useLocalBA": false,
                 "useTemporalConstraint": true,
