@@ -434,3 +434,42 @@ BOOST_AUTO_TEST_CASE(read_with_output_size)
 
     remove(filename.c_str());
 }
+
+BOOST_AUTO_TEST_CASE(read_with_output_size_large_reduction)
+{
+    // Horizontal and vertical gradients: a large reduction uses a box pre-reduction, that must stay close
+    // to a direct filtered resize.
+    const int width = 640;
+    const int height = 256;
+    Image<RGBfColor> source(width, height);
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x)
+            source(y, x) = RGBfColor(float(x) / width, float(y) / height, 0.5f);
+    const std::string filename = "test_output_size_reduction.exr";
+    BOOST_REQUIRE_NO_THROW(writeImage(filename, source, image::ImageWriteOptions().toColorSpace(image::EImageColorSpace::LINEAR)));
+
+    const Image<RGBfColor> resized = readWithOutputSize<RGBfColor>(filename, image::EImageColorSpace::LINEAR, 40, 0);
+    BOOST_REQUIRE_EQUAL(resized.width(), 40);
+    BOOST_REQUIRE_EQUAL(resized.height(), 16);
+
+    Image<RGBfColor> full;
+    BOOST_REQUIRE_NO_THROW(readImage(filename, full, image::EImageColorSpace::LINEAR));
+    const oiio::ImageBuf fullBuf(oiio::ImageSpec(width, height, 3, oiio::TypeDesc::FLOAT), full.data());
+    oiio::ImageBuf referenceBuf(oiio::ImageSpec(40, 16, 3, oiio::TypeDesc::FLOAT));
+    BOOST_REQUIRE(oiio::ImageBufAlgo::resize(referenceBuf, fullBuf));
+
+    double error = 0.0;
+    for (int y = 0; y < 16; ++y)
+    {
+        for (int x = 0; x < 40; ++x)
+        {
+            float reference[3];
+            referenceBuf.getpixel(x, y, reference);
+            for (int c = 0; c < 3; ++c)
+                error += std::abs(resized(y, x)(c) - reference[c]);
+        }
+    }
+    BOOST_CHECK_LT(error / (40 * 16 * 3), 0.01);
+
+    remove(filename.c_str());
+}

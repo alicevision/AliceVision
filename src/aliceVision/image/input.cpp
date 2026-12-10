@@ -333,6 +333,9 @@ oiio::ImageSpec resizedSpec(const oiio::ImageSpec& spec, int width, int height)
 
 /**
  * @brief Resize the pixels of src into dst, whose spec has the output size.
+ * @note Large reductions first average k x k pixel blocks (about one operation per source pixel),
+ *       then filter the remaining factor (2 to 4), instead of filtering the whole source with a
+ *       filter footprint growing with the reduction.
  * @param[out] dst Resized pixels, allocated with the output size.
  * @param[in,out] src Source pixels. Its full (display) window is set to its data window.
  * @param[in] name Image name, used in messages.
@@ -343,11 +346,27 @@ void resizePixels(oiio::ImageBuf& dst, oiio::ImageBuf& src, const std::string& n
     // resize maps the full windows of src and dst: only the decoded pixels are resized.
     src.set_full(src.xbegin(), src.xend(), src.ybegin(), src.yend(), src.zbegin(), src.zend());
 
-    if (!oiio::ImageBufAlgo::resize(dst, src))
+    const auto check = [&name](bool success, const oiio::ImageBuf& buf) {
+        if (!success)
+        {
+            const std::string error = buf.geterror();
+            ALICEVISION_THROW_ERROR("Failed to resize image '" << name << "': " << (error.empty() ? "unknown OpenImageIO error" : error));
+        }
+    };
+
+    const double ratio = std::min(static_cast<double>(src.spec().width) / dst.spec().width,
+                                  static_cast<double>(src.spec().height) / dst.spec().height);
+    const int k = static_cast<int>(ratio / 2.0);
+    if (k < 2)
     {
-        const std::string error = dst.geterror();
-        ALICEVISION_THROW_ERROR("Failed to resize image '" << name << "': " << (error.empty() ? "unknown OpenImageIO error" : error));
+        check(oiio::ImageBufAlgo::resize(dst, src), dst);
+        return;
     }
+
+    // Box filter one pixel wide in the reduced image: average of k x k source pixels.
+    oiio::ImageBuf reduced(resizedSpec(src.spec(), src.spec().width / k, src.spec().height / k), oiio::InitializePixels::No);
+    check(oiio::ImageBufAlgo::resize(reduced, src, {{"filtername", "box"}, {"filterwidth", 1.0f}}), reduced);
+    check(oiio::ImageBufAlgo::resize(dst, reduced), dst);
 }
 
 /**
