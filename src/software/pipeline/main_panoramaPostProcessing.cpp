@@ -225,8 +225,8 @@ void colorSpaceTransform(image::Image<image::RGBAfColor>& inputImage,
     }
     else if (EImageColorSpace_isSupportedOIIOEnum(toColorSpace) && EImageColorSpace_isSupportedOIIOEnum(fromColorSpace))
     {
-        const auto colorConfigPath = image::getAliceVisionOCIOConfig();
-        oiio::ColorConfig colorConfig(colorConfigPath);
+        // Shared config: building a ColorConfig parses the OCIO file and drops its processor cache.
+        const oiio::ColorConfig& colorConfig = image::getGlobalColorConfigOCIO();
         oiio::ImageBufAlgo::colorconvert(colorspaceBuf,
                                          *outBuf,
                                          EImageColorSpace_enumToOIIOString(fromColorSpace),

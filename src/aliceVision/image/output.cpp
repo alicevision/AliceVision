@@ -436,8 +436,8 @@ void writeImage(const std::string& path,
     }
     else if (EImageColorSpace_isSupportedOIIOEnum(fromColorSpace) && EImageColorSpace_isSupportedOIIOEnum(toColorSpace))
     {
-        const auto colorConfigPath = getAliceVisionOCIOConfig();
-        oiio::ColorConfig colorConfig(colorConfigPath);
+        // Shared config: building a ColorConfig parses the OCIO file and drops its processor cache.
+        const oiio::ColorConfig& colorConfig = getGlobalColorConfigOCIO();
         oiio::ImageBufAlgo::colorconvert(colorspaceBuf,
                                          *outBuf,
                                          EImageColorSpace_enumToOIIOString(fromColorSpace),

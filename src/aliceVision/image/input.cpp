@@ -372,9 +372,9 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
     else if (EImageColorSpace_isSupportedOIIOEnum(imageReadOptions.workingColorSpace) &&
              EImageColorSpace_isSupportedOIIOEnum(EImageColorSpace_stringToEnum(fromColorSpaceName)))
     {
-        const auto colorConfigPath = getAliceVisionOCIOConfig();
+        // Shared config: building a ColorConfig parses the OCIO file and drops its processor cache.
+        const oiio::ColorConfig& colorConfig = getGlobalColorConfigOCIO();
         oiio::ImageBuf colorspaceBuf;
-        oiio::ColorConfig colorConfig(colorConfigPath);
         oiio::ImageBufAlgo::colorconvert(colorspaceBuf,
                                          inBuf,
                                          fromColorSpaceName,
