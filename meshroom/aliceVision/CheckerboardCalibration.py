@@ -12,7 +12,7 @@ Estimate the camera intrinsics and extrinsincs on a set of checkerboard images.
     commandLine = "aliceVision_checkerboardCalibration {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Other"
+    category = "Calibration/Lens"
     inputs = [
         desc.File(
             name="input",

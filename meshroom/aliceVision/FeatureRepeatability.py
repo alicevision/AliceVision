@@ -14,7 +14,7 @@ Compare feature/descriptor matching repeatability on some dataset with known hom
     # parallelization = desc.Parallelization(blockSize=40)
     # commandLineRange = '--rangeStart {rangeStart} --rangeSize {rangeBlockSize}'
 
-    category = "Utils"
+    category = "Evaluation"
     inputs = [
         desc.File(
             name="input",

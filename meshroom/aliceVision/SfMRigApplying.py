@@ -17,7 +17,7 @@ calibrated sub-poses. The intrinsic IDs must match between the two files.
 
 
     size = desc.DynamicNodeSize("input")
-    category = "Utils"
+    category = "Calibration/Rig"
     inputs = [
         desc.File(
             name="input",

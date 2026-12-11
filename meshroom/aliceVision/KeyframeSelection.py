@@ -68,7 +68,7 @@ class KeyframeSelection(desc.AVCommandLineNode):
     commandLine = "aliceVision_keyframeSelection {allParams}"
     size = KeyframeSelectionNodeSize("inputPaths")
 
-    category = "Utils"
+    category = "Input"
     inputs = [
         desc.ListAttribute(
             elementDesc=desc.File(

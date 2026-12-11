@@ -11,7 +11,7 @@ class MeshResampling(desc.AVCommandLineNode):
     cpu = desc.Level.NORMAL
     ram = desc.Level.NORMAL
 
-    category = "Mesh Post-Processing"
+    category = "Mesh/Post-Processing"
     inputs = [
         desc.File(
             name="input",

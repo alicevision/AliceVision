@@ -12,7 +12,7 @@ class PanoramaWarping(desc.AVCommandLineNode):
     parallelization = desc.Parallelization(blockSize=5)
     commandLineRange = "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}"
 
-    category = "Panorama HDR"
+    category = "Panorama"
     inputs = [
         desc.File(
             name="input",

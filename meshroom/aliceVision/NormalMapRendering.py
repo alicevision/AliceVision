@@ -16,7 +16,7 @@ algorithms, or as input to normal integration for surface refinement.
 
     commandLine = "aliceVision_normalMapRendering {allParams}"
 
-    category = "Utils"
+    category = "Rendering"
     inputs = [
         desc.File(
             name="input",

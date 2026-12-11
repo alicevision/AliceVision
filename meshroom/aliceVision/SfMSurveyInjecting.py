@@ -20,7 +20,7 @@ enforce a known metric scale during bundle adjustment.
     commandLine = "aliceVision_sfmSurveyInjecting {allParams}"
     size = desc.DynamicNodeSize("input")
     
-    category = "Utils"
+    category = "SfMData/Edit"
     inputs = [
         desc.File(
             name="input",

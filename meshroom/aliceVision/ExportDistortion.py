@@ -12,7 +12,7 @@ It also allows to export an undistorted image of the lens grids for validation.
 
     commandLine = "aliceVision_exportDistortion {allParams}"
 
-    category = "Export"
+    category = "Import & Export/Cameras"
     inputs = [
         desc.File(
             name="input",

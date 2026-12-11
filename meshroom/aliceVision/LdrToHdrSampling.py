@@ -42,7 +42,7 @@ across the bracketed frames is essential for an accurate CRF estimation.
     parallelization = desc.Parallelization(blockSize=2)
     commandLineRange = "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}"
 
-    category = "Panorama HDR"
+    category = "HDR"
     outliersNb = 0  # Number of detected outliers among the input images
 
     inputs = [

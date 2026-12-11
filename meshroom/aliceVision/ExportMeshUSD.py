@@ -8,7 +8,7 @@ class ExportMeshUSD(desc.AVCommandLineNode):
     commandLine = "aliceVision_exportMeshUSD {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Export"
+    category = "Import & Export/Geometry"
     documentation = """ Export a mesh (OBJ file) to USD format. """
 
     inputs = [

@@ -21,7 +21,7 @@ transform to match the target display or delivery specification.
     cpu = desc.Level.NORMAL
     ram = desc.Level.INTENSIVE
 
-    category = "Panorama HDR"
+    category = "Panorama"
     inputs = [
         desc.File(
             name="inputPanorama",

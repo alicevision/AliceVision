@@ -17,7 +17,7 @@ from propagating into computationally expensive downstream steps.
 
 
     size = desc.DynamicNodeSize("input")
-    category = "Utils"
+    category = "SfMData/Inspect & Fix"
     inputs = [
         desc.File(
             name="input",

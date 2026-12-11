@@ -16,7 +16,7 @@ quality, or as initialization for depth map fusion.
 
     commandLine = "aliceVision_depthMapRendering {allParams}"
 
-    category = "Utils"
+    category = "Rendering"
     inputs = [
         desc.File(
             name="input",

@@ -131,7 +131,7 @@ views, poses and intrinsics only are written to 'Poses'.
     commandLine = "aliceVision_sfmTransfer {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "SfMData/Edit"
     inputs = [
         desc.File(
             name="input",

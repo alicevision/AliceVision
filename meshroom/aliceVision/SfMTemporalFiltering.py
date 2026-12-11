@@ -15,7 +15,7 @@ This node takes the result of SfM and fine-tune the camera poses so that the cam
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.INTENSIVE
 
-    category = 'Sparse Reconstruction'
+    category = "Sparse Reconstruction/Structure from Motion"
     inputs = [
         desc.File(
             name="input",

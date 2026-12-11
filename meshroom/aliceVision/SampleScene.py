@@ -17,7 +17,7 @@ with TracksSimulating.
 
     commandLine = "aliceVision_generateSampleScene {allParams}"
 
-    category = "Utils"
+    category = "Evaluation"
     inputs = [
         desc.ChoiceParam(
             name="scene",

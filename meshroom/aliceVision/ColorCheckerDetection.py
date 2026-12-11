@@ -20,6 +20,8 @@ Dev notes:
 - ColorCheckerViewer is unstable with multiple color chart within a same image
 """
 
+    category = "Calibration/Color"
+
     commandLine = "aliceVision_colorCheckerDetection {allParams}"
     size = desc.DynamicNodeSize("input")
     # parallelization = desc.Parallelization(blockSize=40)

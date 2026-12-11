@@ -18,7 +18,7 @@ SfM algorithms in a controlled setting with known ground truth.
     commandLine = "aliceVision_tracksSimulating {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "Evaluation"
     inputs = [
         desc.File(
             name="input",

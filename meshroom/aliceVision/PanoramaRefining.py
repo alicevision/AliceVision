@@ -17,7 +17,7 @@ especially in scenes with strong parallax or lens distortion.
     commandLine = "aliceVision_panoramaRefining {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Panorama HDR"
+    category = "Panorama"
     inputs = [
         desc.File(
             name="input",

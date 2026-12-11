@@ -17,7 +17,7 @@ are used by the PhotometricStereo pipeline.
 
     commandLine = "aliceVision_lightingEstimation {allParams}"
 
-    category = "Utils"
+    category = "Photometric Stereo"
     inputs = [
         desc.File(
             name="input",

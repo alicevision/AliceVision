@@ -17,7 +17,7 @@ Estimate the seams lines between the inputs to provide an optimal compositing in
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.INTENSIVE
 
-    category = "Panorama HDR"
+    category = "Panorama"
     inputs = [
         desc.File(
             name="input",

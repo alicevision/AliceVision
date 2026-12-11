@@ -13,7 +13,7 @@ class ExportUSD(desc.AVCommandLineNode):
     commandLine = "aliceVision_exportUSD {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "Import & Export/Cameras"
     inputs = [
         desc.File(
             name="input",

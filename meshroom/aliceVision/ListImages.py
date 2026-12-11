@@ -17,7 +17,7 @@ that accept an SfMData file without requiring reconstructed poses.
 
     commandLine = "aliceVision_listImages {allParams}"
 
-    category = "Utils"
+    category = "Input"
     inputs = [
         desc.ListAttribute(
             elementDesc=desc.File(

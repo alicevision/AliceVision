@@ -63,7 +63,7 @@ A progress indicator is shown during the upload.
 
     size = desc.DynamicNodeSize("inputFiles")
 
-    category = "Export"
+    category = "Import & Export/Geometry"
     inputs = [
         desc.ListAttribute(
             elementDesc=desc.File(

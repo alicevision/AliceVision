@@ -23,7 +23,7 @@ The output is a partially initialized SfMData with the first two cameras localiz
     commandLine = "aliceVision_sfmBootstrapping {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Sparse Reconstruction"
+    category = "Sparse Reconstruction/Structure from Motion"
     inputs = [
         desc.File(
             name="input",

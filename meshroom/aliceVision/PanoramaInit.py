@@ -19,7 +19,7 @@ This node allows to setup the Panorama:
     commandLine = "aliceVision_panoramaInit {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Panorama HDR"
+    category = "Panorama"
     inputs = [
         desc.File(
             name="input",

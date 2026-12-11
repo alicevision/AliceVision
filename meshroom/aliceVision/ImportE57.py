@@ -18,7 +18,7 @@ to produce a 3D mesh from the scanner measurements.
     commandLine = "aliceVision_importE57 {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "Import & Export/Geometry"
     inputs = [
         desc.ListAttribute(
             elementDesc=desc.File(

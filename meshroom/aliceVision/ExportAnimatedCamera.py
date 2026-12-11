@@ -13,7 +13,7 @@ Based on the input image filenames, it will recognize the input video sequence t
     commandLine = "aliceVision_exportAnimatedCamera {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Export"
+    category = "Import & Export/Cameras"
     inputs = [
         desc.File(
             name="input",

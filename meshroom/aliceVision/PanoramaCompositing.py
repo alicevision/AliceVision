@@ -22,7 +22,7 @@ Multiple cameras are contributing to the low frequencies and only the best one c
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.INTENSIVE
 
-    category = "Panorama HDR"
+    category = "Panorama"
     inputs = [
         desc.File(
             name="input",

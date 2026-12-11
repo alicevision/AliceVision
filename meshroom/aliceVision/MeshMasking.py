@@ -17,7 +17,7 @@ to unwanted background geometry.
 """
 
     commandLine = "aliceVision_meshMasking {allParams}"
-    category = "Mesh Post-Processing"
+    category = "Mesh/Post-Processing"
     inputs = [
         desc.File(
             name="input",

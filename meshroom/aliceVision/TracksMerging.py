@@ -19,7 +19,7 @@ input by several SfM nodes.
 
     commandLine = "aliceVision_tracksMerging {allParams}"
 
-    category = "Utils"
+    category = "Sparse Reconstruction/Tracks"
     inputs = [
         desc.ListAttribute(
             elementDesc=desc.File(
