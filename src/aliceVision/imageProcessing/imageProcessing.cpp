@@ -9,6 +9,7 @@
 #include <aliceVision/camera/IntrinsicScaleOffset.hpp>
 #include <aliceVision/camera/cameraUndistortImage.hpp>
 #include <aliceVision/image/Image.hpp>
+#include <aliceVision/image/dcp.hpp>
 #include <aliceVision/lensCorrectionProfile/lcp.hpp>
 #include <aliceVision/sfmData/SfMData.hpp>
 #include <aliceVision/stl/mapUtils.hpp>
@@ -585,21 +586,7 @@ bool ColorTemperatureProcess::processInternal(const sfmData::SfMData & sfmData, 
 
     // Compute neutral for each channel
 	std::string cam_mul = map_has_non_empty_value(metadatas, "raw:cam_mul") ? metadatas.at("raw:cam_mul") : metadatas.at("AliceVision:raw:cam_mul");
-	std::vector<float> v_mult;
-	size_t last = 0;
-	size_t next = 1;
-	while ((next = cam_mul.find(",", last)) != std::string::npos)
-	{
-		v_mult.push_back(std::stof(cam_mul.substr(last, next - last)));
-		last = next + 1;
-	}
-	v_mult.push_back(std::stof(cam_mul.substr(last, cam_mul.find("}", last) - last)));
-
-	image::DCPProfile::Triple neutral;
-	for (int i = 0; i < 3; i++)
-	{
-		neutral[i] = v_mult[i] / v_mult[1];
-	}
+	image::DCPProfile::Triple neutral = image::parseCamMul(cam_mul);
 
 	double cct = _correlatedColorTemperature;
 	double tint;

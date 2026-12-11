@@ -2461,5 +2461,43 @@ void DCPDatabase::add_or_replace(DCPProfile& dcpProf, const std::string& make, c
     }
 }
 
+DCPProfile::Triple parseCamMul(const std::string& camMul)
+{
+    std::string values = camMul;
+    boost::algorithm::trim(values);
+    if (!values.empty() && values.front() == '{')
+        values.erase(0, 1);
+    if (!values.empty() && values.back() == '}')
+        values.pop_back();
+
+    std::vector<std::string> tokens;
+    boost::algorithm::split(tokens, values, boost::algorithm::is_any_of(", \t"), boost::algorithm::token_compress_on);
+
+    std::vector<float> v_mult;
+    for (const std::string& token : tokens)
+    {
+        try
+        {
+            v_mult.push_back(std::stof(token));
+        }
+        catch (const std::exception&)
+        {
+            ALICEVISION_THROW_ERROR("Invalid value in cam_mul metadata: '" << camMul << "'.");
+        }
+    }
+
+    if (v_mult.size() < 3)
+        ALICEVISION_THROW_ERROR("cam_mul metadata must hold at least 3 values: '" << camMul << "'.");
+    if (v_mult[1] == 0.f)
+        ALICEVISION_THROW_ERROR("Green multiplier is 0 in cam_mul metadata: '" << camMul << "'.");
+
+    DCPProfile::Triple neutral;
+    for (int i = 0; i < 3; i++)
+    {
+        neutral[i] = v_mult[i] / v_mult[1];
+    }
+    return neutral;
+}
+
 }  // namespace image
 }  // namespace aliceVision

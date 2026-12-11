@@ -608,7 +608,7 @@ bool isRawFormat(const std::string& path)
  * @param[in] imgMetadata Metadata of the source image.
  * @param[in] path Source name, used in messages and to guess the default color space from its extension.
  * @param[in] isRawImage True when the source is a camera raw image.
- * @param[in,out] neutral Camera neutral, updated when a DCP profile is applied from the metadata.
+ * @param[in,out] neutral Camera neutral, updated when a DCP profile is applied.
  * @param[in] format Pixel type of the output image.
  * @param[in] nchannels Number of channels of the output image.
  * @param[out] image Output image.
@@ -642,21 +642,7 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
               "[readImage]: cam_mul metadata not available, the openImageIO version might be too old (>= 2.4.5.0 requested for dcp management).");
         }
 
-        std::vector<float> v_mult;
-        size_t last = 1;
-        size_t next = 1;
-        while ((next = cam_mul.find(",", last)) != std::string::npos)
-        {
-            v_mult.push_back(std::stof(cam_mul.substr(last, next - last)));
-            last = next + 1;
-        }
-        v_mult.push_back(std::stof(cam_mul.substr(last, cam_mul.find("}", last) - last)));
-
-        image::DCPProfile::Triple neutral;
-        for (int i = 0; i < 3; i++)
-        {
-            neutral[i] = v_mult[i] / v_mult[1];
-        }
+        neutral = parseCamMul(cam_mul);
 
         ALICEVISION_LOG_TRACE("Apply DCP Linear processing with neutral = " << neutral);
 
@@ -707,20 +693,7 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
 
         std::string cam_mul =
           map_has_non_empty_value(imageMetadata, "raw:cam_mul") ? imageMetadata.at("raw:cam_mul") : imageMetadata.at("AliceVision:raw:cam_mul");
-        std::vector<float> v_mult;
-        size_t last = 0;
-        size_t next = 1;
-        while ((next = cam_mul.find(",", last)) != std::string::npos)
-        {
-            v_mult.push_back(std::stof(cam_mul.substr(last, next - last)));
-            last = next + 1;
-        }
-        v_mult.push_back(std::stof(cam_mul.substr(last, cam_mul.find("}", last) - last)));
-
-        for (int i = 0; i < 3; i++)
-        {
-            neutral[i] = v_mult[i] / v_mult[1];
-        }
+        neutral = parseCamMul(cam_mul);
 
         double cct = imageReadOptions.correlatedColorTemperature;
 
@@ -848,20 +821,7 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, Im
                   "[readImage]: cam_mul metadata not available, the openImageIO version might be too old (>= 2.4.5.0 requested for dcp management).");
             }
 
-            std::vector<float> v_mult;
-            size_t last = 1;
-            size_t next = 1;
-            while ((next = cam_mul.find(",", last)) != std::string::npos)
-            {
-                v_mult.push_back(std::stof(cam_mul.substr(last, next - last)));
-                last = next + 1;
-            }
-            v_mult.push_back(std::stof(cam_mul.substr(last, cam_mul.find("}", last) - last)));
-
-            for (int i = 0; i < 3; i++)
-            {
-                neutral[i] = v_mult[i] / v_mult[1];
-            }
+            neutral = parseCamMul(cam_mul);
         }
 
         ALICEVISION_LOG_TRACE("Neutral from camera = {" << neutral[0] << ", " << neutral[1] << ", " << neutral[2] << "}");

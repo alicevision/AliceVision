@@ -338,20 +338,7 @@ int aliceVision_main(int argc, char** argv)
 
         std::string cam_mul =
           map_has_non_empty_value(imageMetadata, "raw:cam_mul") ? imageMetadata.at("raw:cam_mul") : imageMetadata.at("AliceVision:raw:cam_mul");
-        std::vector<float> v_mult;
-        size_t last = 0;
-        size_t next = 1;
-        while ((next = cam_mul.find(",", last)) != std::string::npos)
-        {
-            v_mult.push_back(std::stof(cam_mul.substr(last, next - last)));
-            last = next + 1;
-        }
-        v_mult.push_back(std::stof(cam_mul.substr(last, cam_mul.find("}", last) - last)));
-
-        for (int i = 0; i < 3; i++)
-        {
-            neutral[i] = v_mult[i] / v_mult[1];
-        }
+        neutral = image::parseCamMul(cam_mul);
     }
 
     // Create output panorama
