@@ -962,16 +962,15 @@ void readImage(const std::string& path, oiio::TypeDesc format, int nchannels, Im
     oiio::ParamValueList imgMetadata = readImageMetadata(path);
     if (isRawImage)
     {
-        // Check orientation metadata. If image is mirrored, mirror it back and update orientation metadata
-        int orientation = imgMetadata.get_int("orientation", -1);
+        // Check orientation metadata. If image is mirrored, mirror it back.
+        // The orientation metadata of the source is not updated: code using it handles only rotations.
+        const int orientation = imgMetadata.get_int("orientation", -1);
 
         if (orientation == 2 || orientation == 4 || orientation == 5 || orientation == 7)
         {
             // horizontal mirroring
             oiio::ImageBuf inBufMirrored = oiio::ImageBufAlgo::flop(inBuf);
             inBuf = inBufMirrored;
-
-            orientation += (orientation == 2 || orientation == 4) ? -1 : 1;
         }
     }
 
