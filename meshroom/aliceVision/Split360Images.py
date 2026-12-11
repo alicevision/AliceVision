@@ -38,7 +38,7 @@ Two split modes are supported:
     commandLine = "aliceVision_split360Images {allParams}"
     size = Split360InputNodeSize("input")
     
-    category = "Utils"
+    category = "Input"
     inputs = [
         desc.File(
             name="input",

@@ -17,7 +17,7 @@ is available and should be enforced instead of the intrinsics estimated during r
     commandLine = "aliceVision_applyCalibration {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "Calibration/Lens"
     inputs = [
         desc.File(
             name="input",

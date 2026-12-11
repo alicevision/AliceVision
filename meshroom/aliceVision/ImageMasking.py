@@ -18,6 +18,8 @@ The resulting masks can be used by downstream nodes (e.g., DepthMap, Texturing) 
 restrict processing to the foreground region, improving quality and reducing computation time.
 """
 
+    category = "Masks/Image Segmentation"
+
     commandLine = "aliceVision_imageMasking {allParams}"
     size = avpar.DynamicViewsSize("input")
     parallelization = desc.Parallelization(blockSize=40)

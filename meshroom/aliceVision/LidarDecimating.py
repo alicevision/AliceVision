@@ -23,7 +23,7 @@ It processes multiple input meshes in parallel using a range-based parallelizati
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.INTENSIVE
 
-    category = "Dense Reconstruction"
+    category = "Mesh/LiDAR"
     inputs = [
         desc.File(
             name="input",

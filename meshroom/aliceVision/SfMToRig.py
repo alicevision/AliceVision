@@ -19,7 +19,7 @@ in downstream nodes that explicitly support or require a rig representation.
     commandLine = "aliceVision_sfmToRig {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "Calibration/Rig"
     inputs = [
         desc.File(
             name="input",

@@ -21,7 +21,7 @@ the final full-resolution panoramic image. The output format is a multi-channel 
     cpu = desc.Level.NORMAL
     ram = desc.Level.INTENSIVE
 
-    category = "Panorama HDR"
+    category = "Panorama"
     inputs = [
         desc.File(
             name="input",

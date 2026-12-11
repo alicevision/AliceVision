@@ -12,7 +12,7 @@ for now, the parameters are difficult to control and vary a lot from one dataset
 
     commandLine = "aliceVision_meshDenoising {allParams}"
 
-    category = "Mesh Post-Processing"
+    category = "Mesh/Post-Processing"
     inputs = [
         desc.File(
             name="input",

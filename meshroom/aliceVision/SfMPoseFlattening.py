@@ -17,7 +17,7 @@ passing rig reconstructions to nodes that do not support rig structures.
 
 
     size = desc.DynamicNodeSize("input")
-    category = "Utils"
+    category = "Calibration/Rig"
     inputs = [
         desc.File(
             name="input",

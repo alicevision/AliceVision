@@ -353,7 +353,7 @@ The needed metadata are:
 
     size = desc.DynamicNodeSize("viewpoints")
 
-    category = "Sparse Reconstruction"
+    category = "Input"
     inputs = [
         desc.ListAttribute(
             name="viewpoints",

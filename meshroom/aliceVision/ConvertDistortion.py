@@ -17,7 +17,7 @@ fitting a new model that approximates the inverse of the original.
     commandLine = "aliceVision_convertDistortion {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "Calibration/Lens"
     inputs = [
         desc.File(
             name="input",

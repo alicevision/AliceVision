@@ -17,6 +17,8 @@ This is primarily a diagnostic and quality-assessment tool, useful for verifying
 known distances in the scene, such as measurements between calibration targets.
 """
 
+    category = "SfMData/Inspect & Fix"
+
     commandLine = "aliceVision_sfmDistances {allParams}"
     size = desc.DynamicNodeSize("input")
 

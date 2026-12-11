@@ -30,7 +30,7 @@ It is robust to motion-blur, depth-of-field, occlusion. Be careful to have enoug
     parallelization = desc.Parallelization(blockSize=40)
     commandLineRange = "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}"
 
-    category = "Sparse Reconstruction"
+    category = "Sparse Reconstruction/Features"
     inputs = [
         desc.File(
             name="input",

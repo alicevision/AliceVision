@@ -16,7 +16,7 @@ The detection method also supports nested calibration grids.
     parallelization = desc.Parallelization(blockSize=5)
     commandLineRange = "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}"
 
-    category = "Other"
+    category = "Calibration/Lens"
     inputs = [
         desc.File(
             name="input",

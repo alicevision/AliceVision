@@ -25,7 +25,7 @@ If "Shot Is Cropped" is disabled, the shot uses the same sensor area as the lens
 the shot sensor size is set to the lens grid sensor size and cannot be edited.
 """
 
-    category = "Other"
+    category = "Calibration/Lens"
 
     inputs = [
         desc.FloatParam(

@@ -17,7 +17,7 @@ The result is an SfMData containing the estimated rotation for each view.
     commandLine = "aliceVision_panoramaEstimation {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Panorama HDR"
+    category = "Panorama"
     inputs = [
         desc.File(
             name="input",

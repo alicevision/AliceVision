@@ -25,7 +25,7 @@ intrinsic. Distortion and undistortion are not modified.
 """
 
     size = desc.DynamicNodeSize("input")
-    category = "Utils"
+    category = "Calibration/Lens"
 
     inputs = [
         desc.File(

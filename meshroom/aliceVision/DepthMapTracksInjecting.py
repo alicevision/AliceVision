@@ -16,7 +16,7 @@ depth constraint provides an additional per-observation measurement.
 
     commandLine = 'aliceVision_depthmapTracksInjecting {allParams}'
 
-    category = 'Utils'
+    category = 'Sparse Reconstruction/Tracks'
     inputs = [
         desc.File(
             name="input",

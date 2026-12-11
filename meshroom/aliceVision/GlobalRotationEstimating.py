@@ -17,7 +17,7 @@ to handle outlier relative rotations and recover the global rotation of every vi
     commandLine = "aliceVision_globalRotationEstimating {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Sparse Reconstruction"
+    category = "Sparse Reconstruction/Structure from Motion"
     inputs = [
         desc.File(
             name="input",

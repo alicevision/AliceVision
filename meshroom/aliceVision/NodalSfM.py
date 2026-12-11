@@ -20,7 +20,7 @@ calibrated rotations but no translational component, suitable for panorama stitc
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.INTENSIVE
     
-    category = "Sparse Reconstruction"
+    category = "Sparse Reconstruction/Structure from Motion"
     inputs = [
         desc.File(
             name="input",

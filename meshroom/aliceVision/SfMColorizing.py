@@ -19,7 +19,7 @@ can be exported or visualized to assess the quality of the reconstruction.
     commandLine = "aliceVision_sfmColorizing {allParams}"
     size = desc.DynamicNodeSize("input")
     
-    category = "Utils"
+    category = "SfMData/Inspect & Fix"
     inputs = [
         desc.File(
             name="input",

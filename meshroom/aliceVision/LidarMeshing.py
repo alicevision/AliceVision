@@ -16,7 +16,7 @@ class LidarMeshing(desc.AVCommandLineNode):
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.INTENSIVE
 
-    category = "Dense Reconstruction"
+    category = "Mesh/LiDAR"
     inputs = [
         desc.File(
             name="input",

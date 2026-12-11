@@ -64,7 +64,7 @@ It iterates like that, adding cameras and triangulating new 2D features into 3D 
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.INTENSIVE
 
-    category = "Sparse Reconstruction"
+    category = "Sparse Reconstruction/Structure from Motion"
     inputs = [
         desc.File(
             name="input",

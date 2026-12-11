@@ -13,7 +13,7 @@ Each track represents a candidate point in space, visible from multiple cameras.
     commandLine = "aliceVision_tracksBuilding {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Sparse Reconstruction"
+    category = "Sparse Reconstruction/Tracks"
     inputs = [
         desc.File(
             name="input",

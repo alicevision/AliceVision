@@ -10,7 +10,7 @@ class DistortionCalibration(desc.AVCommandLineNode):
     commandLine = "aliceVision_distortionCalibration {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Other"
+    category = "Calibration/Lens"
     inputs = [
         desc.File(
             name="input",

@@ -13,7 +13,7 @@ Contrary to the StructureFromMotion node, this node does not infer the camera po
     commandLine = "aliceVision_sfmTriangulation {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Sparse Reconstruction"
+    category = "Sparse Reconstruction/Structure from Motion"
     inputs = [
         desc.File(
             name="input",

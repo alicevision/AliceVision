@@ -39,7 +39,7 @@ sub-scenes before a joint bundle adjustment.
     commandLine = "aliceVision_sfmMerge {allParams}"
     size = MergeNodeSize("inputs")
 
-    category = "Utils"
+    category = "SfMData/Select & Merge"
     inputs = [
         desc.ListAttribute(
             elementDesc=desc.File(

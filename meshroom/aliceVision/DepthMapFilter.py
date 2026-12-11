@@ -16,7 +16,7 @@ This allows to filter unstable points before starting the fusion of all depth ma
     parallelization = desc.Parallelization(blockSize=24)
     commandLineRange = "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}"
 
-    category = "Dense Reconstruction"
+    category = "Depth & Normals/Multi-View Stereo"
     inputs = [
         desc.File(
             name="input",

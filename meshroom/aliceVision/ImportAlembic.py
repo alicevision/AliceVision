@@ -11,7 +11,7 @@ Import an external Alembic file that does not follow the SfMData convention, and
 
     commandLine = "aliceVision_importAlembic {allParams}"
 
-    category = "Utils"
+    category = "Import & Export/Cameras"
     inputs = [
         desc.File(
             name="input",

@@ -20,7 +20,7 @@ a cleaner mesh that contains only observable geometry.
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.NORMAL
 
-    category = "Dense Reconstruction"
+    category = "Mesh/Post-Processing"
     inputs = [
         desc.File(
             name="input",

@@ -17,7 +17,7 @@ the corresponding feature files.
     commandLine = "aliceVision_exportMatches {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Export"
+    category = "Import & Export/SfMData"
     inputs = [
         desc.File(
             name="input",

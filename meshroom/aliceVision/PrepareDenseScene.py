@@ -14,7 +14,7 @@ This node export undistorted images so the depth map and texturing can be comput
     parallelization = desc.Parallelization(blockSize=40)
     commandLineRange = "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}"
 
-    category = "Dense Reconstruction"
+    category = "Depth & Normals/Multi-View Stereo"
     inputs = [
         desc.File(
             name="input",

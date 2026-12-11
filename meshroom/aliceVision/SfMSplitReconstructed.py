@@ -20,7 +20,7 @@ the remaining views using a different strategy.
     commandLine = "aliceVision_sfmSplitReconstructed {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "SfMData/Select & Merge"
     inputs = [
         desc.File(
             name="input",
