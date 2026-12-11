@@ -40,7 +40,7 @@ to favour well-exposed pixels, and ghost artefacts caused by moving subjects can
     parallelization = desc.Parallelization(blockSize=2)
     commandLineRange = "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}"
 
-    category = "Panorama HDR"
+    category = "HDR"
     inputs = [
         desc.File(
             name="input",

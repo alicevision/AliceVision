@@ -17,7 +17,7 @@ Using exifTool, this node extracts the metadata of all images referenced in a Sf
 
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "Input"
     inputs = [
         desc.File(
             name="input",

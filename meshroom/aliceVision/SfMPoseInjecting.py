@@ -22,7 +22,7 @@ constraints or initial values for the reconstruction.
     commandLine = "aliceVision_sfmPoseInjecting {allParams}"
     size = desc.DynamicNodeSize("input")
     
-    category = "Utils"
+    category = "SfMData/Edit"
     inputs = [
         desc.File(
             name="input",

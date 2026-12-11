@@ -21,7 +21,7 @@ Pure rotation pairs (with no translation baseline) can be explicitly handled as 
     parallelization = desc.Parallelization(blockSize=25)
     commandLineRange = "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}"
 
-    category = "Sparse Reconstruction"
+    category = "Sparse Reconstruction/Geometric Filtering"
     inputs = [
         desc.File(
             name="input",

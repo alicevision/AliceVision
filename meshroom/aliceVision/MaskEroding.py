@@ -22,7 +22,7 @@ operates on well-supported interior regions.
     parallelization = desc.Parallelization(blockSize=50)
     commandLineRange = "--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}"
 
-    category = "Utils"
+    category = "Masks/Operations"
     inputs = [
         desc.File(
             name="input",

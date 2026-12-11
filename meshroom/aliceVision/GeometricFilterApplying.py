@@ -20,7 +20,7 @@ consistent inlier matches.
     parallelization = desc.Parallelization(blockSize=20)
     commandLineRange = '--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}'
 
-    category = 'Sparse Reconstruction'
+    category = 'Sparse Reconstruction/Geometric Filtering'
     inputs = [
         desc.File(
             name="input",

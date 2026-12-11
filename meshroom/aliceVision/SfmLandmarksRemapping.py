@@ -18,7 +18,7 @@ the expected correspondence that many downstream nodes rely on.
     commandLine = "aliceVision_sfmLandmarksRemapping {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "SfMData/Inspect & Fix"
     inputs = [
         desc.File(
             name="input",

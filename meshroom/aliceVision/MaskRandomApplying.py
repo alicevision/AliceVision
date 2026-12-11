@@ -18,7 +18,7 @@ ensuring that only the foreground object influences the network predictions.
     commandLine = "aliceVision_maskRandomApplying {allParams}"
 
     size = desc.DynamicNodeSize("input")
-    category = "Utils"
+    category = "Masks/Operations"
     inputs = [
         desc.File(
             name="input",

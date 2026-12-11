@@ -14,7 +14,7 @@ target application) and copy associated texture image files to the output folder
 """
 
     commandLine = "aliceVision_convertMesh {allParams}"
-    category = "Utils"
+    category = "Import & Export/Geometry"
     inputs = [
         desc.File(
             name="inputMesh",

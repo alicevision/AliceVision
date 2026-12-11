@@ -6,7 +6,7 @@ from meshroom.core.utils import VERBOSE_LEVEL
 
 class MeshResection(desc.CommandLineNode):
     
-    category = "Utils"
+    category = "Sparse Reconstruction/Structure from Motion"
     documentation = """
 Estimate camera poses by manually aligning views on a reference mesh.
 

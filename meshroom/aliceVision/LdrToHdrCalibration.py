@@ -41,7 +41,7 @@ the true radiance values from the multiple exposures.
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.NORMAL
 
-    category = "Panorama HDR"
+    category = "HDR"
     inputs = [
         desc.File(
             name="input",

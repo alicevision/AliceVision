@@ -8,7 +8,7 @@ from meshroom.core.utils import VERBOSE_LEVEL
 class ExportColmap(desc.CommandLineNode):
     commandLine = "aliceVision_exportColmap {allParams}"
 
-    category = "Export"
+    category = "Import & Export/Other Software"
     documentation = """
         Export an AliceVision SfMData to a Colmap scene.
 

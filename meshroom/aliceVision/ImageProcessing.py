@@ -32,7 +32,7 @@ or to export final deliverables.
     parallelization = desc.Parallelization(blockSize=30)
     commandLineRange = '--rangeIteration {rangeIteration} --rangeBlocksCount {rangeBlocksCount}'
 
-    category = "Utils"
+    category = "Image/Processing"
     inputs = [
         desc.File(
             name="input",

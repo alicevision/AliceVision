@@ -23,7 +23,7 @@ Use a downscale factor of one (full-resolution) only if the quality of the input
     parallelization = desc.Parallelization(blockSize=12)
     commandLineRange = "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}"
 
-    category = "Dense Reconstruction"
+    category = "Depth & Normals/Multi-View Stereo"
     inputs = [
         desc.File(
             name="input",

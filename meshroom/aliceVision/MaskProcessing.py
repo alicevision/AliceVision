@@ -37,7 +37,7 @@ masks produced by different segmentations.
     commandLine = "aliceVision_maskProcessing {allParams}"
     size = MaskProcessingNodeSize("inputs")
 
-    category = "Utils"
+    category = "Masks/Operations"
     inputs = [
         desc.ListAttribute(
             elementDesc=desc.File(

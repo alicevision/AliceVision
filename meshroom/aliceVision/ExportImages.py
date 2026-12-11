@@ -16,7 +16,7 @@ For example, the target intrinsics may be the same without the distortion.
     parallelization = desc.Parallelization(blockSize=40)
     commandLineRange = "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}"
 
-    category = "Export"
+    category = "Import & Export/SfMData"
     inputs = [
         desc.File(
             name="input",

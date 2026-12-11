@@ -17,7 +17,7 @@ while preserving the reconstructed poses and 3D structure.
     commandLine = "aliceVision_intrinsicsTransforming {allParams}"
     size = desc.DynamicNodeSize("input")
     
-    category = "Utils"
+    category = "Calibration/Lens"
     inputs = [
         desc.File(
             name="input",

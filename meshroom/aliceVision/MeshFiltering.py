@@ -11,7 +11,7 @@ This node applies a Laplacian filtering to remove local defects from the raw Mes
 
     commandLine = "aliceVision_meshFiltering {allParams}"
 
-    category = "Dense Reconstruction"
+    category = "Mesh/Meshing"
     inputs = [
         desc.File(
             name="inputMesh",

@@ -15,7 +15,7 @@ which can be further converted to other formats (e.g., PLY) for visualization.
 
     commandLine = "aliceVision_exportColoredPointCloud {allParams}"
 
-    category = "Export"
+    category = "Import & Export/Geometry"
     inputs = [
         desc.File(
             name="input",

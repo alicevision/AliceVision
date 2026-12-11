@@ -19,7 +19,7 @@ updates the SfMData accordingly to ensure that subsequent nodes process images c
     commandLine = "aliceVision_panoramaPrepareImages {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Panorama HDR"
+    category = "Panorama"
     inputs = [
         desc.File(
             name="input",

@@ -20,7 +20,7 @@ by the DepthMap node to determine which images to process together.
     cpu = desc.Level.NORMAL
     ram = desc.Level.NORMAL
 
-    category = "Dense Reconstruction"
+    category = "Depth & Normals/Multi-View Stereo"
     inputs = [
         desc.File(
             name="input",

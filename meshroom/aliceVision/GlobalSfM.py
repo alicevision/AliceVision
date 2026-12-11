@@ -14,7 +14,7 @@ It is known to be faster but less robust to challenging datasets than the Increm
     commandLine = "aliceVision_globalSfM {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Sparse Reconstruction"
+    category = "Sparse Reconstruction/Structure from Motion"
     inputs = [
         desc.File(
             name="input",

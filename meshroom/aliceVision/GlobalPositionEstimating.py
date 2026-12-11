@@ -17,7 +17,7 @@ between image pairs and resolves scale ambiguities using the track observations.
     commandLine = "aliceVision_globalPositionEstimating {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Sparse Reconstruction"
+    category = "Sparse Reconstruction/Structure from Motion"
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.INTENSIVE
 

@@ -144,7 +144,7 @@ class SfMFilter(desc.Node):
     """
 
     size = desc.DynamicNodeSize("inputFile")
-    category = "Utils"
+    category = "SfMData/Select & Merge"
     inputs = [
         desc.File(
             name="inputFile",

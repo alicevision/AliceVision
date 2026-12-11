@@ -21,7 +21,7 @@ A Graph Cut Max-Flow is applied to optimally cut the volume. This cut represents
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.INTENSIVE
 
-    category = "Dense Reconstruction"
+    category = "Mesh/Meshing"
     inputs = [
         desc.File(
             name="input",

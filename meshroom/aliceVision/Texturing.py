@@ -24,7 +24,7 @@ Many cameras are contributing to the low frequencies and only the best ones cont
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.INTENSIVE
 
-    category = "Dense Reconstruction"
+    category = "Mesh/Texturing"
     inputs = [
         desc.File(
             name="input",

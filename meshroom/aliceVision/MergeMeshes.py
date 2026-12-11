@@ -16,7 +16,7 @@ Operation types used to merge two meshes:
 
     commandLine = "aliceVision_mergeMeshes {allParams}"
 
-    category = "Utils"
+    category = "Mesh/Post-Processing"
     inputs = [
         desc.File(
             name="inputFirstMesh",

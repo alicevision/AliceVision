@@ -32,7 +32,7 @@ If images have known poses, use frustum intersection else use VocabularuTree.
     commandLine = "aliceVision_imageMatching {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Sparse Reconstruction"
+    category = "Sparse Reconstruction/Image Pairing"
     inputs = [
         desc.File(
             name="input",

@@ -17,7 +17,7 @@ or preparing data for tools that only need camera poses and intrinsics.
     commandLine = "aliceVision_convertSfMFormat {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "Import & Export/SfMData"
     inputs = [
         desc.File(
             name="input",

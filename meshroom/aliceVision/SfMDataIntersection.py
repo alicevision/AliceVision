@@ -8,7 +8,7 @@ class SfMDataIntersection(desc.AVCommandLineNode):
     commandLine = "aliceVision_sfmDataIntersection {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "SfMData/Select & Merge"
     documentation = """
 Filters the 3D landmarks of a SfMData file to keep only the ones that have
 observations from both camera group A and camera group B.

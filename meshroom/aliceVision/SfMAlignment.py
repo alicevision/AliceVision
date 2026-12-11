@@ -21,7 +21,7 @@ The alignment can be based on:
     commandLine = "aliceVision_sfmAlignment {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Utils"
+    category = "SfMData/Edit"
     inputs = [
         desc.File(
             name="input",

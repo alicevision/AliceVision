@@ -18,7 +18,7 @@ multi-camera configuration.
     commandLine = "aliceVision_panoramaRigging {allParams}"
     size = desc.DynamicNodeSize("input")
 
-    category = "Panorama HDR"
+    category = "Panorama"
     inputs = [
         desc.File(
             name="input",
