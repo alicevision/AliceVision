@@ -626,7 +626,10 @@ void finalizeReadImage(oiio::ImageBuf& inBuf,
                        const ImageReadOptions& imageReadOptions)
 {
     // Apply DCP profile
-    if (!imageReadOptions.colorProfileFileName.empty() && imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpLinearProcessing)
+    // rawColorInterpretation only describes how to develop a camera raw image: an image that is not raw (for example
+    // a raw image already developed and saved by a previous node) must not get the DCP profile again.
+    if (isRawImage && !imageReadOptions.colorProfileFileName.empty() &&
+        imageReadOptions.rawColorInterpretation == ERawColorInterpretation::DcpLinearProcessing)
     {
         image::DCPProfile dcpProfile(imageReadOptions.colorProfileFileName);
 
