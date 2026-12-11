@@ -20,7 +20,7 @@ map estimation) when the input poses are not perfect.
     cpu = desc.Level.INTENSIVE
     ram = desc.Level.INTENSIVE
 
-    category = 'Evaluation'
+    category = "Evaluation"
     inputs = [
         desc.File(
             name="input",

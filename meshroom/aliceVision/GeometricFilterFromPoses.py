@@ -15,7 +15,7 @@ is above the user defined threshold.
     commandLine = 'aliceVision_geometricFilterFromPoses {allParams}'
     size = desc.DynamicNodeSize("input")
     
-    category = 'Sparse Reconstruction/Geometric Filtering'
+    category = "Sparse Reconstruction/Geometric Filtering"
     inputs = [
         desc.File(
             name="input",
