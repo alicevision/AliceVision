@@ -9,6 +9,7 @@
 
 #include <aliceVision/sfmData/SfMData.hpp>
 #include <aliceVision/geometry/Pose3.hpp>
+#include <aliceVision/feature/RegionsPerView.hpp>
 #include <aliceVision/matching/MatchesCollections.hpp>
 
 namespace aliceVision {
@@ -355,6 +356,66 @@ bool computeNewCoordinateSystemFromSpecificMarkers(const sfmData::SfMData& sfmDa
                                                    double& out_S,
                                                    Mat3& out_R,
                                                    Vec3& out_t);
+
+/**
+ * @brief Known distance between two markers, used to scale a scene.
+ */
+struct MarkerDistance
+{
+    int idA;
+    int idB;
+    double distance;
+};
+
+std::istream& operator>>(std::istream& in, MarkerDistance& markerDistance);
+
+std::ostream& operator<<(std::ostream& os, const MarkerDistance& markerDistance);
+
+/**
+ * @brief Retrieve the 3D position of the markers reconstructed in the scene.
+ *
+ * The ID of a marker is the index of the non-null element of its descriptor: it is read from the regions of one
+ * of the observations of the landmark, so that it does not depend on the SfM pipeline which created the landmarks.
+ * For the AprilTag tag16h5 family, a tag provides 5 points: its center has the ID of the tag and its 4 corners
+ * have the ID "tagId + 30 * cornerIndex", with cornerIndex in [1, 4].
+ * A marker reconstructed several times is ambiguous: it is ignored (with all its points for an AprilTag).
+ *
+ * @param[in] sfmData
+ * @param[in] regionsPerView: regions of the markers, for (at least a part of) the views observing them
+ * @param[in] imageDescriberType: describer type of the markers
+ * @return 3D position per marker ID
+ */
+std::map<int, Vec3> getMarkersPositions(const sfmData::SfMData& sfmData,
+                                        const feature::RegionsPerView& regionsPerView,
+                                        feature::EImageDescriberType imageDescriberType);
+
+/**
+ * @brief Compute the scale that gives their real size to the reconstructed AprilTag markers.
+ *
+ * Each marker with its 4 corners reconstructed provides 6 measures of the scale: its 4 sides and its 2 diagonals.
+ * The scale is the median of all these measures.
+ *
+ * @param[in] markersPositions: 3D position per marker ID (see getMarkersPositions)
+ * @param[in] markerSize: real length of the side of the markers (side of the black square), in the wanted unit
+ * @param[out] out_S scale
+ * @return false if no marker has its 4 corners reconstructed
+ */
+bool computeScaleFromMarkersSize(const std::map<int, Vec3>& markersPositions, double markerSize, double& out_S);
+
+/**
+ * @brief Compute the scale that gives their real value to distances between reconstructed markers.
+ *
+ * The scale is the median of the measures provided by the pairs of markers.
+ * The pairs with a marker which is not reconstructed are ignored.
+ *
+ * @param[in] markersPositions: 3D position per marker ID (see getMarkersPositions)
+ * @param[in] markersDistances: real distances between pairs of markers, in the wanted unit
+ * @param[out] out_S scale
+ * @return false if no distance can be measured in the scene
+ */
+bool computeScaleFromMarkersDistances(const std::map<int, Vec3>& markersPositions,
+                                      const std::vector<MarkerDistance>& markersDistances,
+                                      double& out_S);
 
 /**
  * @brief Compute the 3D rotation matrix such that "R.t() * unit_z"
