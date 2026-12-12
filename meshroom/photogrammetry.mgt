@@ -1765,7 +1765,7 @@
             }
         },
         "SfMExpanding": {
-            "2.8": {
+            "2.9": {
                 "inputs": {
                     "input": {
                         "type": "File",
@@ -1774,6 +1774,13 @@
                     "tracksFilename": {
                         "type": "File",
                         "value": ""
+                    },
+                    "featuresFolders": {
+                        "type": "ListAttribute",
+                        "elementDesc": {
+                            "type": "File",
+                            "value": ""
+                        }
                     },
                     "meshFilename": {
                         "type": "File",
@@ -2692,7 +2699,7 @@
         },
         "SfMExpanding_1": {
             "nodeType": "SfMExpanding",
-            "version": "2.8",
+            "version": "2.9",
             "position": [
                 1400,
                 0
@@ -2700,6 +2707,7 @@
             "inputs": {
                 "input": "{SfMBootStrapping_1.output}",
                 "tracksFilename": "{SfMBootStrapping_1.tracksFilename}",
+                "featuresFolders": "{TracksBuilding_1.featuresFolders}",
                 "meshFilename": "{SfMBootStrapping_1.meshFilename}"
             }
         },

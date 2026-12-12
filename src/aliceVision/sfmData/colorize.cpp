@@ -7,6 +7,7 @@
 
 #include "colorize.hpp"
 #include <aliceVision/sfmData/SfMData.hpp>
+#include <aliceVision/feature/imageDescriberCommon.hpp>
 #include <aliceVision/stl/mapUtils.hpp>
 #include <aliceVision/image/io.hpp>
 #include <aliceVision/system/ProgressDisplay.hpp>
@@ -26,7 +27,12 @@ void colorizeTracks(SfMData& sfmData)
     remainingLandmarksToColor.reserve(sfmData.getLandmarks().size());
 
     for (auto& landmarkPair : sfmData.getLandmarks())
+    {
+        // The color of a marker landmark stores the identifier of the marker: keep it
+        if (feature::isMarker(landmarkPair.second.getDescType()))
+            continue;
         remainingLandmarksToColor.push_back(landmarkPair.second);
+    }
 
     struct ViewInfo
     {

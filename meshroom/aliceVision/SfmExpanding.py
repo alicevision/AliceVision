@@ -1,4 +1,4 @@
-__version__ = "2.8"
+__version__ = "2.9"
 
 from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
@@ -36,6 +36,19 @@ Bundle adjustment is performed periodically to refine all camera poses and 3D po
             label="Tracks File",
             description="Tracks file.",
             value="",
+        ),
+        desc.ListAttribute(
+            elementDesc=desc.File(
+                name="featuresFolder",
+                label="Features Folder",
+                description="Folder containing some extracted features and descriptors.",
+                value="",
+            ),
+            name="featuresFolders",
+            label="Features Folders",
+            description="Folder(s) containing the extracted features and descriptors.\n"
+                        "Only used to retrieve the identifiers of the markers (CCTag, AprilTag, ArUco),\n"
+                        "which are needed to align the scene on markers.",
         ),
         desc.File(
             name="meshFilename",

@@ -123,6 +123,10 @@ struct ConfigurationPreset
     bool gridFiltering{true};
     EFeatureConstrastFiltering contrastFiltering{EFeatureConstrastFiltering::Static};
     float relativePeakThreshold{0.02f};
+    /// AprilTag only: decimation factor of the image used for the detection of the quads
+    float aprilTagQuadDecimate{2.0f};
+    /// AprilTag only: maximum number of bit errors accepted when decoding a tag (0 to 2)
+    int aprilTagMaxHamming{0};
 
     inline ConfigurationPreset& setDescPreset(EImageDescriberPreset v)
     {

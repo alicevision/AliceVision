@@ -20,11 +20,19 @@ namespace feature {
 
 /**
  * @brief Create an ImageDescriber interface for AprilTag feature extractor
+ *
+ * Each detected tag gives 5 features: its center, then its 4 corners.
+ * The descriptor has one dimension per (point, tag id) pair: the dimension "tagId + pointIndex * nbIds" is set to 255
+ * and all the other ones to 0, where nbIds is the number of tags of the family (see getAprilTagNbIds).
  */
 class ImageDescriber_APRILTAG : public ImageDescriber
 {
   public:
-    explicit ImageDescriber_APRILTAG();
+    /**
+     * @brief Constructor
+     * @param[in] family The AprilTag family, as a describer type (see isAprilTag)
+     */
+    explicit ImageDescriber_APRILTAG(EImageDescriberType family = EImageDescriberType::APRILTAG16H5);
 
     ~ImageDescriber_APRILTAG() override = default;
 
@@ -92,17 +100,24 @@ class ImageDescriber_APRILTAG : public ImageDescriber
         ~AprilTagParameters() = default;
 
         void setPreset(EImageDescriberPreset preset);
+
+        /// Decimation factor of the image used for the detection of the quads
+        float quadDecimate{2.0f};
+        /// Maximum number of bit errors accepted when decoding a tag
+        int maxHamming{0};
     };
 
   private:
+    // AprilTag family
+    EImageDescriberType _family;
     // AprilTag parameters
     AprilTagParameters _params;
 };
 
 /**
- * @brief Convert the descriptor representation into a AprilTag ID.
+ * @brief Convert the descriptor representation into a AprilTag marker ID.
  * @param[in] desc descriptor
- * @return apriltag id or UndefinedIndexT if wrong apriltag descriptor
+ * @return marker id "tagId + pointIndex * nbIds" or UndefinedIndexT if wrong apriltag descriptor
  */
 template<class DescriptorT>
 IndexT getAprilTagId(const DescriptorT& desc)

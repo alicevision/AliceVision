@@ -572,6 +572,7 @@ message(STATUS "Assimp: ${ASSIMP_LIBRARIES}, ${ASSIMP_INCLUDE_DIRS}, ${ASSIMP_LI
 # ==============================================================================
 set(ALICEVISION_HAVE_OPENCV 0)
 set(ALICEVISION_HAVE_OCVSIFT 0)
+set(ALICEVISION_HAVE_ARUCO 0)
 set(ALICEVISION_HAVE_OPENCV_CONTRIB 0)
 
 if (ALICEVISION_BUILD_SFM)
@@ -611,6 +612,11 @@ if (ALICEVISION_BUILD_SFM)
         # add a definition that allows the conditional compiling
         if (ALICEVISION_USE_OCVSIFT)
             set(ALICEVISION_HAVE_OCVSIFT 1)
+        endif()
+        # The ArUco markers detector is part of the objdetect module since OpenCV 4.7
+        if (TARGET opencv_objdetect AND NOT OpenCV_VERSION VERSION_LESS "4.7")
+            set(ALICEVISION_HAVE_ARUCO 1)
+            message(STATUS "OpenCV ArUco detector found.")
         endif()
     endif()
 endif()
@@ -1069,6 +1075,7 @@ message("** Use SYCL: " ${ALICEVISION_HAVE_SYCL})
 message("** Use OpenCV SIFT features: " ${ALICEVISION_HAVE_OCVSIFT})
 message("** Use PopSift feature extractor: " ${ALICEVISION_HAVE_POPSIFT})
 message("** Use CCTAG markers: " ${ALICEVISION_HAVE_CCTAG})
+message("** Use ArUco markers (OpenCV): " ${ALICEVISION_HAVE_ARUCO})
 message("** Use AprilTag markers: " ${ALICEVISION_HAVE_APRILTAG})
 message("** Use Embree: " ${ALICEVISION_HAVE_EMBREE})
 message("** Use ONNX: " ${ALICEVISION_HAVE_ONNX})

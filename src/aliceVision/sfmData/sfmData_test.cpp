@@ -145,3 +145,24 @@ BOOST_AUTO_TEST_CASE(SfMData_LandmarkTableViewIndex)
     BOOST_CHECK_EQUAL(table.viewObservationIndices.size(), 3);
     BOOST_CHECK_EQUAL(table.viewObservationLandmarkIndices.size(), 3);
 }
+
+BOOST_AUTO_TEST_CASE(SfMData_LandmarkMarkerId)
+{
+    // marker identifiers below 256 are stored in the red channel only
+    sfmData::Landmark landmark;
+    landmark.setMarkerId(149);
+    BOOST_CHECK_EQUAL(landmark.getRgb().r(), 149);
+    BOOST_CHECK_EQUAL(landmark.getRgb().g(), 0);
+    BOOST_CHECK_EQUAL(landmark.getRgb().b(), 0);
+    BOOST_CHECK_EQUAL(landmark.getMarkerId(), 149);
+
+    // larger identifiers also use the green and blue channels
+    landmark.setMarkerId(10574);
+    BOOST_CHECK_EQUAL(landmark.getRgb().r(), 10574 & 0xFF);
+    BOOST_CHECK_EQUAL(landmark.getRgb().g(), 10574 >> 8);
+    BOOST_CHECK_EQUAL(landmark.getRgb().b(), 0);
+    BOOST_CHECK_EQUAL(landmark.getMarkerId(), 10574);
+
+    landmark.setMarkerId(0xABCDEF);
+    BOOST_CHECK_EQUAL(landmark.getMarkerId(), 0xABCDEF);
+}

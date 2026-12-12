@@ -48,10 +48,19 @@ if (ALICEVISION_HAVE_CCTAG)
     list(APPEND features_files_sources cctag/ImageDescriber_CCTAG.cpp)
 endif()
 
+# Features of the square markers, shared by the AprilTag and ArUco describers
+list(APPEND features_files_headers squareMarker.hpp)
+
 # APRILTAG ImageDescriber
 if (ALICEVISION_HAVE_APRILTAG)
     list(APPEND features_files_headers apriltag/ImageDescriber_APRILTAG.hpp)
     list(APPEND features_files_sources apriltag/ImageDescriber_APRILTAG.cpp)
+endif()
+
+# ArUco ImageDescriber (OpenCV)
+if (ALICEVISION_HAVE_ARUCO)
+    list(APPEND features_files_headers aruco/ImageDescriber_ARUCO.hpp)
+    list(APPEND features_files_sources aruco/ImageDescriber_ARUCO.cpp)
 endif()
 
 # PopSIFT ImageDescriber
@@ -94,6 +103,11 @@ if (ALICEVISION_HAVE_APRILTAG)
     target_link_libraries(aliceVision_feature PUBLIC apriltag::apriltag)
 endif()
 
+# Link OpenCV ArUco detector
+if (ALICEVISION_HAVE_ARUCO)
+    target_link_libraries(aliceVision_feature PRIVATE opencv_objdetect)
+endif()
+
 # Link PopSIFT library
 if (ALICEVISION_HAVE_POPSIFT)
     target_link_libraries(aliceVision_feature PRIVATE PopSift::popsift)
@@ -109,6 +123,12 @@ alicevision_add_test(features_test.cpp NAME "features" LINKS aliceVision_feature
 alicevision_add_test(metric_test.cpp   NAME "descriptor_metric"   LINKS aliceVision_feature)
 alicevision_add_test(akaze/akaze_test.cpp NAME "features_akaze" LINKS aliceVision_feature)
 alicevision_add_test(sift/sift_test.cpp NAME "features_sift" LINKS aliceVision_feature)
+if (ALICEVISION_HAVE_APRILTAG)
+    alicevision_add_test(apriltag/apriltag_test.cpp NAME "features_apriltag" LINKS aliceVision_feature apriltag::apriltag)
+endif()
+if (ALICEVISION_HAVE_ARUCO)
+    alicevision_add_test(aruco/aruco_test.cpp NAME "features_aruco" LINKS aliceVision_feature opencv_objdetect)
+endif()
 
 # SWIG Binding
 if (ALICEVISION_BUILD_SWIG_BINDING)

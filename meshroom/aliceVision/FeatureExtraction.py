@@ -1,4 +1,4 @@
-__version__ = "1.3"
+__version__ = "1.4"
 
 from meshroom.core import desc
 from meshroom.core.utils import COLORSPACES, DESCRIBER_TYPES, VERBOSE_LEVEL
@@ -122,6 +122,28 @@ It is robust to motion-blur, depth-of-field, occlusion. Be careful to have enoug
             description="Enable grid filtering. Highly recommended to ensure usable number of features.",
             value=True,
             advanced=True,
+        ),
+        desc.FloatParam(
+            name="aprilTagQuadDecimate",
+            label="AprilTag Quad Decimate",
+            description="AprilTag only: decimation factor of the image used for the detection of the quads "
+                        "(1.0 = full resolution).\n"
+                        "Higher values are faster but miss the small tags.",
+            value=2.0,
+            range=(1.0, 8.0, 0.5),
+            advanced=True,
+            enabled=lambda node: any(d.startswith("tag") for d in node.describerTypes.value),
+        ),
+        desc.IntParam(
+            name="aprilTagMaxHamming",
+            label="AprilTag Max Hamming",
+            description="AprilTag only: maximum number of bit errors accepted when decoding a tag.\n"
+                        "Values above 0 increase the number of false detections, especially with the small "
+                        "families.",
+            value=0,
+            range=(0, 2, 1),
+            advanced=True,
+            enabled=lambda node: any(d.startswith("tag") for d in node.describerTypes.value),
         ),
         desc.ChoiceParam(
             name="workingColorSpace",

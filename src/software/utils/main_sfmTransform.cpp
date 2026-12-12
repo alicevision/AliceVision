@@ -701,15 +701,7 @@ int aliceVision_main(int argc, char** argv)
 
         case EAlignmentMethod::FROM_MARKERS:
         {
-            std::vector<feature::EImageDescriberType> markersDescTypes = {
-#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_CCTAG)
-                feature::EImageDescriberType::CCTAG3,
-                feature::EImageDescriberType::CCTAG4,
-#endif
-#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
-                feature::EImageDescriberType::APRILTAG16H5,
-#endif
-            };
+            const std::vector<feature::EImageDescriberType> markersDescTypes = feature::getMarkerDescriberTypes();
             std::set<feature::EImageDescriberType> usedDescTypes = sfmData.getLandmarkDescTypes();
 
             std::vector<feature::EImageDescriberType> usedMarkersDescTypes;

@@ -32,7 +32,18 @@ std::string EImageDescriberType_informations()
            "* cctag4: Concentric circles markers with 4 crowns.\n"
 #endif
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
-           "* tag16h5: AprilTag family tag16h5.\n"
+           "* tag16h5: AprilTag family tag16h5 (30 tags).\n"
+           "* tag25h9: AprilTag family tag25h9 (35 tags).\n"
+           "* tag36h11: AprilTag family tag36h11 (587 tags).\n"
+           "* tagCircle21h7: AprilTag family tagCircle21h7 (38 tags).\n"
+           "* tagStandard41h12: AprilTag family tagStandard41h12 (2115 tags).\n"
+#endif
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+           "* aruco4x4_50: ArUco dictionary DICT_4X4_50 (4x4 bits, 50 markers).\n"
+           "* aruco5x5_100: ArUco dictionary DICT_5X5_100 (5x5 bits, 100 markers).\n"
+           "* aruco6x6_250: ArUco dictionary DICT_6X6_250 (6x6 bits, 250 markers).\n"
+           "* aruco_original: ArUco dictionary DICT_ARUCO_ORIGINAL (original ArUco library, 1024 markers).\n"
+           "* aruco_mip36h12: ArUco dictionary DICT_ARUCO_MIP_36h12 (ArUco MIP 36h12, 250 markers).\n"
 #endif
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_OPENCV)
     #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_OCVSIFT)
@@ -74,6 +85,27 @@ std::string EImageDescriberType_enumToString(EImageDescriberType imageDescriberT
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
         case EImageDescriberType::APRILTAG16H5:
             return "tag16h5";
+        case EImageDescriberType::APRILTAG25H9:
+            return "tag25h9";
+        case EImageDescriberType::APRILTAG36H11:
+            return "tag36h11";
+        case EImageDescriberType::APRILTAGCIRCLE21H7:
+            return "tagCircle21h7";
+        case EImageDescriberType::APRILTAGSTANDARD41H12:
+            return "tagStandard41h12";
+#endif
+
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+        case EImageDescriberType::ARUCO4X4_50:
+            return "aruco4x4_50";
+        case EImageDescriberType::ARUCO5X5_100:
+            return "aruco5x5_100";
+        case EImageDescriberType::ARUCO6X6_250:
+            return "aruco6x6_250";
+        case EImageDescriberType::ARUCO_ORIGINAL:
+            return "aruco_original";
+        case EImageDescriberType::ARUCO_MIP36H12:
+            return "aruco_mip36h12";
 #endif
 
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_OPENCV)
@@ -127,6 +159,28 @@ EImageDescriberType EImageDescriberType_stringToEnum(const std::string& imageDes
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
     if (type == "tag16h5")
         return EImageDescriberType::APRILTAG16H5;
+    if (type == "tag25h9")
+        return EImageDescriberType::APRILTAG25H9;
+    if (type == "tag36h11")
+        return EImageDescriberType::APRILTAG36H11;
+    // the input string is converted to lowercase
+    if (type == "tagcircle21h7")
+        return EImageDescriberType::APRILTAGCIRCLE21H7;
+    if (type == "tagstandard41h12")
+        return EImageDescriberType::APRILTAGSTANDARD41H12;
+#endif
+
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+    if (type == "aruco4x4_50")
+        return EImageDescriberType::ARUCO4X4_50;
+    if (type == "aruco5x5_100")
+        return EImageDescriberType::ARUCO5X5_100;
+    if (type == "aruco6x6_250")
+        return EImageDescriberType::ARUCO6X6_250;
+    if (type == "aruco_original")
+        return EImageDescriberType::ARUCO_ORIGINAL;
+    if (type == "aruco_mip36h12")
+        return EImageDescriberType::ARUCO_MIP36H12;
 #endif
 
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_OPENCV)

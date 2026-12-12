@@ -45,6 +45,18 @@ std::string describerTypeColor(feature::EImageDescriberType descType)
 #endif
 #if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
         case feature::EImageDescriberType::APRILTAG16H5:
+        case feature::EImageDescriberType::APRILTAG25H9:
+        case feature::EImageDescriberType::APRILTAG36H11:
+        case feature::EImageDescriberType::APRILTAGCIRCLE21H7:
+        case feature::EImageDescriberType::APRILTAGSTANDARD41H12:
+            return "blue";
+#endif
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_ARUCO)
+        case feature::EImageDescriberType::ARUCO4X4_50:
+        case feature::EImageDescriberType::ARUCO5X5_100:
+        case feature::EImageDescriberType::ARUCO6X6_250:
+        case feature::EImageDescriberType::ARUCO_ORIGINAL:
+        case feature::EImageDescriberType::ARUCO_MIP36H12:
             return "blue";
 #endif
 

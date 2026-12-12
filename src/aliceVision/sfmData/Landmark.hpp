@@ -176,6 +176,29 @@ class Landmark
     void setRgb(const image::RGBColor& rgb) { _rgb = rgb; }
 
     /**
+     * @brief Get the marker identifier stored in the color of a marker landmark.
+     * The identifier is stored on 24 bits: red is the least significant byte, blue the most significant one.
+     * @note Only meaningful for landmarks whose describer type is a marker.
+     * @return The marker identifier
+     */
+    std::size_t getMarkerId() const
+    {
+        return static_cast<std::size_t>(_rgb.r()) | (static_cast<std::size_t>(_rgb.g()) << 8) | (static_cast<std::size_t>(_rgb.b()) << 16);
+    }
+
+    /**
+     * @brief Store a marker identifier in the color of a marker landmark.
+     * @see getMarkerId
+     * @param[in] markerId The marker identifier (lower than 2^24)
+     */
+    void setMarkerId(std::size_t markerId)
+    {
+        _rgb = image::RGBColor(static_cast<unsigned char>(markerId & 0xFF),
+                               static_cast<unsigned char>((markerId >> 8) & 0xFF),
+                               static_cast<unsigned char>((markerId >> 16) & 0xFF));
+    }
+
+    /**
      * @brief Get observations as a map
      * @return Map of observations
      */
