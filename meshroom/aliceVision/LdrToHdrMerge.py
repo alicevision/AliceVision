@@ -6,6 +6,7 @@ from meshroom.core import desc
 from meshroom.core.utils import COLORSPACES, EXR_STORAGE_DATA_TYPE, VERBOSE_LEVEL
 from pyalicevision import parallelization as avpar
 from .ldrToHdrCommon import ImageCountShouldBeAMultipleOfBracketNumber
+from .browsableSfMData import sfmDataLoader
 
 def findMetadata(d, keys, defaultValue):
     v = None
@@ -338,3 +339,6 @@ to favour well-exposed pixels, and ghost artefacts caused by moving subjects can
         if chunk.node.userNbBrackets.value == chunk.node.nbBrackets.value:
             self.commandLine += "{bracketsParams}"
         super(LdrToHdrMerge, self).processChunk(chunk)
+
+    def getBrowsableData(self, node):
+        return sfmDataLoader(node.outSfMData.value, withReconstructed=False)

@@ -5,6 +5,7 @@ from meshroom.core.utils import COLORSPACES, EXR_STORAGE_DATA_TYPE, RAW_COLOR_IN
 
 import os.path
 from pyalicevision import parallelization as avpar
+from .browsableSfMData import sfmDataLoader
 
 
 def outputImagesValueFunct(attr):
@@ -608,3 +609,6 @@ or to export final deliverables.
             commandLineGroup="",  # do not export on the command line
         ),
     ]
+
+    def getBrowsableData(self, node):
+        return sfmDataLoader(node.outSfMData.value, withReconstructed=False)

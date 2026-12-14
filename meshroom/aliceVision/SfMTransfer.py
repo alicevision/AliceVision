@@ -4,6 +4,7 @@ from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
 
 import os.path
+from .browsableSfMData import sfmDataLoader
 
 
 class SfMTransfer(desc.AVCommandLineNode):
@@ -240,3 +241,6 @@ views, poses and intrinsics only are written to 'Poses'.
             value="{nodeCacheFolder}/cameras.sfm",
         ),
     ]
+
+    def getBrowsableData(self, node):
+        return sfmDataLoader(node.outputViewsAndPoses.value, withReconstructed=True)
