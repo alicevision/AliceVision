@@ -2469,6 +2469,8 @@ DCPProfile::Triple parseCamMul(const std::string& camMul)
         values.erase(0, 1);
     if (!values.empty() && values.back() == '}')
         values.pop_back();
+    // Remove the spaces just inside the braces, otherwise split produces empty tokens at both ends.
+    boost::algorithm::trim(values);
 
     std::vector<std::string> tokens;
     boost::algorithm::split(tokens, values, boost::algorithm::is_any_of(", \t"), boost::algorithm::token_compress_on);
@@ -2476,14 +2478,20 @@ DCPProfile::Triple parseCamMul(const std::string& camMul)
     std::vector<float> v_mult;
     for (const std::string& token : tokens)
     {
+        float value = 0.f;
+        std::size_t pos = 0;
         try
         {
-            v_mult.push_back(std::stof(token));
+            value = std::stof(token, &pos);
         }
         catch (const std::exception&)
         {
             ALICEVISION_THROW_ERROR("Invalid value in cam_mul metadata: '" << camMul << "'.");
         }
+        // std::stof accepts a numeric prefix ("2junk" gives 2) and also "nan" or "inf": reject both.
+        if (pos != token.size() || !std::isfinite(value) || value < 0.f)
+            ALICEVISION_THROW_ERROR("Invalid value in cam_mul metadata: '" << camMul << "'.");
+        v_mult.push_back(value);
     }
 
     if (v_mult.size() < 3)
