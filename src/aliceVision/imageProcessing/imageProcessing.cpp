@@ -27,6 +27,48 @@ bool ImageProcess::processInPlace(const sfmData::SfMData & sfmData, sfmData::Vie
 	return processInternal(sfmData, view, camera, image, dryRun);
 }
 
+bool SelectChannelProcess::processInternal(const sfmData::SfMData & sfmData, sfmData::View & view, camera::IntrinsicBase * camera,
+										  image::Image<image::RGBAfColor> & image, bool dryRun)
+{
+	if (dryRun)
+	{
+		// No change on image properties, metadata
+		// No change on intrinsics
+		// No change on Views
+
+		return true;
+	}
+
+	if (_channel < 0 || _channel > 2)
+	{
+		ALICEVISION_LOG_ERROR("Invalid channel index for channel selection: " << _channel);
+		return false;
+	}
+
+	for (int y = 0; y < image.height(); ++y)
+	{
+		for (int x = 0; x < image.width(); ++x)
+		{
+			image::RGBAfColor & pixel = image(y, x);
+			const float value = pixel(_channel);
+			pixel.r() = value;
+			pixel.g() = value;
+			pixel.b() = value;
+		}
+	}
+
+	return true;
+}
+
+bool SetPixelAspectRatioProcess::processInternal(const sfmData::SfMData & sfmData, sfmData::View & view, camera::IntrinsicBase * camera,
+												image::Image<image::RGBAfColor> & image, bool dryRun)
+{
+	// Metadata only: applied in dry run too, so that the output SfMData views are updated
+	view.getImage().addMetadata("PixelAspectRatio", std::to_string(_pixelAspectRatio));
+
+	return true;
+}
+
 bool ExposureProcess::processInternal(const sfmData::SfMData & sfmData, sfmData::View & view, camera::IntrinsicBase * camera,
 									 image::Image<image::RGBAfColor> & image, bool dryRun)
 {

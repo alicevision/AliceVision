@@ -46,7 +46,7 @@
 // These constants define the current software version.
 // They must be updated when the command line is changed.
 #define ALICEVISION_SOFTWARE_VERSION_MAJOR 4
-#define ALICEVISION_SOFTWARE_VERSION_MINOR 1
+#define ALICEVISION_SOFTWARE_VERSION_MINOR 2
 
 using namespace aliceVision;
 using namespace aliceVision::imageProcessing;
@@ -317,6 +317,62 @@ inline std::istream& operator>>(std::istream& in, EImageFormat& e)
     return in;
 }
 
+enum class EChannelSelection
+{
+    All,
+    Red,
+    Green,
+    Blue
+};
+
+inline std::string EChannelSelection_enumToString(EChannelSelection channel)
+{
+    switch (channel)
+    {
+        case EChannelSelection::All:
+            return "all";
+        case EChannelSelection::Red:
+            return "red";
+        case EChannelSelection::Green:
+            return "green";
+        case EChannelSelection::Blue:
+            return "blue";
+    }
+    throw std::invalid_argument("Invalid EChannelSelection Enum");
+}
+
+inline EChannelSelection EChannelSelection_stringToEnum(std::string channel)
+{
+    boost::to_lower(channel);
+    if (channel == "all")
+    {
+        return EChannelSelection::All;
+    }
+    if (channel == "red")
+    {
+        return EChannelSelection::Red;
+    }
+    if (channel == "green")
+    {
+        return EChannelSelection::Green;
+    }
+    if (channel == "blue")
+    {
+        return EChannelSelection::Blue;
+    }
+
+    throw std::invalid_argument("Unrecognized channel selection '" + channel + "'");
+}
+
+inline std::ostream& operator<<(std::ostream& os, EChannelSelection e) { return os << EChannelSelection_enumToString(e); }
+
+inline std::istream& operator>>(std::istream& in, EChannelSelection& e)
+{
+    std::string token(std::istreambuf_iterator<char>(in), {});
+    e = EChannelSelection_stringToEnum(token);
+    return in;
+}
+
 struct NLMeansFilterParams
 {
     bool enabled;
@@ -404,6 +460,8 @@ struct ProcessingParams
     bool rawAutoBright = false;
     float rawExposureAdjust = 0.0;
     EImageFormat outputFormat = EImageFormat::RGBA;
+    EChannelSelection channelSelection = EChannelSelection::All;
+    double forcedPixelAspectRatio = 0.0;
     float scaleFactor = 1.0f;
     unsigned int maxWidth = 0;
     unsigned int maxHeight = 0;
@@ -470,6 +528,13 @@ struct ProcessingParams
 void setupSteps(std::list<std::unique_ptr<ImageProcess>> & steps, const ProcessingParams& pParams)
 {
     steps.clear();
+
+    if (pParams.channelSelection != EChannelSelection::All)
+    {
+        // Channel selection is applied first, so that all following steps only consider the selected channel
+        const int channel = (pParams.channelSelection == EChannelSelection::Red) ? 0 : ((pParams.channelSelection == EChannelSelection::Green) ? 1 : 2);
+        steps.push_back(std::make_unique<SelectChannelProcess>(channel));
+    }
 
     if (pParams.exposureCompensation)
     {
@@ -556,6 +621,11 @@ void setupSteps(std::list<std::unique_ptr<ImageProcess>> & steps, const Processi
     {
         steps.push_back(std::make_unique<ColorTemperatureProcess>(pParams.applyDcpMetadata, pParams.useDCPColorMatrixOnly, pParams.enableColorTempProcessing, pParams.correlatedColorTemperature));
     }
+    if (pParams.forcedPixelAspectRatio > 0.0)
+    {
+        // Applied last, so that the forced value is not overwritten by another step (e.g. resize)
+        steps.push_back(std::make_unique<SetPixelAspectRatioProcess>(pParams.forcedPixelAspectRatio));
+    }
 }
 
 
@@ -585,6 +655,31 @@ void saveImage(image::Image<image::RGBAfColor>& image,
             if (meta.first.compare(0, 3, "raw") == 0)
             {
                 metadata.add_or_replace(oiio::ParamValue("AliceVision:" + meta.first, meta.second));
+            }
+            else if (meta.first == "PixelAspectRatio")
+            {
+                // Image writers expect a float value: a string value is ignored.
+                // Only a fully parsed, finite and strictly positive value is written as a float,
+                // as an invalid value may make the image writer fail (e.g. OpenEXR header sanity check).
+                float pixelAspectRatio = 0.0f;
+                std::size_t pos = 0;
+                try
+                {
+                    pixelAspectRatio = std::stof(meta.second, &pos);
+                }
+                catch (const std::exception&)
+                {
+                    pos = 0;
+                }
+
+                if (pos == meta.second.size() && std::isfinite(pixelAspectRatio) && pixelAspectRatio > 0.0f)
+                {
+                    metadata.add_or_replace(oiio::ParamValue(meta.first, pixelAspectRatio));
+                }
+                else
+                {
+                    ALICEVISION_LOG_WARNING("Invalid PixelAspectRatio metadata value: '" << meta.second << "'. It is not written.");
+                }
             }
             else
             {
@@ -834,6 +929,14 @@ int aliceVision_main(int argc, char* argv[])
 
         ("sensorDatabase,s", po::value<std::string>(&sensorDatabasePath)->default_value(""),
          "Camera sensor width database path.")
+
+        ("channelSelection", po::value<EChannelSelection>(&pParams.channelSelection)->default_value(pParams.channelSelection),
+         "Keep only one channel of the input image (all, red, green, blue). "
+         "The selected channel is copied into the RGB channels before any other processing.")
+
+        ("forcedPixelAspectRatio", po::value<double>(&pParams.forcedPixelAspectRatio)->default_value(pParams.forcedPixelAspectRatio),
+         "Force the PixelAspectRatio metadata of the output images to this value (only the metadata is changed). "
+         "Disabled if <= 0.")
 
         ("reorient", po::value<bool>(&pParams.reorient)->default_value(pParams.reorient),
          "Enable automatic reorientation of images.")
