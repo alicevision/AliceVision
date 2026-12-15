@@ -310,9 +310,16 @@ bool processImage(const std::string& dstFileName,
         writeOptions.storageDataType(storageDataType);
         writeImage(dstFileName, image_ud, writeOptions, metadata, roi);
     }
+    catch (const std::exception& e)
+    {
+        ALICEVISION_LOG_ERROR("Impossible to write image '" << dstFileName << "' (view " << viewId << ", " << image_ud.width() << "x"
+                                                          << image_ud.height() << "): " << e.what());
+        return false;
+    }
     catch (...)
     {
-        ALICEVISION_LOG_ERROR("Impossible to write image");
+        ALICEVISION_LOG_ERROR("Impossible to write image '" << dstFileName << "' (view " << viewId << ", " << image_ud.width() << "x"
+                                                          << image_ud.height() << "): unknown error.");
         return false;
     }
 
