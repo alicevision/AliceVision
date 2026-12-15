@@ -700,10 +700,20 @@ bool computeSimilarityFromCommonLandmarks(const sfmData::SfMData& sfmDataA,
         Pair pairViews = pairMatches.first;
 
         // Determine which view belongs to sfmDataA and which to sfmDataB
+        // Only pairs with exactly one view in each sfmData can link landmarks of A to landmarks of B
+        const bool firstInA = sfmDataA.getViews().count(pairViews.first) > 0;
+        const bool firstInB = sfmDataB.getViews().count(pairViews.first) > 0;
+        const bool secondInA = sfmDataA.getViews().count(pairViews.second) > 0;
+        const bool secondInB = sfmDataB.getViews().count(pairViews.second) > 0;
+
         bool reverse = false;
-        if (sfmDataB.getViews().find(pairViews.first) == sfmDataB.getViews().end())
+        if (firstInA && !firstInB && secondInB && !secondInA)
         {
             reverse = true;
+        }
+        else if (!(firstInB && !firstInA && secondInA && !secondInB))
+        {
+            continue;
         }
 
         // For all descriptor types:
@@ -752,6 +762,12 @@ bool computeSimilarityFromCommonLandmarks(const sfmData::SfMData& sfmDataA,
     std::vector<std::pair<IndexT, IndexT>> landmarkPairs(landmarkUniquePairs.begin(), landmarkUniquePairs.end());
 
     ALICEVISION_LOG_INFO("Matched landmarks: " << landmarkPairs.size());
+
+    if (landmarkPairs.size() < 3)
+    {
+        ALICEVISION_LOG_INFO("Not enough matched landmarks between both sfmData to compute an alignment");
+        return false;
+    }
 
     // Move input points into appropriate containers
     Mat xA(3, landmarkPairs.size());
