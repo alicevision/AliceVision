@@ -2461,5 +2461,51 @@ void DCPDatabase::add_or_replace(DCPProfile& dcpProf, const std::string& make, c
     }
 }
 
+DCPProfile::Triple parseCamMul(const std::string& camMul)
+{
+    std::string values = camMul;
+    boost::algorithm::trim(values);
+    if (!values.empty() && values.front() == '{')
+        values.erase(0, 1);
+    if (!values.empty() && values.back() == '}')
+        values.pop_back();
+    // Remove the spaces just inside the braces, otherwise split produces empty tokens at both ends.
+    boost::algorithm::trim(values);
+
+    std::vector<std::string> tokens;
+    boost::algorithm::split(tokens, values, boost::algorithm::is_any_of(", \t"), boost::algorithm::token_compress_on);
+
+    std::vector<float> v_mult;
+    for (const std::string& token : tokens)
+    {
+        float value = 0.f;
+        std::size_t pos = 0;
+        try
+        {
+            value = std::stof(token, &pos);
+        }
+        catch (const std::exception&)
+        {
+            ALICEVISION_THROW_ERROR("Invalid value in cam_mul metadata: '" << camMul << "'.");
+        }
+        // std::stof accepts a numeric prefix ("2junk" gives 2) and also "nan" or "inf": reject both.
+        if (pos != token.size() || !std::isfinite(value) || value < 0.f)
+            ALICEVISION_THROW_ERROR("Invalid value in cam_mul metadata: '" << camMul << "'.");
+        v_mult.push_back(value);
+    }
+
+    if (v_mult.size() < 3)
+        ALICEVISION_THROW_ERROR("cam_mul metadata must hold at least 3 values: '" << camMul << "'.");
+    if (v_mult[1] == 0.f)
+        ALICEVISION_THROW_ERROR("Green multiplier is 0 in cam_mul metadata: '" << camMul << "'.");
+
+    DCPProfile::Triple neutral;
+    for (int i = 0; i < 3; i++)
+    {
+        neutral[i] = v_mult[i] / v_mult[1];
+    }
+    return neutral;
+}
+
 }  // namespace image
 }  // namespace aliceVision
