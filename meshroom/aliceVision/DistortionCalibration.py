@@ -57,6 +57,14 @@ class DistortionCalibration(desc.AVCommandLineNode):
             range=(0.0, 2.0, 0.1),
             advanced=True,
         ),
+        desc.BoolParam(
+            name="lockOpticalCenter",
+            label="Lock Optical Center",
+            description="Keep the optical center (distortion center) at the image center.\n"
+                        "If disabled, it is estimated in the last line estimation step and in the squeeze estimation.",
+            value=True,
+            advanced=True,
+        ),
         desc.ChoiceParam(
             name="verboseLevel",
             label="Verbose Level",

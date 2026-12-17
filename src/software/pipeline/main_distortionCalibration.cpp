@@ -40,14 +40,15 @@
 // These constants define the current software version.
 // They must be updated when the command line is changed.
 #define ALICEVISION_SOFTWARE_VERSION_MAJOR 6
-#define ALICEVISION_SOFTWARE_VERSION_MINOR 0
+#define ALICEVISION_SOFTWARE_VERSION_MINOR 1
 
 namespace po = boost::program_options;
 using namespace aliceVision;
 
 void processPerspective(const std::map<IndexT, calibration::CheckerDetector> & boardsAllImages,        
                         std::shared_ptr<camera::Undistortion> & undistortion,  
-                        calibration::Statistics & statistics)
+                        calibration::Statistics & statistics,
+                        const bool lockCenter)
 {
     std::vector<bool> sharedParameters(undistortion->getParameters().size(), true);
     //Shared squeeze X
@@ -116,7 +117,7 @@ void processPerspective(const std::map<IndexT, calibration::CheckerDetector> & b
     std::vector<bool> locksStep1 = {true, true, true, true, true, true, true, true, true, true, false, false, true};
     std::vector<bool> locksStep2 = {false, false, false, false, false, false, false, false, false, false, false, false, true};
 
-    estimator.compute(statistics, true, locksStep1);
+    estimator.compute(statistics, lockCenter, locksStep1);
 
     ALICEVISION_LOG_INFO("Result quality of calibration: ");
     ALICEVISION_LOG_INFO("Mean of error (stddev): " << statistics.mean << "(" << statistics.stddev << ")");
@@ -124,7 +125,7 @@ void processPerspective(const std::map<IndexT, calibration::CheckerDetector> & b
     ALICEVISION_LOG_INFO("Last decile of error: " << statistics.lastDecile);
     ALICEVISION_LOG_INFO("Max of error: " << statistics.max);
 
-    estimator.compute(statistics, true, locksStep2);
+    estimator.compute(statistics, lockCenter, locksStep2);
 
     ALICEVISION_LOG_INFO("Result quality of calibration: ");
     ALICEVISION_LOG_INFO("Mean of error (stddev): " << statistics.mean << "(" << statistics.stddev << ")");
@@ -228,16 +229,21 @@ bool estimateDistortionMultiStep(std::shared_ptr<camera::Undistortion> undistort
                                  calibration::Statistics& statistics,
                                  std::vector<calibration::LineWithPoints>& lines,
                                  const std::vector<double> initialParams,
-                                 const std::vector<MinimizationStep> steps)
+                                 const std::vector<MinimizationStep> steps,
+                                 const bool lockCenterLastStep)
 {
     undistortion->setParameters(initialParams);
 
     for (std::size_t i = 0; i < steps.size(); ++i)
     {
+        // The first steps start far from the solution: a free center would drift away.
+        // It is only released, if requested, once the distortion is mostly estimated.
+        const bool lockCenter = (i + 1 == steps.size()) ? lockCenterLastStep : true;
+
         if (!calibration::estimate(undistortion, 
                                     statistics, 
                                     lines,
-                                    true, 
+                                    lockCenter, 
                                     steps[i].lockAngles, 
                                     steps[i].locks))
         {
@@ -264,6 +270,7 @@ int aliceVision_main(int argc, char* argv[])
     bool isDesqueezed = false;
     bool bestOnly = false;
     double forcedPixelAspectRatio = 0.0;
+    bool lockOpticalCenter = true;
 
     std::string undistortionModelName = "3deanamorphic4";
 
@@ -291,7 +298,10 @@ int aliceVision_main(int argc, char* argv[])
          " to calibrate the distortion. By checking this option, the application will only keep one image per intrinsic."
          " This unique image will be selected automatically based on a quality score.")
         ("forcedPixelAspectRatio", po::value<double>(&forcedPixelAspectRatio)->default_value(forcedPixelAspectRatio),
-         "Force pixel aspect ratio value, overriding metadatas. Ignored if less than or equal 0.0.");
+         "Force pixel aspect ratio value, overriding metadatas. Ignored if less than or equal 0.0.")
+        ("lockOpticalCenter", po::value<bool>(&lockOpticalCenter)->default_value(lockOpticalCenter),
+         "Keep the optical center (distortion center) at the image center. If disabled, it is estimated "
+         "in the last line estimation step and in the squeeze estimation.");
     // clang-format on
 
     CmdLine cmdline("This program calibrates camera distortion.\n"
@@ -550,7 +560,7 @@ int aliceVision_main(int argc, char* argv[])
         ALICEVISION_LOG_INFO("Estimate distortion parameters");
         if (!estimateDistortionMultiStep(undistortion, statistics, 
                                         allLinesWithPoints, 
-                                        initialParams, steps))
+                                        initialParams, steps, lockOpticalCenter))
         {
             ALICEVISION_LOG_ERROR("Error estimating distortion");
             return EXIT_FAILURE;
@@ -569,13 +579,26 @@ int aliceVision_main(int argc, char* argv[])
                     }
                 }
 
-                processPerspective(boardsAllImages, undistortion, statistics);
+                processPerspective(boardsAllImages, undistortion, statistics, lockOpticalCenter);
             }
         }
 
         if (statistics.lastDecile > 1.0)
         {
             ALICEVISION_LOG_ERROR("Quality seems off for the calibration");
+        }
+
+        if (!lockOpticalCenter)
+        {
+            const Vec2 offset = undistortion->getOffset();
+            ALICEVISION_LOG_INFO("Estimated optical center offset: (" << offset.x() << ", " << offset.y() << ") pixels");
+
+            // A large offset is more likely a drift than a real lens property
+            if (offset.norm() > 0.02 * undistortion->getSize().norm())
+            {
+                ALICEVISION_LOG_WARNING("The estimated optical center is far from the image center: "
+                                        "check the result, or lock the optical center (lockOpticalCenter).");
+            }
         }
 
         // Override input intrinsic with output camera

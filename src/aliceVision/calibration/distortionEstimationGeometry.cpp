@@ -344,6 +344,10 @@ bool DistortionEstimationGeometry::compute(Statistics& statistics, const bool lo
         }
     }
 
+    // When estimated, the distortion center is a property of the lens: one block shared by all views.
+    // When locked, each view keeps its own offset.
+    Vec2 sharedDistortionOffset = _views[0].distortionOffset;
+
     // Loop through views to create parameters
     for (auto& view : _views)
     {
@@ -386,8 +390,8 @@ bool DistortionEstimationGeometry::compute(Statistics& statistics, const bool lo
             }
         }
 
-        // Add off center parameter
-        double* center = &view.distortionOffset.x();
+        // Add off center parameter (adding the shared block again for the next views is a no-op)
+        double* center = lockCenter ? &view.distortionOffset.x() : &sharedDistortionOffset.x();
         problem.AddParameterBlock(center, 2);
         if (lockCenter)
         {
@@ -446,6 +450,10 @@ bool DistortionEstimationGeometry::compute(Statistics& statistics, const bool lo
     // Analyse result by computing statistics for all views/points
     for (auto& view : _views)
     {
+        if (!lockCenter)
+        {
+            view.distortionOffset = sharedDistortionOffset;
+        }
         view.undistortion->setOffset(view.distortionOffset);
 
         for (int id = 0; id < static_cast<int>(_sharedParams.size()); id++)

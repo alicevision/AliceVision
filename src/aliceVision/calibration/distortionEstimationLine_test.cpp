@@ -281,6 +281,28 @@ BOOST_AUTO_TEST_CASE(distortionEstimationLine_lockedParameters_unchanged)
 }
 
 // Test summary:
+// - Generate distorted lines on a square pixel sensor whose distortion center is the image center
+// - Start the estimation from a wrong center (5, -4) with the center unlocked
+// - Check that both axes of the center move toward the true center
+BOOST_AUTO_TEST_CASE(distortionEstimationLine_unlockedCenter_movesTowardTruth)
+{
+    const RadialSensor sensor = makeSensor(1.0, false);
+    std::vector<LineWithPoints> lines = radialLines(sensor);
+
+    std::shared_ptr<camera::Undistortion> undistortion = sensor.makeUndistortion();
+    const Vec2 wrongCenter(5.0, -4.0);
+    undistortion->setOffset(wrongCenter);
+
+    Statistics statistics;
+    BOOST_REQUIRE(estimate(undistortion, statistics, lines, false, false, noLock));
+
+    const Vec2 offset = undistortion->getOffset();
+    BOOST_TEST_MESSAGE("estimated center offset=" << offset.transpose());
+    BOOST_CHECK_LT(std::abs(offset.x()), std::abs(wrongCenter.x()));
+    BOOST_CHECK_LT(std::abs(offset.y()), std::abs(wrongCenter.y()));
+}
+
+// Test summary:
 // - Check that estimation fails on: a null undistortion, an empty set of lines,
 //   a lock vector whose size does not match the number of parameters
 BOOST_AUTO_TEST_CASE(distortionEstimationLine_invalidInput_fails)
