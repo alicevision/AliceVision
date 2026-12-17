@@ -312,9 +312,6 @@ At the end of the cmake process, a report shows for each library which version (
   Build with OpenCV.  
   `-DOpenCV_DIR:PATH=/path/to/opencv/install/share/OpenCV/` (where OpenCVConfig.cmake can be found)
 
-* `ALICEVISION_USE_ONNX_GPU` (default: `ON`)  
-  Enable the use of CUDA for ONNX. On some Windows systems, this may cause errors and this flag should be set to `OFF`.
-
 * `ALICEVISION_REQUIRE_CERES_WITH_SUITESPARSE` (default: `ON`)  
   By default, aliceVision requires Ceres built with SuiteSparse to ensure best performances but you can make SuiteSparse optional with this flag.
 

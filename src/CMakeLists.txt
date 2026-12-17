@@ -70,8 +70,6 @@ trilean_option(ALICEVISION_USE_POPSIFT "Enable GPU SIFT implementation" AUTO)
 trilean_option(ALICEVISION_USE_ALEMBIC "Enable Alembic I/O" AUTO)
 trilean_option(ALICEVISION_USE_EMBREE "Enable Embree ray tracing" AUTO)
 trilean_option(ALICEVISION_USE_UNCERTAINTYTE "Enable Uncertainty computation" AUTO)
-trilean_option(ALICEVISION_USE_ONNX "Enable ONNX Runtime" OFF)
-option(ALICEVISION_USE_ONNX_GPU "Use CUDA with ONNX Runtime" ON)
 if(APPLE)
     trilean_option(ALICEVISION_USE_CUDA "Enable CUDA" OFF)
 else()
@@ -442,27 +440,6 @@ if (Eigen3_FOUND OR EIGEN3_FOUND)
     endif()
 else()
     message(FATAL_ERROR " EIGEN NOT FOUND. EIGEN_INCLUDE_DIR: ${EIGEN_INCLUDE_DIR}")
-endif()
-
-# ==============================================================================
-# onnxruntime
-# ==============================================================================
-set(ALICEVISION_HAVE_ONNX 0)
-set(ALICEVISION_HAVE_ONNX_GPU 1)
-
-if (NOT ALICEVISION_USE_ONNX STREQUAL "OFF")
-    find_package(ONNXRuntime)
-
-    if (TARGET ONNXRuntime::ONNXRuntime)
-        set(ALICEVISION_HAVE_ONNX 1)
-        message(STATUS "ONNXRuntime FOUND: ${ONNXRuntime_LIBRARY}")
-    elseif (ALICEVISION_USE_ONNX STREQUAL "ON")
-        message(SEND_ERROR "Failed to find ONNX Runtime.")
-    endif()
-endif()
-
-if (ALICEVISION_USE_ONNX_GPU STREQUAL "OFF" OR ALICEVISION_USE_CUDA STREQUAL "OFF")
-    set(ALICEVISION_HAVE_ONNX_GPU 0)
 endif()
 
 # ==============================================================================
@@ -1069,8 +1046,6 @@ message("** Use PopSift feature extractor: " ${ALICEVISION_HAVE_POPSIFT})
 message("** Use CCTAG markers: " ${ALICEVISION_HAVE_CCTAG})
 message("** Use AprilTag markers: " ${ALICEVISION_HAVE_APRILTAG})
 message("** Use Embree: " ${ALICEVISION_HAVE_EMBREE})
-message("** Use ONNX: " ${ALICEVISION_HAVE_ONNX})
-message("** Use ONNX with CUDA: " ${ALICEVISION_HAVE_ONNX_GPU})
 message("\n")
 
 message(STATUS "EIGEN: " ${EIGEN_VERSION} "")

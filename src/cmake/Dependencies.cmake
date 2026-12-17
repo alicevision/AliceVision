@@ -28,8 +28,6 @@ if(AV_BUILD_DEPENDENCIES_PARALLEL EQUAL 0)
     cmake_host_system_information(RESULT AV_BUILD_DEPENDENCIES_PARALLEL QUERY NUMBER_OF_LOGICAL_CORES)
 endif()
 
-set(AV_ONNX_APPLE_ARCH "${CMAKE_OSX_ARCHITECTURES}" CACHE STRING "Version to download OFF Apple [arm64, x86_64]")
-
 # Set additional reusable flags for cross-compiling on macOS
 # Supports x86_64/arm64 cross-compilation
 if(APPLE)
@@ -72,7 +70,6 @@ option(AV_BUILD_VPX         "Build libvpx (ffmpeg codec)" ON)
 option(AV_BUILD_FFMPEG      "Build FFmpeg"                ON)
 
 # Color / image processing
-option(AV_BUILD_ONNXRUNTIME  "Build ONNX Runtime"   OFF)
 option(AV_BUILD_OPENCOLORIO  "Build OpenColorIO"    ON)
 option(AV_BUILD_OPENIMAGEIO  "Build OpenImageIO"    ON)
 option(AV_BUILD_OPENCV       "Build OpenCV"         ON)
@@ -113,7 +110,7 @@ set(_all_av_options
     AV_BUILD_CUDA
     AV_BUILD_TIFF AV_BUILD_PNG AV_BUILD_JPEG AV_BUILD_LIBRAW AV_BUILD_OPENEXR AV_BUILD_WEBP
     AV_BUILD_VPX AV_BUILD_FFMPEG
-    AV_BUILD_ONNXRUNTIME AV_BUILD_OPENCOLORIO AV_BUILD_OPENIMAGEIO AV_BUILD_OPENCV
+    AV_BUILD_OPENCOLORIO AV_BUILD_OPENIMAGEIO AV_BUILD_OPENCV
     AV_BUILD_LAPACK AV_BUILD_SUITESPARSE AV_BUILD_CERES
     AV_BUILD_FLANN AV_BUILD_NANOFLANN
     AV_BUILD_COINUTILS AV_BUILD_OSI AV_BUILD_CLP AV_BUILD_LEMON
@@ -184,7 +181,6 @@ include(${CMAKE_CURRENT_LIST_DIR}/deps/vpx.cmake)        # depends: (none)
 include(${CMAKE_CURRENT_LIST_DIR}/deps/ffmpeg.cmake)     # depends: vpx
 
 # Color / image processing
-include(${CMAKE_CURRENT_LIST_DIR}/deps/onnxruntime.cmake)  # depends: (none)
 include(${CMAKE_CURRENT_LIST_DIR}/deps/opencolorio.cmake)  # depends: expat
 include(${CMAKE_CURRENT_LIST_DIR}/deps/openimageio.cmake)  # depends: boost, openexr, tiff, png, jpeg, libraw, webp, zlib, ffmpeg, pybind11, expat, opencolorio
 include(${CMAKE_CURRENT_LIST_DIR}/deps/opencv.cmake)       # depends: tbb, zlib, openexr, tiff, png, jpeg, libraw, ffmpeg, openmp
