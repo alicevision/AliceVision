@@ -7,10 +7,16 @@
 #include <aliceVision/sfm/utils/alignment.hpp>
 #include <aliceVision/system/Logger.hpp>
 #include <aliceVision/multiview/NViewDataSet.hpp>
+#include <aliceVision/feature/regionsFactory.hpp>
+#include <aliceVision/feature/RegionsPerView.hpp>
+#include <aliceVision/config.hpp>
 
 #include <cmath>
 #include <cstdio>
 #include <iostream>
+#include <map>
+#include <sstream>
+#include <vector>
 
 #define BOOST_TEST_MODULE alignment
 
@@ -140,6 +146,205 @@ BOOST_AUTO_TEST_CASE(ALIGMENT_CamerasXAxis_checkRotation)
 // Translation a synthetic scene into a valid SfMData scene.
 // => A synthetic scene is used:
 //    a random noise between [-.5,.5] is added on observed data points
+namespace {
+
+/**
+ * @brief Add the 5 points of an AprilTag of the tag16h5 family: the center, with the ID of the tag, and the 4 corners,
+ * with the ID "tagId + 30 * cornerIndex" (see ImageDescriber_APRILTAG).
+ */
+void addAprilTag(std::map<int, Vec3>& markersPositions, int tagId, const Vec3& center, const Mat3& R, double size)
+{
+    const double h = size / 2.0;
+    const std::vector<Vec3> corners = {Vec3(-h, h, 0.0), Vec3(-h, -h, 0.0), Vec3(h, -h, 0.0), Vec3(h, h, 0.0)};
+
+    markersPositions[tagId] = center;
+    for (int i = 0; i < 4; ++i)
+    {
+        markersPositions[tagId + 30 * (i + 1)] = center + R * corners[i];
+    }
+}
+
+/**
+ * @brief Create a scene with AprilTags of the given real size, reconstructed with an arbitrary scale:
+ * the scene must be multiplied by "scale" to get its real size.
+ */
+std::map<int, Vec3> createAprilTagsScene(const std::vector<int>& tagIds, double size, double scale)
+{
+    std::map<int, Vec3> markersPositions;
+    for (std::size_t i = 0; i < tagIds.size(); ++i)
+    {
+        const double angle = 0.7 * static_cast<double>(i + 1);
+        const Mat3 R = (Eigen::AngleAxisd(angle, Vec3::UnitZ()) * Eigen::AngleAxisd(0.3 * angle, Vec3::UnitX())).toRotationMatrix();
+        const Vec3 center(std::cos(angle), std::sin(angle), 0.1 * static_cast<double>(i));
+        addAprilTag(markersPositions, tagIds[i], center, R, size);
+    }
+
+    // The reconstruction is defined up to a similarity
+    const Mat3 sceneR = Eigen::AngleAxisd(1.2, Vec3(1.0, 2.0, 3.0).normalized()).toRotationMatrix();
+    const Vec3 sceneT(4.0, -2.0, 7.0);
+    for (auto& [markerId, X] : markersPositions)
+    {
+        X = (sceneR * X + sceneT) / scale;
+    }
+    return markersPositions;
+}
+
+}  // namespace
+
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
+BOOST_AUTO_TEST_CASE(ALIGNMENT_MarkersScale_sizeFromSfMData)
+{
+    const double markerSize = 0.04;
+    const double expectedScale = 0.125;
+    const auto descType = feature::EImageDescriberType::APRILTAG16H5;
+    const std::map<int, Vec3> expectedPositions = createAprilTagsScene({3, 7, 12}, markerSize, expectedScale);
+
+    // The markers are observed in 2 views, the ID of a marker is only available in its descriptor
+    SfMData sfmData;
+    auto* regions0 = new feature::APRILTAG_Regions();
+    auto* regions1 = new feature::APRILTAG_Regions();
+    feature::RegionsPerView regionsPerView;
+    regionsPerView.addRegions(0, descType, regions0);
+    regionsPerView.addRegions(1, descType, regions1);
+
+    const IndexT nbMarkers = static_cast<IndexT>(expectedPositions.size());
+    regions1->Features().resize(nbMarkers);
+    regions1->Descriptors().resize(nbMarkers);
+
+    IndexT landmarkId = 0;
+    for (const auto& [markerId, X] : expectedPositions)
+    {
+        feature::APRILTAG_Regions::DescriptorT descriptor(static_cast<unsigned char>(0));
+        descriptor[markerId] = 255;
+
+        // The features are not stored in the same order in the 2 views
+        const IndexT featureId0 = landmarkId;
+        const IndexT featureId1 = nbMarkers - 1 - landmarkId;
+        regions0->Features().emplace_back(0.f, 0.f, 1.f, 0.f);
+        regions0->Descriptors().push_back(descriptor);
+        regions1->Features()[featureId1] = feature::PointFeature(0.f, 0.f, 1.f, 0.f);
+        regions1->Descriptors()[featureId1] = descriptor;
+
+        Landmark landmark(X, descType);
+        landmark.getObservations()[0] = Observation(Vec2::Zero(), featureId0, 1.0);
+        landmark.getObservations()[1] = Observation(Vec2::Zero(), featureId1, 1.0);
+        sfmData.getLandmarks()[landmarkId++] = landmark;
+    }
+
+    // The center of the tag 3 is reconstructed a second time: the whole tag is ambiguous and must be ignored
+    {
+        Landmark landmark(Vec3(100.0, 100.0, 100.0), descType);
+        landmark.getObservations()[0] = Observation(Vec2::Zero(), 0, 1.0);
+        sfmData.getLandmarks()[landmarkId++] = landmark;
+    }
+    // A landmark which is not a marker must be ignored
+    {
+        Landmark landmark(Vec3(-100.0, 100.0, 100.0), feature::EImageDescriberType::SIFT);
+        landmark.getObservations()[0] = Observation(Vec2::Zero(), 1, 1.0);
+        sfmData.getLandmarks()[landmarkId++] = landmark;
+    }
+
+    const std::map<int, Vec3> markersPositions = getMarkersPositions(sfmData, regionsPerView, descType);
+    BOOST_REQUIRE_EQUAL(markersPositions.size(), expectedPositions.size() - 5);
+    for (const auto& [markerId, X] : expectedPositions)
+    {
+        if (markerId % 30 == 3)
+        {
+            BOOST_CHECK(markersPositions.count(markerId) == 0);
+            continue;
+        }
+        BOOST_REQUIRE(markersPositions.count(markerId) == 1);
+        BOOST_CHECK_SMALL((markersPositions.at(markerId) - X).norm(), 1e-12);
+    }
+
+    double S = 1.0;
+    BOOST_REQUIRE(computeScaleFromMarkersSize(markersPositions, markerSize, S));
+    BOOST_CHECK_CLOSE(S, expectedScale, 1e-8);
+
+    // Once the scale is applied, the sides of the markers have their real size
+    applyTransform(sfmData, S, Mat3::Identity(), Vec3::Zero());
+    const std::map<int, Vec3> scaledPositions = getMarkersPositions(sfmData, regionsPerView, descType);
+    for (const int tagId : {7, 12})
+    {
+        for (int i = 0; i < 4; ++i)
+        {
+            const Vec3& cornerA = scaledPositions.at(tagId + 30 * (i + 1));
+            const Vec3& cornerB = scaledPositions.at(tagId + 30 * ((i + 1) % 4 + 1));
+            BOOST_CHECK_CLOSE((cornerB - cornerA).norm(), markerSize, 1e-8);
+        }
+    }
+}
+#endif
+
+BOOST_AUTO_TEST_CASE(ALIGNMENT_MarkersScale_sizeWithOutlier)
+{
+    const double markerSize = 25.0;
+    const double expectedScale = 320.0;
+    std::map<int, Vec3> markersPositions = createAprilTagsScene({0, 1, 2, 3, 29}, markerSize, expectedScale);
+
+    // A badly reconstructed corner must not change the scale
+    markersPositions.at(2 + 30 * 3) += Vec3(0.05, -0.02, 0.03);
+
+    double S = 1.0;
+    BOOST_REQUIRE(computeScaleFromMarkersSize(markersPositions, markerSize, S));
+    BOOST_CHECK_CLOSE(S, expectedScale, 1e-8);
+}
+
+BOOST_AUTO_TEST_CASE(ALIGNMENT_MarkersScale_sizeWithoutCompleteMarker)
+{
+    const double markerSize = 0.04;
+    std::map<int, Vec3> markersPositions = createAprilTagsScene({4, 5}, markerSize, 2.0);
+
+    // The 4 corners of a marker are required: its center and 3 corners are not enough
+    markersPositions.erase(4 + 30 * 1);
+    markersPositions.erase(5 + 30 * 4);
+
+    double S = 1.0;
+    BOOST_CHECK(!computeScaleFromMarkersSize(markersPositions, markerSize, S));
+    BOOST_CHECK(!computeScaleFromMarkersSize(std::map<int, Vec3>(), markerSize, S));
+
+    // The size of the markers must be valid
+    BOOST_CHECK(!computeScaleFromMarkersSize(createAprilTagsScene({4, 5}, markerSize, 2.0), 0.0, S));
+}
+
+BOOST_AUTO_TEST_CASE(ALIGNMENT_MarkersScale_distances)
+{
+    const double expectedScale = 2.5;
+    const std::map<int, Vec3> realPositions = {
+      {0, Vec3(0.0, 0.0, 0.0)}, {1, Vec3(0.3, 0.0, 0.0)}, {2, Vec3(0.3, 0.4, 0.0)}, {8, Vec3(0.0, 0.4, 1.2)}};
+    std::map<int, Vec3> markersPositions;
+    for (const auto& [markerId, X] : realPositions)
+    {
+        markersPositions[markerId] = X / expectedScale + Vec3(1.0, 2.0, 3.0);
+    }
+
+    // Distances are given as 'idA:idB:distance'
+    std::vector<MarkerDistance> markersDistances;
+    for (const std::string& token : {"0:1:0.3", "0:2:0.5", "8:0:1.2649110640673518"})
+    {
+        std::stringstream ss(token);
+        MarkerDistance markerDistance;
+        ss >> markerDistance;
+        markersDistances.push_back(markerDistance);
+    }
+    BOOST_CHECK_EQUAL(markersDistances[1].idA, 0);
+    BOOST_CHECK_EQUAL(markersDistances[1].idB, 2);
+    BOOST_CHECK_CLOSE(markersDistances[1].distance, 0.5, 1e-12);
+
+    double S = 1.0;
+    BOOST_REQUIRE(computeScaleFromMarkersDistances(markersPositions, markersDistances, S));
+    BOOST_CHECK_CLOSE(S, expectedScale, 1e-8);
+
+    // A distance with a marker which is not reconstructed is ignored
+    markersDistances.push_back({1, 5, 10.0});
+    BOOST_REQUIRE(computeScaleFromMarkersDistances(markersPositions, markersDistances, S));
+    BOOST_CHECK_CLOSE(S, expectedScale, 1e-8);
+
+    // No distance can be measured
+    BOOST_CHECK(!computeScaleFromMarkersDistances(markersPositions, {{1, 5, 10.0}, {6, 7, 1.0}}, S));
+    BOOST_CHECK(!computeScaleFromMarkersDistances(markersPositions, {}, S));
+}
+
 SfMData getInputScene(const NViewDataSet& d, const NViewDatasetConfigurator& config, EINTRINSIC eintrinsic, EDISTORTION edistortion)
 {
     // Translate the input dataset to a SfMData scene

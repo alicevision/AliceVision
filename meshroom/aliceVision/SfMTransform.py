@@ -1,4 +1,4 @@
-__version__ = "3.3"
+__version__ = "3.4"
 
 from meshroom.core import desc
 from meshroom.core.utils import DESCRIBER_TYPES, VERBOSE_LEVEL
@@ -16,6 +16,8 @@ The transformation can be based on:
  * auto_from_landmarks: Fit all landmarks into a box [-1,1]
  * from_single_camera: Use a specific camera as the origin of the coordinate system
  * from_markers: Align specific markers to custom coordinates
+ * from_markers_size: Scale the scene from the real size of the AprilTag markers
+ * from_markers_distances: Scale the scene from real distances between markers
  * from_gps: Align with the gps positions from the image metadata
  * align_ground: Detect ground level and align to it
  * from_lineup: Align using a camera pose (json line up file), tracks and a mesh
@@ -46,12 +48,14 @@ The transformation can be based on:
                         " - from_single_camera: Defines the coordinate system from the camera specified by --tranformation.\n"
                         " - from_center_camera: Defines the coordinate system from the camera closest to the center of the reconstruction.\n"
                         " - from_markers: Defines the coordinate system from markers specified by --markers.\n"
+                        " - from_markers_size: Scales the scene from the size of the AprilTag markers specified by --markerSize.\n"
+                        " - from_markers_distances: Scales the scene from the distances between markers specified by --markersDistances.\n"
                         " - from_gps: Defines coordinate system from GPS metadata.\n"
                         " - from_lineup: Defines coordinate system using lineup json file.\n"
                         " - align_ground: Defines ground level from the point cloud density. It assumes that the scene is oriented.\n"
                         " - from_depthmaps: Scale given depthmaps\n",
             value="auto",
-            values=["transformation", "manual", "auto", "auto_from_cameras", "auto_from_cameras_x_axis", "auto_from_landmarks", "from_single_camera", "from_center_camera", "from_markers", "from_gps", "from_lineup", "align_ground", "from_depthmaps"],
+            values=["transformation", "manual", "auto", "auto_from_cameras", "auto_from_cameras_x_axis", "auto_from_landmarks", "from_single_camera", "from_center_camera", "from_markers", "from_markers_size", "from_markers_distances", "from_gps", "from_lineup", "align_ground", "from_depthmaps"],
         ),
         desc.File(
             name="lineUp",
@@ -221,6 +225,64 @@ The transformation can be based on:
             ),
             label="Markers",
             description="Markers alignment points.",
+        ),
+        desc.FloatParam(
+            name="markerSize",
+            label="Marker Size",
+            description="Real length of the side of the AprilTag markers (side of the black square).\n"
+                        "The scene is scaled to the unit of this length.",
+            value=0.0,
+            range=(0.0, 1000.0, 0.1),
+            enabled=lambda node: node.method.value == "from_markers_size",
+        ),
+        desc.ListAttribute(
+            name="markersDistances",
+            elementDesc=desc.GroupAttribute(
+                name="markersDistance",
+                label="Markers Distance",
+                description="Real distance between two markers.",
+                joinChar=":",
+                items=[
+                    desc.IntParam(
+                        name="markerIdA",
+                        label="Marker A",
+                        description="ID of the first marker.",
+                        value=0,
+                        range=(0, 150, 1),
+                    ),
+                    desc.IntParam(
+                        name="markerIdB",
+                        label="Marker B",
+                        description="ID of the second marker.",
+                        value=1,
+                        range=(0, 150, 1),
+                    ),
+                    desc.FloatParam(
+                        name="distance",
+                        label="Distance",
+                        description="Real distance between the two markers.",
+                        value=1.0,
+                        range=(0.0, 1000.0, 0.1),
+                    ),
+                ],
+            ),
+            label="Markers Distances",
+            description="Real distances between pairs of markers.\n"
+                        "The scene is scaled to the unit of these distances.",
+            enabled=lambda node: node.method.value == "from_markers_distances",
+        ),
+        desc.ListAttribute(
+            elementDesc=desc.File(
+                name="featuresFolder",
+                label="Features Folder",
+                description="Folder containing some extracted features and descriptors.",
+                value="",
+            ),
+            name="featuresFolders",
+            label="Features Folders",
+            description="Folder(s) containing the extracted features and descriptors, used to identify the markers.\n"
+                        "Optional if the input SfMData already contains the features folders.",
+            enabled=lambda node: node.method.value in ("from_markers_size", "from_markers_distances"),
         ),
         desc.BoolParam(
             name="applyScale",

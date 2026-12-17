@@ -8,6 +8,7 @@
 #include <aliceVision/sfmDataIO/sfmDataIO.hpp>
 #include <aliceVision/sfm/utils/alignment.hpp>
 #include <aliceVision/sfm/utils/preprocess.hpp>
+#include <aliceVision/sfm/pipeline/regionsIO.hpp>
 #include <aliceVision/system/Logger.hpp>
 #include <aliceVision/cmdline/cmdline.hpp>
 #include <aliceVision/system/main.hpp>
@@ -36,7 +37,7 @@
 // These constants define the current software version.
 // They must be updated when the command line is changed.
 #define ALICEVISION_SOFTWARE_VERSION_MAJOR 3
-#define ALICEVISION_SOFTWARE_VERSION_MINOR 3
+#define ALICEVISION_SOFTWARE_VERSION_MINOR 4
 
 using namespace aliceVision;
 
@@ -58,6 +59,8 @@ enum class EAlignmentMethod : unsigned char
     FROM_SINGLE_CAMERA,
     FROM_CENTER_CAMERA,
     FROM_MARKERS,
+    FROM_MARKERS_SIZE,
+    FROM_MARKERS_DISTANCES,
     FROM_GPS,
     FROM_LINEUP,
     ALIGN_GROUND,
@@ -91,6 +94,10 @@ std::string EAlignmentMethod_enumToString(EAlignmentMethod alignmentMethod)
             return "from_center_camera";
         case EAlignmentMethod::FROM_MARKERS:
             return "from_markers";
+        case EAlignmentMethod::FROM_MARKERS_SIZE:
+            return "from_markers_size";
+        case EAlignmentMethod::FROM_MARKERS_DISTANCES:
+            return "from_markers_distances";
         case EAlignmentMethod::FROM_GPS:
             return "from_gps";
         case EAlignmentMethod::FROM_LINEUP:
@@ -131,6 +138,10 @@ EAlignmentMethod EAlignmentMethod_stringToEnum(const std::string& alignmentMetho
         return EAlignmentMethod::FROM_CENTER_CAMERA;
     if (method == "from_markers")
         return EAlignmentMethod::FROM_MARKERS;
+    if (method == "from_markers_size")
+        return EAlignmentMethod::FROM_MARKERS_SIZE;
+    if (method == "from_markers_distances")
+        return EAlignmentMethod::FROM_MARKERS_DISTANCES;
     if (method == "from_gps")
         return EAlignmentMethod::FROM_GPS;
     if (method == "from_lineup")
@@ -498,6 +509,95 @@ bool parseLineUp(const std::string & lineUpFilename, const std::string & tracksF
     return true;
 }
 
+/**
+ * @brief Get the describer type of the markers to use, among the ones selected by the user.
+ * @param[in] sfmData The scene
+ * @param[in] landmarksDescriberTypesName The describer types selected by the user
+ * @param[out] out_descType The describer type of the markers
+ * @return false if the selection does not contain exactly one describer type of markers used in the scene
+ */
+bool getMarkersDescType(const sfmData::SfMData& sfmData, const std::string& landmarksDescriberTypesName, feature::EImageDescriberType& out_descType)
+{
+    std::vector<feature::EImageDescriberType> markersDescTypes = {
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_CCTAG)
+        feature::EImageDescriberType::CCTAG3,
+        feature::EImageDescriberType::CCTAG4,
+#endif
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
+        feature::EImageDescriberType::APRILTAG16H5,
+#endif
+    };
+    std::set<feature::EImageDescriberType> usedDescTypes = sfmData.getLandmarkDescTypes();
+
+    std::vector<feature::EImageDescriberType> usedMarkersDescTypes;
+    std::set_intersection(
+      usedDescTypes.begin(), usedDescTypes.end(), markersDescTypes.begin(), markersDescTypes.end(), std::back_inserter(usedMarkersDescTypes));
+    std::vector<feature::EImageDescriberType> inDescTypes = feature::EImageDescriberType_stringToEnums(landmarksDescriberTypesName);
+
+    std::vector<feature::EImageDescriberType> vDescTypes;
+    std::set_intersection(
+      usedMarkersDescTypes.begin(), usedMarkersDescTypes.end(), inDescTypes.begin(), inDescTypes.end(), std::back_inserter(vDescTypes));
+    if (vDescTypes.size() != 1)
+    {
+        ALICEVISION_LOG_ERROR("Alignment from markers: Invalid number of image describer types: " << vDescTypes.size());
+        for (auto d : vDescTypes)
+        {
+            ALICEVISION_LOG_ERROR(" - " << feature::EImageDescriberType_enumToString(d));
+        }
+        ALICEVISION_LOG_ERROR("Select the describer type of the markers with --landmarksDescriberTypes.");
+        return false;
+    }
+    out_descType = vDescTypes.front();
+    return true;
+}
+
+/**
+ * @brief Retrieve the 3D position of the markers reconstructed in the scene, identified from their descriptors.
+ * @param[in] sfmData The scene
+ * @param[in] featuresFolders The folders containing the extracted features, in addition to the ones of the scene
+ * @param[in] descType The describer type of the markers
+ * @param[out] out_markersPositions The 3D position per marker ID
+ * @return false if the descriptors of the markers cannot be loaded
+ */
+bool loadMarkersPositions(const sfmData::SfMData& sfmData,
+                          const std::vector<std::string>& featuresFolders,
+                          feature::EImageDescriberType descType,
+                          std::map<int, Vec3>& out_markersPositions)
+{
+    // Only the views observing markers are needed
+    std::set<IndexT> viewIds;
+    for (const auto& [landmarkId, landmark] : sfmData.getLandmarks())
+    {
+        if (landmark.getDescType() != descType)
+            continue;
+        for (const auto& [viewId, observation] : landmark.getObservations())
+            viewIds.insert(viewId);
+    }
+    if (viewIds.empty())
+    {
+        ALICEVISION_LOG_ERROR("No landmark with observations for the describer type '" << feature::EImageDescriberType_enumToString(descType)
+                                                                                       << "'.");
+        return false;
+    }
+
+    if (featuresFolders.empty() && sfmData.getFeaturesFolders().empty())
+    {
+        ALICEVISION_LOG_ERROR("The SfMData does not contain the features folders: set them with --featuresFolders.");
+        return false;
+    }
+
+    feature::RegionsPerView regionsPerView;
+    if (!sfm::loadRegionsPerView(regionsPerView, sfmData, featuresFolders, {descType}, viewIds))
+    {
+        ALICEVISION_LOG_ERROR("Failed to load the features of the markers, check the features folders (--featuresFolders).");
+        return false;
+    }
+
+    out_markersPositions = sfm::getMarkersPositions(sfmData, regionsPerView, descType);
+    ALICEVISION_LOG_INFO(out_markersPositions.size() << " markers points found in the scene.");
+    return true;
+}
+
 int aliceVision_main(int argc, char** argv)
 {
     // command-line parameters
@@ -513,6 +613,9 @@ int aliceVision_main(int argc, char** argv)
     bool applyRotation = true;
     bool applyTranslation = true;
     std::vector<sfm::MarkerWithCoord> markers;
+    double markerSize = 0.0;
+    std::vector<sfm::MarkerDistance> markersDistances;
+    std::vector<std::string> featuresFolders;
     std::string outputViewsAndPosesFilepath;
 
     std::string manualTransform;
@@ -541,6 +644,8 @@ int aliceVision_main(int argc, char** argv)
          "\t- auto_from_landmarks: Defines coordinate system from landmarks.\n"
          "\t- from_single_camera: Refines the coordinate system from the camera specified by --tranformation.\n"
          "\t- from_markers: Refines the coordinate system from markers specified by --markers.\n"
+         "\t- from_markers_size: Scale the scene from the size of the AprilTag markers specified by --markerSize.\n"
+         "\t- from_markers_distances: Scale the scene from the distances between markers specified by --markersDistances.\n"
          "\t- from_gps: Redefines coordinate system from GPS metadata.\n"
          "\t- align_ground: defines ground level from the point cloud density. It assumes that the scene is oriented.\n"
          "\t- from_depthmaps: Scale given injected depthmaps.\n")
@@ -564,6 +669,18 @@ int aliceVision_main(int argc, char** argv)
          "Apply translation transformation.")
         ("markers", po::value<std::vector<sfm::MarkerWithCoord>>(&markers)->multitoken(),
          "Markers ID and target coordinates 'ID:x,y,z'.")
+        ("markerSize", po::value<double>(&markerSize)->default_value(markerSize),
+         "Required only for the 'from_markers_size' method:\n"
+         "Real length of the side of the AprilTag markers (side of the black square). "
+         "The scene is scaled to the unit of this length.")
+        ("markersDistances", po::value<std::vector<sfm::MarkerDistance>>(&markersDistances)->multitoken(),
+         "Required only for the 'from_markers_distances' method:\n"
+         "Real distances between pairs of markers 'IDA:IDB:distance'. "
+         "The scene is scaled to the unit of these distances.")
+        ("featuresFolders,f", po::value<std::vector<std::string>>(&featuresFolders)->multitoken(),
+         "Path to folder(s) containing the extracted features, used by the 'from_markers_size' and "
+         "'from_markers_distances' methods to identify the markers. "
+         "Optional if the SfMData already contains the features folders.")
         ("lineUp", po::value<std::string>(&lineUpFilename)->default_value(lineUpFilename),
          "LineUp file used as information.")
         ("tracksFile", po::value<std::string>(&tracksFilename)->default_value(tracksFilename),
@@ -589,6 +706,18 @@ int aliceVision_main(int argc, char** argv)
     if (alignmentMethod == EAlignmentMethod::FROM_MARKERS && markers.empty())
     {
         ALICEVISION_LOG_ERROR("Missing --markers option");
+        return EXIT_FAILURE;
+    }
+
+    if (alignmentMethod == EAlignmentMethod::FROM_MARKERS_SIZE && markerSize <= 0.0)
+    {
+        ALICEVISION_LOG_ERROR("Missing --markerSize option");
+        return EXIT_FAILURE;
+    }
+
+    if (alignmentMethod == EAlignmentMethod::FROM_MARKERS_DISTANCES && markersDistances.empty())
+    {
+        ALICEVISION_LOG_ERROR("Missing --markersDistances option");
         return EXIT_FAILURE;
     }
 
@@ -701,38 +830,47 @@ int aliceVision_main(int argc, char** argv)
 
         case EAlignmentMethod::FROM_MARKERS:
         {
-            std::vector<feature::EImageDescriberType> markersDescTypes = {
-#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_CCTAG)
-                feature::EImageDescriberType::CCTAG3,
-                feature::EImageDescriberType::CCTAG4,
-#endif
-#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
-                feature::EImageDescriberType::APRILTAG16H5,
-#endif
-            };
-            std::set<feature::EImageDescriberType> usedDescTypes = sfmData.getLandmarkDescTypes();
-
-            std::vector<feature::EImageDescriberType> usedMarkersDescTypes;
-            std::set_intersection(
-              usedDescTypes.begin(), usedDescTypes.end(), markersDescTypes.begin(), markersDescTypes.end(), std::back_inserter(usedMarkersDescTypes));
-            std::vector<feature::EImageDescriberType> inDescTypes = feature::EImageDescriberType_stringToEnums(landmarksDescriberTypesName);
-
-            std::vector<feature::EImageDescriberType> vDescTypes;
-            std::set_intersection(
-              usedMarkersDescTypes.begin(), usedMarkersDescTypes.end(), inDescTypes.begin(), inDescTypes.end(), std::back_inserter(vDescTypes));
-            if (vDescTypes.size() != 1)
+            feature::EImageDescriberType markersDescType;
+            if (!getMarkersDescType(sfmData, landmarksDescriberTypesName, markersDescType))
             {
-                ALICEVISION_LOG_ERROR("Alignment from markers: Invalid number of image describer types: " << vDescTypes.size());
-                for (auto d : vDescTypes)
-                {
-                    ALICEVISION_LOG_ERROR(" - " << feature::EImageDescriberType_enumToString(d));
-                }
                 return EXIT_FAILURE;
             }
-            const bool success = sfm::computeNewCoordinateSystemFromSpecificMarkers(sfmData, vDescTypes.front(), markers, applyScale, S, R, t);
+            const bool success = sfm::computeNewCoordinateSystemFromSpecificMarkers(sfmData, markersDescType, markers, applyScale, S, R, t);
             if (!success)
             {
                 ALICEVISION_LOG_ERROR("Failed to find a valid transformation for these " << markers.size() << " markers.");
+                return EXIT_FAILURE;
+            }
+            break;
+        }
+        case EAlignmentMethod::FROM_MARKERS_SIZE:
+        {
+#if ALICEVISION_IS_DEFINED(ALICEVISION_HAVE_APRILTAG)
+            std::map<int, Vec3> markersPositions;
+            if (!loadMarkersPositions(sfmData, featuresFolders, feature::EImageDescriberType::APRILTAG16H5, markersPositions) ||
+                !sfm::computeScaleFromMarkersSize(markersPositions, markerSize, S))
+            {
+                ALICEVISION_LOG_ERROR("Failed to compute the scale from the size of the markers.");
+                return EXIT_FAILURE;
+            }
+            break;
+#else
+            ALICEVISION_LOG_ERROR("The method 'from_markers_size' requires AliceVision to be built with AprilTag.");
+            return EXIT_FAILURE;
+#endif
+        }
+        case EAlignmentMethod::FROM_MARKERS_DISTANCES:
+        {
+            feature::EImageDescriberType markersDescType;
+            if (!getMarkersDescType(sfmData, landmarksDescriberTypesName, markersDescType))
+            {
+                return EXIT_FAILURE;
+            }
+            std::map<int, Vec3> markersPositions;
+            if (!loadMarkersPositions(sfmData, featuresFolders, markersDescType, markersPositions) ||
+                !sfm::computeScaleFromMarkersDistances(markersPositions, markersDistances, S))
+            {
+                ALICEVISION_LOG_ERROR("Failed to compute the scale from the distances between markers.");
                 return EXIT_FAILURE;
             }
             break;
