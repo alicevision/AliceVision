@@ -1465,14 +1465,23 @@ bool CheckerDetector::mergeCheckerboards()
     return true;
 }
 
-bool CheckerDetector::removeInvalidCheckerboards()
+bool CheckerDetector::removeInvalidCheckerboards(double windowSizeRatio)
 {
+    const double ratio = std::clamp(windowSizeRatio, 0.0, 1.0);
     std::vector<CheckerBoard> filtered_boards;
 
-    // Utility lambda to check invalidity criteria of a board along horizontal or vertical axis
-    auto checkInvalid = [this](const CheckerBoard& board, bool horizontal) -> bool {
-        bool isInvalid = false;
+    const auto buildWindowStarts = [](int total, int win, int step) -> std::vector<int> {
+        std::vector<int> starts;
+        for (int pos = 0; pos + win < total; pos += step)
+        {
+            starts.push_back(pos);
+        }
+        starts.push_back(total - win);
+        return starts;
+    };
 
+    // Utility lambda to check invalidity criteria of a board along horizontal or vertical axis
+    auto checkInvalid = [this, ratio, &buildWindowStarts](const CheckerBoard& board, bool horizontal) -> bool {
         const Vec2i delta = horizontal ? Vec2i{1, 0} : Vec2i{0, 1};
 
         /**
@@ -1495,8 +1504,8 @@ bool CheckerDetector::removeInvalidCheckerboards()
                 Vec2 dir1 = (_corners[c01].center - _corners[c00].center).normalized();
                 Vec2 dir2 = (_corners[c10].center - _corners[c00].center).normalized();
 
-                double a1 = std::acos(dir1.dot(dir2));
-                double a2 = std::acos(dir1.dot(dir2));
+                double a1 = std::acos(std::clamp(dir1.dot(dir2), -1.0, 1.0));
+                double a2 = std::acos(std::clamp(dir1.dot(dir2), -1.0, 1.0));
 
                 if (a1 < M_PI_4 || a1 > 3.0 * M_PI_4)
                 {
@@ -1510,43 +1519,54 @@ bool CheckerDetector::removeInvalidCheckerboards()
             }
         }
 
-        for (int i = 0; i < board.rows() - delta.y(); ++i)
+        const int maxRows = board.rows() - delta.y();
+        const int maxCols = board.cols() - delta.x();
+        if (maxRows <= 0 || maxCols <= 0)
         {
-            Vec2 sum{0, 0};
-            std::vector<Vec2> dirs;
+            return false;
+        }
 
-            // Store directions between consecutive corners in row
-            for (int j = 0; j < board.cols() - delta.x(); ++j)
+        const int winCols = std::clamp(static_cast<int>(std::round(maxCols * ratio)), std::min(2, maxCols), maxCols);
+        const int stepCol = std::max(1, winCols / 2);
+        const std::vector<int> colStarts = buildWindowStarts(maxCols, winCols, stepCol);
+
+        for (int i = 0; i < maxRows; ++i)
+        {
+            for (int colBegin : colStarts)
             {
-                const IndexT c1 = board(i, j);
-                const IndexT c2 = board(i + delta.y(), j + delta.x());
+                std::vector<Vec2> dirs;
 
-                if (c1 == UndefinedIndexT || c2 == UndefinedIndexT)
-                    continue;
-
-                const Vec2 dir = (_corners[c2].center - _corners[c1].center).normalized();
-                dirs.push_back(dir);
-            }
-
-            // Check that angle between two directions is less than PI/4
-            for (const Vec2& ref : dirs)
-            {
-                for (const Vec2& cur : dirs)
+                // Store directions between consecutive corners in this row window
+                for (int j = colBegin; j < colBegin + winCols; ++j)
                 {
-                    const double angle = acos(ref.dot(cur));
-                    if (std::abs(angle) > boost::math::constants::pi<double>() * 0.25)
+                    const IndexT c1 = board(i, j);
+                    const IndexT c2 = board(i + delta.y(), j + delta.x());
+
+                    if (c1 == UndefinedIndexT || c2 == UndefinedIndexT)
                     {
-                        isInvalid = true;
-                        break;
+                        continue;
                     }
+
+                    const Vec2 dir = (_corners[c2].center - _corners[c1].center).normalized();
+                    dirs.push_back(dir);
                 }
 
-                if (isInvalid)
-                    break;
+                // Check that angle between any two directions in the window is less than PI/4
+                for (const Vec2& ref : dirs)
+                {
+                    for (const Vec2& cur : dirs)
+                    {
+                        const double angle = std::acos(std::clamp(ref.dot(cur), -1.0, 1.0));
+                        if (std::abs(angle) > boost::math::constants::pi<double>() * 0.25)
+                        {
+                            return true;
+                        }
+                    }
+                }
             }
         }
 
-        return isInvalid;
+        return false;
     };
 
     for (auto b : _boards)

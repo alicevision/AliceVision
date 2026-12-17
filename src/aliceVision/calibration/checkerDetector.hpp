@@ -416,14 +416,17 @@ class CheckerDetector
     void filterOverlapping(const std::vector<std::pair<CheckerBoard, double>>& checkersWithScore, std::vector<std::size_t>& toKeep) const;
 
     /**
-     * @brief Filter out checkboards based on a geometric invalidation criteria.
+     * @brief Filter out checkerboards based on geometric invalidation criteria.
      *
-     * A checkboard is considered invalid if one of its rows or columns contains two edges
-     * that have an absolute angle between them that is above a certain threshold (currently PI/4).
+     * A checkerboard is considered invalid if any complete square has an interior angle outside
+     * [PI/4, 3*PI/4], or if within any per-row sliding window of width proportional to @p windowSizeRatio
+     * of the board width, two edge directions have an angle between them above PI/4.
+     * When @p windowSizeRatio is 1.0, each entire row is checked at once.
      *
+     * @param[in] windowSizeRatio Fraction of the board width used as the sliding window size (in (0, 1]).
      * @return False if a problem occurred during filtering, otherwise true.
      */
-    bool removeInvalidCheckerboards();
+    bool removeInvalidCheckerboards(double windowSizeRatio = 1.0 / 3.0);
 
     /**
      * @brief Sort checkerboards using minimal distance between their corners and image center as criteria.
