@@ -46,7 +46,7 @@ The detection method also supports nested calibration grids.
             name="useAllSeeds",
             label="Use all seeds",
             description="False will ignore seed corner point if it is already part of a detected potential checkerboard.",
-            value=False,
+            value=True,
         ),
         desc.IntParam(
             name="maxLevels",

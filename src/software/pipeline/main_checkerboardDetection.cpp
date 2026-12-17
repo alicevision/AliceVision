@@ -39,7 +39,7 @@ int aliceVision_main(int argc, char* argv[])
     bool doubleSize = false;
     bool useNestedGrids = false;
     bool ignorePixelAspectRatio = false;
-    bool useAllSeeds = false;
+    bool useAllSeeds = true;
     size_t minConsensus = 5;
     size_t maxLevels = 2;
     size_t cornerPeakRadius = 7;
