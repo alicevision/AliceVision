@@ -33,7 +33,13 @@ using RowVector = Matrix<Type, 1, Size>;
 namespace aliceVision {
 namespace calibration {
 
-bool CheckerDetector::process(const image::Image<image::RGBColor>& source, size_t maxLevels, size_t minConsensus, bool useNestedGrids, bool useAllSeeds, bool debug)
+bool CheckerDetector::process(const image::Image<image::RGBColor>& source,
+                              size_t maxLevels,
+                              size_t minConsensus,
+                              size_t cornerPeakRadius,
+                              bool useNestedGrids,
+                              bool useAllSeeds,
+                              bool debug)
 {
     image::Image<float> grayscale;
     image::ConvertPixelType(source, &grayscale);
@@ -55,7 +61,7 @@ bool CheckerDetector::process(const image::Image<image::RGBColor>& source, size_
     {
         ALICEVISION_LOG_INFO("[CheckerDetector] extracting corners at scale " << scale);
         std::vector<Vec2> corners;
-        if (!processLevel(corners, grayscale, scale))
+        if (!processLevel(corners, grayscale, scale, cornerPeakRadius))
         {
             ALICEVISION_LOG_DEBUG("[CheckerDetector] detection failed");
             return false;
@@ -162,7 +168,7 @@ bool CheckerDetector::process(const image::Image<image::RGBColor>& source, size_
     return true;
 }
 
-bool CheckerDetector::processLevel(std::vector<Vec2>& corners, const image::Image<float>& input, double scale) const
+bool CheckerDetector::processLevel(std::vector<Vec2>& corners, const image::Image<float>& input, double scale, size_t cornerPeakRadius) const
 {
     // Get resized size
     const unsigned int w = input.width();
@@ -187,7 +193,7 @@ bool CheckerDetector::processLevel(std::vector<Vec2>& corners, const image::Imag
     computeHessianResponse(hessian, normalized);
 
     std::vector<Vec2> rawCorners;
-    extractCorners(rawCorners, hessian);
+    extractCorners(rawCorners, hessian, cornerPeakRadius);
 
     std::vector<Vec2> refinedCorners;
     refineCorners(refinedCorners, rawCorners, normalized);
@@ -300,13 +306,15 @@ void CheckerDetector::computeHessianResponse(image::Image<float>& output, const 
     }
 }
 
-void CheckerDetector::extractCorners(std::vector<Vec2>& rawCorners, const image::Image<float>& hessianResponse) const
+void CheckerDetector::extractCorners(std::vector<Vec2>& rawCorners, const image::Image<float>& hessianResponse, size_t peakRadius) const
 {
     float min = 0.0f, max = 0.0f;
     getMinMax(min, max, hessianResponse);
 
     const float threshold = max * 0.1f;
-    const int radius = 7;
+
+    // Signed copy: the loops below use negative offsets and subtract the radius from the image size
+    const int radius = static_cast<int>(peakRadius);
 
     // Find peaks (local maxima) of the Hessian response
     image::Image<float> output(hessianResponse.width(), hessianResponse.height(), true, 0.0f);
@@ -2001,13 +2009,14 @@ bool CheckerDetector::detectCheckerboard(const image::Image<image::RGBColor>& so
                                          bool doubleSize,
                                          size_t maxLevels,
                                          size_t minConsensus,
+                                         size_t cornerPeakRadius,
                                          bool useNestedGrids,
                                          bool useAllSeeds,
                                          bool debug)
 {
     if (pixelAspectRatio == 1.0 && !doubleSize)
     {
-        return process(source, maxLevels, minConsensus, useNestedGrids, useAllSeeds, debug);
+        return process(source, maxLevels, minConsensus, cornerPeakRadius, useNestedGrids, useAllSeeds, debug);
     }
 
     // if pixel are not squared, convert the image for easier lines extraction
@@ -2022,7 +2031,7 @@ bool CheckerDetector::detectCheckerboard(const image::Image<image::RGBColor>& so
     image::Image<image::RGBColor> resizedInput;
     imageAlgo::resizeImage(nw, nh, source, resizedInput);
 
-    if (!process(resizedInput, maxLevels, minConsensus, useNestedGrids, useAllSeeds, debug))
+    if (!process(resizedInput, maxLevels, minConsensus, cornerPeakRadius, useNestedGrids, useAllSeeds, debug))
     {
         return false;
     }
