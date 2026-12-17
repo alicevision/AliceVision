@@ -346,17 +346,13 @@ At the end of the cmake process, a report shows for each library which version (
 
 * `ALICEVISION_BUILD_SFM` (default `ON`)  
   Build the SfM part of AliceVision. If set to `OFF`, all the following options will be disabled: 
-  `ALICEVISION_BUILD_MVS`, `ALICEVISION_BUILD_HDR`, `ALICEVISION_BUILD_PHOTOMETRICSTEREO`, 
-  `ALICEVISION_BUILD_PANORAMA`, `ALICEVISION_BUILD_LIDAR`.
+  `ALICEVISION_BUILD_MVS`, `ALICEVISION_BUILD_HDR`, `ALICEVISION_BUILD_PANORAMA`, `ALICEVISION_BUILD_LIDAR`.
 
 * `ALICEVISION_BUILD_MVS` (default `ON`)  
   Build the MVS part of AliceVision.
 
 * `ALICEVISION_BUILD_HDR` (default `ON`)  
   Build the HDR part of AliceVision.
-
-* `ALICEVISION_BUILD_PHOTOMETRICSTEREO` (default `ON`)  
-  Build the Photometric Stereo part of AliceVision.
 
 * `ALICEVISION_BUILD_PANORAMA` (default `ON`)  
   Build the Panorama part of AliceVision.
@@ -506,7 +502,6 @@ point to `/opt/AliceVision_install/share/aliceVision`:
 | Asset | Environment variable | Source |
 | --- | --- | --- |
 | Vocabulary tree | `ALICEVISION_VOCTREE` | https://gitlab.com/alicevision/trainedVocabularyTreeData |
-| Sphere detection model | `ALICEVISION_SPHERE_DETECTION_MODEL` | https://gitlab.com/alicevision/SphereDetectionModel |
 | Color chart detection model | `ALICEVISION_COLORCHARTDETECTION_MODEL_FOLDER` | https://gitlab.com/alicevision/ColorchartDetectionModel |
 
 Download the assets you need into a local directory (keeping the file/folder
@@ -516,7 +511,6 @@ directory when running the container. For example:
 ```
 mkdir -p assets && cd assets
 wget https://gitlab.com/alicevision/trainedVocabularyTreeData/raw/master/vlfeat_K80L3.SIFT.tree
-wget https://gitlab.com/alicevision/SphereDetectionModel/-/raw/main/sphereDetection_Mask-RCNN.onnx
 git clone https://gitlab.com/alicevision/ColorchartDetectionModel.git ColorChartDetectionModel
 cd ..
 
@@ -570,8 +564,6 @@ Build with `-DALICEVISION_INSTALL_SENSORDB=ON` to download it and install it int
 If `ALICEVISION_SENSOR_DB` is not set, CameraInit uses this installed copy when it exists.
 * Voctree (optional): for larger datasets (>200 images), greatly improves image matching performances.
 It can be downloaded [here](https://gitlab.com/alicevision/trainedVocabularyTreeData/raw/master/vlfeat_K80L3.SIFT.tree).
-* Sphere detection model (optional): for the automated sphere detection in stereo photometry.
-It can be downloaded [here](https://gitlab.com/alicevision/SphereDetectionModel/-/raw/main/sphereDetection_Mask-RCNN.onnx).
 * Color chart detection models (optional): for the detection of color charts.
 It can be downloaded [here](https://gitlab.com/alicevision/ColorchartDetectionModel).
 
@@ -579,7 +571,6 @@ Environment variables need to be set for Meshroom to find those files:
 ```
 ALICEVISION_SENSOR_DB=/path/to/database
 ALICEVISION_VOCTREE=/path/to/voctree
-ALICEVISION_SPHERE_DETECTION_MODEL=/path/to/detection/model
 ALICEVISION_COLORCHARTDETECTION_MODEL_FOLDER=/path/to/ColorChartDetectionModel
 ```
 
