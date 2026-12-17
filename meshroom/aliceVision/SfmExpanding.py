@@ -1,4 +1,4 @@
-__version__ = "2.8"
+__version__ = "2.9"
 
 from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
@@ -364,7 +364,17 @@ Bundle adjustment is performed periodically to refine all camera poses and 3D po
             label="Views And Poses",
             description="Path to the output SfMData file with cameras (views and poses).",
             value="{nodeCacheFolder}/cameras.sfm",
-        )
+        ),
+        desc.File(
+            name="statistics",
+            label="Statistics",
+            description="Path to the output json file with per-view statistics: frameId, number of observed landmarks\n"
+                        "and reprojection error: mean, and the residuals under which lie 15.87% / 84.13% (+/- 1 sigma)\n"
+                        "and 0.135% / 99.865% (+/- 3 sigma) of the observations.\n"
+                        "Displayed along the frames in the Curve Editor.",
+            value="{nodeCacheFolder}/statistics.json",
+            semantic="curves",
+        ),
     ]
 
     def onUseTemporalConstraintChanged(self, node):

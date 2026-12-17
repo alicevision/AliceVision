@@ -357,6 +357,18 @@ if (ALICEVISION_BUILD_SFM)
               Boost::json
     )
 
+    # SfM Statistics Generating
+    alicevision_add_software(aliceVision_sfmStatisticsGenerating
+        SOURCE main_sfmStatisticsGenerating.cpp
+        FOLDER ${FOLDER_SOFTWARE_UTILS}
+        LINKS aliceVision_system
+              aliceVision_cmdline
+              aliceVision_sfm
+              aliceVision_sfmData
+              aliceVision_sfmDataIO
+              Boost::program_options
+    )
+
     # SfM Colorizing
     alicevision_add_software(aliceVision_sfmColorizing
         SOURCE main_sfmColorizing.cpp
