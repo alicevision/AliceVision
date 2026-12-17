@@ -535,8 +535,8 @@ int aliceVision_main(int argc, char* argv[])
                             false
                         },
                         {
-                            //Unlock everything
-                            {false, false, false, false, false, false, false, false},
+                            // Unlock radial and decentering parameters (keep cylindrical parameters locked)
+                            {false, false, false, false, false, false, true, true},
                             false
                         }
                     };
