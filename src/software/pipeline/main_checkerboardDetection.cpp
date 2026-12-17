@@ -23,7 +23,7 @@
 // These constants define the current software version.
 // They must be updated when the command line is changed.
 #define ALICEVISION_SOFTWARE_VERSION_MAJOR 2
-#define ALICEVISION_SOFTWARE_VERSION_MINOR 0
+#define ALICEVISION_SOFTWARE_VERSION_MINOR 1
 
 namespace po = boost::program_options;
 
@@ -42,6 +42,7 @@ int aliceVision_main(int argc, char* argv[])
     bool useAllSeeds = false;
     size_t minConsensus = 5;
     size_t maxLevels = 2;
+    size_t cornerPeakRadius = 7;
 
     // Command line parameters
     // clang-format off
@@ -71,6 +72,9 @@ int aliceVision_main(int argc, char* argv[])
          "Minimum number of shared corners to merge checkerboards.")
         ("maxLevels", po::value<size_t>(&maxLevels)->default_value(maxLevels), 
          "Maximum number of levels used in multiscale point detection.")
+        ("cornerPeakRadius", po::value<size_t>(&cornerPeakRadius)->default_value(cornerPeakRadius),
+         "Radius in pixels of the window in which a corner must be the maximum Hessian response. "
+         "Lower it to detect corners closer than this radius, e.g. on very compressed checkerboard areas.")
         ("useNestedGrids", po::value<bool>(&useNestedGrids)->default_value(useNestedGrids), 
          "Images contain nested calibration grids. These grids must be centered on image center.");
     // clang-format on
@@ -80,6 +84,13 @@ int aliceVision_main(int argc, char* argv[])
     cmdline.add(optionalParams);
     if (!cmdline.execute(argc, argv))
     {
+        return EXIT_FAILURE;
+    }
+
+    // With a radius of 0, every pixel above the threshold is a local maximum: a flood of spurious corners
+    if (cornerPeakRadius == 0)
+    {
+        ALICEVISION_LOG_ERROR("cornerPeakRadius must be at least 1.");
         return EXIT_FAILURE;
     }
 
@@ -147,7 +158,7 @@ int aliceVision_main(int argc, char* argv[])
         // Lookup checkerboard
         calibration::CheckerDetector detect;
         ALICEVISION_LOG_INFO("Launching checkerboard detection");
-        if (!detect.detectCheckerboard(source, pixelRatio, doubleSize, maxLevels, minConsensus, useNestedGrids, useAllSeeds, exportDebugImages))
+        if (!detect.detectCheckerboard(source, pixelRatio, doubleSize, maxLevels, minConsensus, cornerPeakRadius, useNestedGrids, useAllSeeds, exportDebugImages))
         {
             ALICEVISION_LOG_ERROR("Detection failed");
             continue;
