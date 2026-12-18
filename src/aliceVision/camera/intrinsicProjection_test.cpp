@@ -23,10 +23,10 @@ using namespace aliceVision::camera::test;
 
 BOOST_AUTO_TEST_CASE(intrinsicProjection_cameraList)
 {
-    // 7 distortions for pinhole, 4 undistortions for pinhole, 6 x 4 pairs for pinhole,
+    // 7 distortions for pinhole, 5 undistortions for pinhole, 6 x 5 pairs for pinhole,
     // 7 distortions for equidistant, 1 equirectangular.
     const std::vector<TestCamera> cameras = makeTestCameras();
-    BOOST_CHECK_EQUAL(cameras.size(), 43);
+    BOOST_CHECK_EQUAL(cameras.size(), 50);
 
     for (const TestCamera& tc : cameras)
     {
@@ -284,9 +284,11 @@ BOOST_AUTO_TEST_CASE(intrinsicProjection_rescale)
                                     << maxErrorOdd);
 
         // Non uniform: the pixel aspect ratio changes. The anamorphic model also uses the pixel aspect
-        // ratio as its lens squeeze, so only desqueezing is exact for it (see intrinsicProjection_rescaleDesqueeze).
+        // ratio as its lens squeeze (as does 3deanamorphic4fisheye), so only desqueezing is exact for it
+        // (see intrinsicProjection_rescaleDesqueeze).
         // The image circle of equidistant cameras cannot become an ellipse.
-        if (tc.undistortionType != EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4 && !isEquidistant(tc.intrinsicType))
+        if (tc.undistortionType != EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4 &&
+            tc.undistortionType != EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE && !isEquidistant(tc.intrinsicType))
         {
             const double maxErrorNonUniform = rescaleError(*tc.intrinsic, 0.5f, 0.25f);
             BOOST_CHECK_MESSAGE(maxErrorNonUniform < 1e-3,

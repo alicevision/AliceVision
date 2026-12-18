@@ -9,6 +9,7 @@
 #include <aliceVision/system/Logger.hpp>
 #include <ceres/ceres.h>
 #include <cmath>
+#include <limits>
 
 namespace aliceVision {
 namespace calibration {
@@ -56,6 +57,12 @@ class CostLine : public ceres::CostFunction
         _undistortion->setOffset(undistortionOffset);
 
         const Vec2 ipt = _undistortion->undistort(_pt);
+        if (!ipt.allFinite())
+        {
+            // No rectilinear image for this point with these parameters
+            return false;
+        }
+
         const double pa = _undistortion->getPixelAspectRatio();
         const double ny = ipt.y() / pa;
         const double w = 1.0 / _sigma;
@@ -110,6 +117,46 @@ class CostLine : public ceres::CostFunction
     double _sigma;
 };
 
+namespace {
+
+/**
+ * @brief Stretch of the last step of the model across a line, at an undistorted point
+ * The residual of CostLine is measured in (x, y / pa) along the line normal: dividing it by this value expresses it
+ * before that step. 1 for models without such a step.
+ */
+double lineStretch(const camera::Undistortion& undistortion, const Vec2& undistortedPoint, double angle)
+{
+    if (!undistortion.hasResidualScaling() || !undistortedPoint.allFinite())
+    {
+        return 1.0;
+    }
+
+    // Line normal carried from (x, y / pa) to the isotropic space (x, y / paEff) of the stretch
+    const double pa = undistortion.getPixelAspectRatio();
+    const double paEff = undistortion.isDesqueezed() ? 1.0 : pa;
+    const Vec2 normal = Vec2(std::cos(angle), std::sin(angle) * paEff / pa).normalized();
+
+    return (undistortion.getResidualScaling(undistortedPoint) * normal).norm();
+}
+
+/**
+ * @brief Per point stretch for all the lines, with the current parameters of the undistortion
+ */
+std::vector<double> computeLineStretches(const camera::Undistortion& undistortion, const std::vector<LineWithPoints>& lines)
+{
+    std::vector<double> stretches;
+    for (const auto& l : lines)
+    {
+        for (const auto& pt : l.points)
+        {
+            stretches.push_back(lineStretch(undistortion, undistortion.undistort(pt.center), l.angle));
+        }
+    }
+    return stretches;
+}
+
+}  // namespace
+
 bool estimate(std::shared_ptr<camera::Undistortion> undistortionToEstimate,
               Statistics& statistics,
               std::vector<LineWithPoints>& lines,
@@ -127,9 +174,6 @@ bool estimate(std::shared_ptr<camera::Undistortion> undistortionToEstimate,
         return false;
     }
 
-    ceres::Problem problem;
-    ceres::LossFunction* lossFunction = nullptr;
-
     std::vector<double> undistortionParameters = undistortionToEstimate->getParameters();
     Vec2 undistortionOffset = undistortionToEstimate->getOffset();
     const std::size_t countUndistortionParams = undistortionParameters.size();
@@ -141,88 +185,127 @@ bool estimate(std::shared_ptr<camera::Undistortion> undistortionToEstimate,
         return false;
     }
 
-    double* ptrUndistortionParameters = &undistortionParameters[0];
-    double* center = &undistortionOffset.x();
-
-    // Add off center parameter
-    problem.AddParameterBlock(center, 2);
-    if (lockCenter)
+    std::size_t countPoints = 0;
+    for (const auto& l : lines)
     {
-        problem.SetParameterBlockConstant(center);
+        countPoints += l.points.size();
     }
 
-    // Add distortion parameter
-    problem.AddParameterBlock(ptrUndistortionParameters, countUndistortionParams);
+    // For models ending with a stretching step (hasResidualScaling), each residual is divided by the local stretch.
+    // The stretches are held constant during a solve (exact Jacobians) and updated between solves.
+    // Other models: a single solve, every stretch is 1.
+    const bool useStretch = undistortionToEstimate->hasResidualScaling();
+    const int maxRounds = useStretch ? 3 : 1;
+    std::vector<double> stretches;
 
-    // Check if all distortions are locked
-    bool allLocked = true;
-    for (bool lock : lockDistortions)
+    for (int round = 0; round < maxRounds; ++round)
     {
-        if (!lock)
+        std::vector<double> newStretches = useStretch ? computeLineStretches(*undistortionToEstimate, lines) : std::vector<double>(countPoints, 1.0);
+
+        if (round > 0)
         {
-            allLocked = false;
-        }
-    }
-
-    if (allLocked)
-    {
-        problem.SetParameterBlockConstant(ptrUndistortionParameters);
-    }
-    else
-    {
-        // At least one parameter is not locked
-
-        std::vector<int> constantDistortions;
-        for (int idParamDistortion = 0; idParamDistortion < static_cast<int>(lockDistortions.size()); ++idParamDistortion)
-        {
-            if (lockDistortions[idParamDistortion])
+            double maxChange = 0.0;
+            for (std::size_t i = 0; i < countPoints; ++i)
             {
-                constantDistortions.push_back(idParamDistortion);
+                maxChange = std::max(maxChange, std::abs(newStretches[i] - stretches[i]) / stretches[i]);
+            }
+
+            if (maxChange < 1e-3)
+            {
+                break;
             }
         }
 
-        if (!constantDistortions.empty())
-        {
-            ceres::SubsetManifold* subsetManifold = new ceres::SubsetManifold(countUndistortionParams, constantDistortions);
-            problem.SetManifold(ptrUndistortionParameters, subsetManifold);
-        }
-    }
+        stretches = newStretches;
 
-    for (auto& l : lines)
-    {
-        problem.AddParameterBlock(&l.angle, 1);
-        problem.AddParameterBlock(&l.dist, 1);
+        ceres::Problem problem;
+        ceres::LossFunction* lossFunction = nullptr;
 
-        if (lockAngles)
+        double* ptrUndistortionParameters = &undistortionParameters[0];
+        double* center = &undistortionOffset.x();
+
+        // Add off center parameter
+        problem.AddParameterBlock(center, 2);
+        if (lockCenter)
         {
-            problem.SetParameterBlockConstant(&l.angle);
+            problem.SetParameterBlockConstant(center);
         }
 
-        for (const auto& pt : l.points)
+        // Add distortion parameter
+        problem.AddParameterBlock(ptrUndistortionParameters, countUndistortionParams);
+
+        // Check if all distortions are locked
+        bool allLocked = true;
+        for (bool lock : lockDistortions)
         {
-            ceres::CostFunction* costFunction = new CostLine(undistortionToEstimate, pt.center, pow(2.0, pt.scale));
-            problem.AddResidualBlock(costFunction, lossFunction, &l.angle, &l.dist, center, ptrUndistortionParameters);
+            if (!lock)
+            {
+                allLocked = false;
+            }
         }
+
+        if (allLocked)
+        {
+            problem.SetParameterBlockConstant(ptrUndistortionParameters);
+        }
+        else
+        {
+            // At least one parameter is not locked
+
+            std::vector<int> constantDistortions;
+            for (int idParamDistortion = 0; idParamDistortion < static_cast<int>(lockDistortions.size()); ++idParamDistortion)
+            {
+                if (lockDistortions[idParamDistortion])
+                {
+                    constantDistortions.push_back(idParamDistortion);
+                }
+            }
+
+            if (!constantDistortions.empty())
+            {
+                ceres::SubsetManifold* subsetManifold = new ceres::SubsetManifold(countUndistortionParams, constantDistortions);
+                problem.SetManifold(ptrUndistortionParameters, subsetManifold);
+            }
+        }
+
+        std::size_t idPoint = 0;
+        for (auto& l : lines)
+        {
+            problem.AddParameterBlock(&l.angle, 1);
+            problem.AddParameterBlock(&l.dist, 1);
+
+            if (lockAngles)
+            {
+                problem.SetParameterBlockConstant(&l.angle);
+            }
+
+            for (const auto& pt : l.points)
+            {
+                ceres::CostFunction* costFunction = new CostLine(undistortionToEstimate, pt.center, pow(2.0, pt.scale) * stretches[idPoint]);
+                ++idPoint;
+                problem.AddResidualBlock(costFunction, lossFunction, &l.angle, &l.dist, center, ptrUndistortionParameters);
+            }
+        }
+
+        ceres::Solver::Options options;
+        options.use_inner_iterations = true;
+        options.max_num_iterations = 1000;
+        options.logging_type = ceres::SILENT;
+
+        ceres::Solver::Summary summary;
+        ceres::Solve(options, &problem, &summary);
+
+        ALICEVISION_LOG_TRACE(summary.FullReport());
+
+        if (!summary.IsSolutionUsable())
+        {
+            ALICEVISION_LOG_ERROR("Lens calibration estimation failed.");
+            return false;
+        }
+
+        undistortionToEstimate->setOffset(undistortionOffset);
+        undistortionToEstimate->setParameters(undistortionParameters);
     }
-
-    ceres::Solver::Options options;
-    options.use_inner_iterations = true;
-    options.max_num_iterations = 1000;
-    options.logging_type = ceres::SILENT;
-
-    ceres::Solver::Summary summary;
-    ceres::Solve(options, &problem, &summary);
-
-    ALICEVISION_LOG_TRACE(summary.FullReport());
-
-    if (!summary.IsSolutionUsable())
-    {
-        ALICEVISION_LOG_ERROR("Lens calibration estimation failed.");
-        return false;
-    }
-
-    undistortionToEstimate->setOffset(undistortionOffset);
-    undistortionToEstimate->setParameters(undistortionParameters);
 
     std::vector<double> errors;
     for (auto& l : lines)
@@ -235,9 +318,9 @@ bool estimate(std::shared_ptr<camera::Undistortion> undistortionToEstimate,
             const Vec2 ipt = undistortionToEstimate->undistort(pt.center);
             const double pa = undistortionToEstimate->getPixelAspectRatio();
             const double ny = ipt.y() / pa;
-            double divider = pow(2.0, pt.scale);
+            double divider = pow(2.0, pt.scale) * lineStretch(*undistortionToEstimate, ipt, l.angle);
             const double res = (cangle * ipt.x() + sangle * ny - l.dist) / divider;
-            errors.push_back(std::abs(res));
+            errors.push_back(std::isfinite(res) ? std::abs(res) : std::numeric_limits<double>::infinity());
         }
     }
 
@@ -256,6 +339,25 @@ bool estimate(std::shared_ptr<camera::Undistortion> undistortionToEstimate,
     statistics.lastDecile = lastDecile;
 
     return true;
+}
+
+double minimalInitialF(const camera::Undistortion& undistortion, const std::vector<LineWithPoints>& lines, double maxAngle)
+{
+    const double pa = undistortion.isDesqueezed() ? 1.0 : undistortion.getPixelAspectRatio();
+    const double diagonal = undistortion.getDiagonal();
+    const Vec2 center = undistortion.getCenter();
+
+    double maxRadius = 0.0;
+    for (const auto& l : lines)
+    {
+        for (const auto& pt : l.points)
+        {
+            const Vec2 normalized((pt.center.x() - center.x()) / diagonal, (pt.center.y() - center.y()) / (pa * diagonal));
+            maxRadius = std::max(maxRadius, normalized.norm());
+        }
+    }
+
+    return maxRadius / maxAngle;
 }
 
 }  // namespace calibration

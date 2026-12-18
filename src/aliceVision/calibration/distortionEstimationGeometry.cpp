@@ -11,9 +11,34 @@
 #include <aliceVision/sfm/bundle/manifolds/so3.hpp>
 #include <ceres/ceres.h>
 #include <cmath>
+#include <limits>
 
 namespace aliceVision {
 namespace calibration {
+
+namespace {
+
+/**
+ * @brief Weight dividing a residual (x, y with y squeezed as the image) by the stretch of the last step of the model
+ * @param undistortion the undistortion object, with the parameters of the view
+ * @param undistortedPoint the undistorted point where the residual is measured
+ * @return D * S^-1 * D^-1, S being the stretch in the isotropic space (x, y / pa) and D = diag(1, pa)
+ */
+Eigen::Matrix2d stretchWeight(const camera::Undistortion& undistortion, const Vec2& undistortedPoint)
+{
+    if (!undistortedPoint.allFinite())
+    {
+        return Eigen::Matrix2d::Identity();
+    }
+
+    const double pa = (undistortion.isDesqueezed()) ? 1.0 : undistortion.getPixelAspectRatio();
+    const Eigen::Matrix2d D = Eigen::Vector2d(1.0, pa).asDiagonal();
+    const Eigen::Matrix2d Dinv = Eigen::Vector2d(1.0, 1.0 / pa).asDiagonal();
+
+    return D * undistortion.getResidualScaling(undistortedPoint).inverse() * Dinv;
+}
+
+}  // namespace
 
 class CostPointGeometry : public ceres::CostFunction
 {
@@ -22,12 +47,15 @@ class CostPointGeometry : public ceres::CostFunction
                       const std::vector<bool>& sharedParams,
                       const Vec2& ptUndistorted,
                       const Vec2& ptDistorted,
-                      double sigma)
+                      double sigma,
+                      const Eigen::Matrix2d* weight = nullptr)
       : _undistortion(undistortion),
         _ptUndistorted(ptUndistorted),
         _ptDistorted(ptDistorted),
         _sharedParams(sharedParams),
-        _sigma(sigma)
+        _sigma(sigma),
+        _useWeight(weight != nullptr),
+        _weight(weight ? *weight : Eigen::Matrix2d::Identity())
     {
         set_num_residuals(2);
         mutable_parameter_block_sizes()->push_back(2);
@@ -41,6 +69,40 @@ class CostPointGeometry : public ceres::CostFunction
     }
 
     bool Evaluate(double const* const* parameters, double* residuals, double** jacobians) const override
+    {
+        if (!evaluateUnweighted(parameters, residuals, jacobians))
+        {
+            return false;
+        }
+
+        if (!_useWeight)
+        {
+            return true;
+        }
+
+        // Constant weight (stretch of the last step of the model): applied to the residual and to every jacobian
+        Eigen::Map<Eigen::Vector2d> r(residuals);
+        r = (_weight * r).eval();
+
+        if (jacobians == nullptr)
+        {
+            return true;
+        }
+
+        for (std::size_t idBlock = 0; idBlock < parameter_block_sizes().size(); ++idBlock)
+        {
+            if (jacobians[idBlock] != nullptr)
+            {
+                Eigen::Map<Eigen::Matrix<double, 2, Eigen::Dynamic, Eigen::RowMajor>> J(jacobians[idBlock], 2, parameter_block_sizes()[idBlock]);
+                J = (_weight * J).eval();
+            }
+        }
+
+        return true;
+    }
+
+  private:
+    bool evaluateUnweighted(double const* const* parameters, double* residuals, double** jacobians) const
     {
         const double* parameter_center = parameters[0];
         const double* parameter_distoShared = parameters[1];
@@ -84,6 +146,11 @@ class CostPointGeometry : public ceres::CostFunction
         const double pa = (_undistortion->isDesqueezed()) ? 1.0 : _undistortion->getPixelAspectRatio();
 
         const Vec2 upt = _undistortion->undistort(_ptDistorted);
+        if (!upt.allFinite())
+        {
+            // No rectilinear image for this point with these parameters
+            return false;
+        }
 
         // Estimate measure
         const Vec2 ipt = _ptUndistorted;
@@ -227,12 +294,13 @@ class CostPointGeometry : public ceres::CostFunction
         return true;
     }
 
-  private:
     std::shared_ptr<camera::Undistortion> _undistortion;
     Vec2 _ptUndistorted;
     Vec2 _ptDistorted;
     std::vector<bool> _sharedParams;
     double _sigma;
+    bool _useWeight;
+    Eigen::Matrix2d _weight;
 };
 
 void DistortionEstimationGeometry::addView(std::shared_ptr<camera::Undistortion> undistortion, const std::vector<PointPair>& pointpairs)
@@ -270,7 +338,76 @@ void DistortionEstimationGeometry::addView(std::shared_ptr<camera::Undistortion>
     _views.push_back(dev);
 }
 
+std::vector<std::vector<Eigen::Matrix2d>> DistortionEstimationGeometry::computeStretchWeights() const
+{
+    std::vector<std::vector<Eigen::Matrix2d>> weights;
+    for (const auto& view : _views)
+    {
+        view.undistortion->setOffset(view.distortionOffset);
+        view.undistortion->setParameters(view.parameters);
+
+        std::vector<Eigen::Matrix2d> viewWeights;
+        for (const auto& ppt : view.pointpairs)
+        {
+            viewWeights.push_back(stretchWeight(*view.undistortion, view.undistortion->undistort(ppt.distortedPoint)));
+        }
+        weights.push_back(viewWeights);
+    }
+    return weights;
+}
+
 bool DistortionEstimationGeometry::compute(Statistics& statistics, const bool lockCenter, const std::vector<bool>& lockDistortions)
+{
+    if (_views.size() == 0)
+    {
+        return false;
+    }
+
+    // Models without a stretching last step: a single estimation, unweighted
+    if (!_views[0].undistortion->hasResidualScaling())
+    {
+        return computeOnce(statistics, lockCenter, lockDistortions, nullptr);
+    }
+
+    // Residuals divided by the stretch, held constant during an estimation and updated between estimations
+    std::vector<std::vector<Eigen::Matrix2d>> weights;
+    for (int round = 0; round < 3; ++round)
+    {
+        std::vector<std::vector<Eigen::Matrix2d>> newWeights = computeStretchWeights();
+
+        if (round > 0)
+        {
+            double maxChange = 0.0;
+            for (std::size_t idView = 0; idView < weights.size(); ++idView)
+            {
+                for (std::size_t idPoint = 0; idPoint < weights[idView].size(); ++idPoint)
+                {
+                    const Eigen::Matrix2d& w = weights[idView][idPoint];
+                    maxChange = std::max(maxChange, (newWeights[idView][idPoint] - w).norm() / w.norm());
+                }
+            }
+
+            if (maxChange < 1e-3)
+            {
+                break;
+            }
+        }
+
+        weights = newWeights;
+
+        if (!computeOnce(statistics, lockCenter, lockDistortions, &weights))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool DistortionEstimationGeometry::computeOnce(Statistics& statistics,
+                                               const bool lockCenter,
+                                               const std::vector<bool>& lockDistortions,
+                                               const std::vector<std::vector<Eigen::Matrix2d>>* weights)
 {
     // Create ceres objects
     ceres::Problem problem;
@@ -344,9 +481,14 @@ bool DistortionEstimationGeometry::compute(Statistics& statistics, const bool lo
         }
     }
 
+    // When estimated, the distortion center is a property of the lens: one block shared by all views.
+    // When locked, each view keeps its own offset.
+    Vec2 sharedDistortionOffset = _views[0].distortionOffset;
+
     // Loop through views to create parameters
-    for (auto& view : _views)
+    for (std::size_t idView = 0; idView < _views.size(); ++idView)
     {
+        auto& view = _views[idView];
         std::vector<double>& undistortionParameters = view.parameters;
 
         // Add distortion parameter
@@ -386,8 +528,8 @@ bool DistortionEstimationGeometry::compute(Statistics& statistics, const bool lo
             }
         }
 
-        // Add off center parameter
-        double* center = &view.distortionOffset.x();
+        // Add off center parameter (adding the shared block again for the next views is a no-op)
+        double* center = lockCenter ? &view.distortionOffset.x() : &sharedDistortionOffset.x();
         problem.AddParameterBlock(center, 2);
         if (lockCenter)
         {
@@ -408,10 +550,12 @@ bool DistortionEstimationGeometry::compute(Statistics& statistics, const bool lo
         problem.SetManifold(view.R.data(), new sfm::SO3Manifold);
         problem.AddParameterBlock(view.t.data(), 3);
 
-        for (auto& ppt : view.pointpairs)
+        for (std::size_t idPoint = 0; idPoint < view.pointpairs.size(); ++idPoint)
         {
+            const PointPair& ppt = view.pointpairs[idPoint];
+            const Eigen::Matrix2d* weight = (weights) ? &(*weights)[idView][idPoint] : nullptr;
             ceres::CostFunction* costFunction =
-              new CostPointGeometry(view.undistortion, _sharedParams, ppt.undistortedPoint, ppt.distortedPoint, pow(2.0, ppt.scale));
+              new CostPointGeometry(view.undistortion, _sharedParams, ppt.undistortedPoint, ppt.distortedPoint, pow(2.0, ppt.scale), weight);
             problem.AddResidualBlock(costFunction,
                                      lossFunction,
                                      center,
@@ -446,6 +590,10 @@ bool DistortionEstimationGeometry::compute(Statistics& statistics, const bool lo
     // Analyse result by computing statistics for all views/points
     for (auto& view : _views)
     {
+        if (!lockCenter)
+        {
+            view.distortionOffset = sharedDistortionOffset;
+        }
         view.undistortion->setOffset(view.distortionOffset);
 
         for (int id = 0; id < static_cast<int>(_sharedParams.size()); id++)
@@ -478,9 +626,17 @@ bool DistortionEstimationGeometry::compute(Statistics& statistics, const bool lo
 
             double divider = pow(2.0, ppt.scale);
 
-            const double res = (view.undistortion->undistort(ppt.distortedPoint) - scaled).norm() / divider;
+            const Vec2 upt = view.undistortion->undistort(ppt.distortedPoint);
+            Vec2 error = upt - scaled;
+            if (view.undistortion->hasResidualScaling())
+            {
+                // Expressed before the stretching last step of the model
+                error = stretchWeight(*view.undistortion, upt) * error;
+            }
 
-            errors.push_back(res);
+            const double res = error.norm() / divider;
+
+            errors.push_back(std::isfinite(res) ? res : std::numeric_limits<double>::infinity());
         }
     }
 

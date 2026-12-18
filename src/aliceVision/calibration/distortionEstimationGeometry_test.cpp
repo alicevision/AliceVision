@@ -72,6 +72,8 @@ struct ModelCase
     std::vector<bool> shared;
     // Allowed error per parameter (INFINITY for parameters the board poses can compensate)
     std::vector<double> tolerances;
+    // Allowed max residual
+    double maxResidual = 1e-3;
 };
 
 const std::vector<ModelCase> allModels = {
@@ -97,6 +99,16 @@ const std::vector<ModelCase> allModels = {
    {true, true, true, true, true, true, true, true, true, true, true, false, true},
    // A per view squeeze x is compensated by the view pose (more pose parameters than a planar homography): not checked
    {1e-4, 1e-4, 1e-4, 1e-4, 1e-4, 1e-4, 1e-4, 1e-4, 1e-4, 1e-4, 1e-4, INFINITY, 1e-4}},
+  // As 3deanamorphic4, with the tan step of a wide lens (F = 1) shared and estimated from 1.2.
+  // On these boards the degree 4 polynomial can represent this tan step to a hundredth of a pixel: F and the
+  // polynomial are not separated, only the fit is checked (F is checked on a wider lens in distortionEstimationLine_test)
+  {camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE,
+   {-0.08, -0.07, 0.01, -0.01, 0.01, 0.012, 0.002, -0.002, 0.001, 0.001, 0.01, 1.01, 1.0, 1.0},
+   {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.2},
+   {false, false, false, false, false, false, false, false, false, false, false, false, true, false},
+   {true, true, true, true, true, true, true, true, true, true, true, false, true, true},
+   {INFINITY, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY},
+   0.02},
 };
 
 
@@ -286,7 +298,7 @@ BOOST_AUTO_TEST_CASE(distortionEstimationGeometry_invalidInput_fails)
 
 // Test summary:
 // - Generate 3 board views distorted with the inverse of a ground truth undistortion model
-//   - for each undistortion model: radialk3, 3declassicld, 3deradial4, 3deanamorphic4
+//   - for each undistortion model: radialk3, 3declassicld, 3deradial4, 3deanamorphic4, 3deanamorphic4fisheye
 //   - for each sensor: pixel aspect ratio 1, 1.33, 2, and 1.33, 2 on already desqueezed images
 // - Estimate the same model starting from the initial values used by distortionCalibration, all parameters shared
 //   (3deanamorphic4 as in distortionCalibration: squeeze x per view, squeeze y locked)
@@ -321,7 +333,7 @@ BOOST_AUTO_TEST_CASE(distortionEstimationGeometry_recover_allModels)
                 }
                 BOOST_TEST_MESSAGE(camera::EUNDISTORTION_enumToString(model.type) << " pa=" << sensor.pixelAspectRatio << " desqueezed=" << sensor.isDesqueezed << " max residual=" << statistics.max
                                                                                   << " param errors:" << ss.str());
-                BOOST_CHECK_SMALL(statistics.max, 1e-3);
+                BOOST_CHECK_SMALL(statistics.max, model.maxResidual);
 
                 for (const auto& undistortion : undistortions)
                 {

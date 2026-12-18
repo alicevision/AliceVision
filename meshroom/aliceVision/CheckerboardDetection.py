@@ -1,4 +1,4 @@
-__version__ = "2.0"
+__version__ = "2.1"
 
 from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
@@ -46,7 +46,7 @@ The detection method also supports nested calibration grids.
             name="useAllSeeds",
             label="Use all seeds",
             description="False will ignore seed corner point if it is already part of a detected potential checkerboard.",
-            value=False,
+            value=True,
         ),
         desc.IntParam(
             name="maxLevels",
@@ -62,6 +62,15 @@ The detection method also supports nested calibration grids.
             description="Minimum number of shared corners to merge checkerboards.",
             value=5,
             range=(1, 10, 1),
+            advanced=True
+        ),
+        desc.IntParam(
+            name="cornerPeakRadius",
+            label="Corner Peak Radius",
+            description="Radius in pixels of the window in which a corner must be the maximum Hessian response.\n"
+                        "Lower it to detect corners closer than this radius, e.g. on very compressed checkerboard areas.",
+            value=7,
+            range=(1, 15, 1),
             advanced=True
         ),
         desc.BoolParam(

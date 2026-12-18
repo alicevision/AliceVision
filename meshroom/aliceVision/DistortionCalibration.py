@@ -27,9 +27,11 @@ class DistortionCalibration(desc.AVCommandLineNode):
         desc.ChoiceParam(
             name="undistortionModelName",
             label="Undistortion Model",
-            description="model used to estimate undistortion.",
+            description="model used to estimate undistortion.\n"
+                        "3deanamorphic4fisheye is for very wide anamorphic lenses (about 30mm and below with a 2x squeeze): "
+                        "3deanamorphic4 followed by an equidistant to rectilinear step.",
             value="3deanamorphic4",
-            values=["3deanamorphic4", "3declassicld", "3deradial4"],
+            values=["3deanamorphic4", "3declassicld", "3deradial4", "3deanamorphic4fisheye"],
         ),
         desc.BoolParam(
             name="bestOnly",
@@ -55,6 +57,14 @@ class DistortionCalibration(desc.AVCommandLineNode):
             description="Force pixel aspect ratio value, overriding metadatas. Ignored if less than or equal 0.0.",
             value=0.0,
             range=(0.0, 2.0, 0.1),
+            advanced=True,
+        ),
+        desc.BoolParam(
+            name="lockOpticalCenter",
+            label="Lock Optical Center",
+            description="Keep the optical center (distortion center) at the image center.\n"
+                        "If disabled, it is estimated in the last line estimation step and in the squeeze estimation.",
+            value=True,
             advanced=True,
         ),
         desc.ChoiceParam(

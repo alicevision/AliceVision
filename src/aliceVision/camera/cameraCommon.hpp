@@ -37,6 +37,7 @@ enum EUNDISTORTION
     UNDISTORTION_3DEANAMORPHIC4,
     UNDISTORTION_3DECLASSICLD,
     UNDISTORTION_3DERADIAL4,
+    UNDISTORTION_3DEANAMORPHIC4FISHEYE,
 };
 
 enum EINTRINSIC
@@ -182,6 +183,10 @@ inline EUNDISTORTION EUNDISTORTION_stringToEnum(const std::string& undistortion)
     {
         return EUNDISTORTION::UNDISTORTION_3DERADIAL4;
     }
+    else if (type == "3deanamorphic4fisheye")
+    {
+        return EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE;
+    }
     else if (type == "radialk3")
     {
         return EUNDISTORTION::UNDISTORTION_RADIALK3;
@@ -204,6 +209,8 @@ inline std::string EUNDISTORTION_enumToString(EUNDISTORTION undistortion)
             return "3declassicld";
         case EUNDISTORTION::UNDISTORTION_3DERADIAL4:
             return "3deradial4";
+        case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE:
+            return "3deanamorphic4fisheye";
         case EUNDISTORTION::UNDISTORTION_RADIALK3:
             return "radialk3";
         case EUNDISTORTION::UNDISTORTION_NONE:
