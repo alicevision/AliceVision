@@ -307,3 +307,169 @@ BOOST_AUTO_TEST_CASE(undistortion_derivativeWrtPixel)
         }
     }
 }
+
+namespace {
+
+/// 3deanamorphic4fisheye with default parameters (no polynomial distortion) and the given F.
+std::shared_ptr<Undistortion> makeTanStep(int width, int height, double F)
+{
+    std::shared_ptr<Undistortion> model = createUndistortion(EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE, width, height);
+    std::vector<double> params = model->getParameters();
+    params[13] = F;
+    model->setParameters(params);
+    return model;
+}
+
+}  // namespace
+
+// With a huge F the tan step vanishes: same result as 3deanamorphic4.
+BOOST_AUTO_TEST_CASE(anamorphicFisheye_largeF_matches3deAnamorphic4)
+{
+    for (double pa : {1.0, 2.0})
+    {
+        BOOST_TEST_CONTEXT("pa=" << pa)
+        {
+            std::shared_ptr<Undistortion> a = createUndistortion(EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4, 1920, 1080);
+            a->setParameters(undistortionTestParameters(EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4));
+            a->setPixelAspectRatio(pa);
+
+            std::vector<double> params = undistortionTestParameters(EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4);
+            params.push_back(1e8);
+            std::shared_ptr<Undistortion> b = createUndistortion(EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE, 1920, 1080);
+            b->setParameters(params);
+            b->setPixelAspectRatio(pa);
+
+            for (const Vec2& pix : pixelGrid(*a))
+            {
+                EXPECT_MATRIX_NEAR(b->undistort(pix), a->undistort(pix), 1e-6);
+            }
+        }
+    }
+}
+
+// Polynomial off: the model is exactly the tan step.
+BOOST_AUTO_TEST_CASE(anamorphicFisheye_tanStep)
+{
+    std::shared_ptr<Undistortion> model = makeTanStep(1920, 1080, 1.0);
+
+    EXPECT_MATRIX_NEAR(model->undistortNormalized(Vec2(0.5, 0.0)), Vec2(std::tan(0.5), 0.0), 1e-12);
+    const Vec2 expected = Vec2(0.3, 0.4) * (std::tan(0.5) / 0.5);
+    EXPECT_MATRIX_NEAR(model->undistortNormalized(Vec2(0.3, 0.4)), expected, 1e-12);
+}
+
+// The tan step is radial in the scene for a squeezed plate.
+BOOST_AUTO_TEST_CASE(anamorphicFisheye_tanStepIsIsotropic)
+{
+    std::shared_ptr<Undistortion> model = makeTanStep(1920, 1080, 0.8);
+    model->setPixelAspectRatio(2.0);
+    const Vec2 c = model->getCenter();
+
+    // Same distance from the center in the desqueezed scene
+    const Vec2 px = model->undistort(c + Vec2(300.0, 0.0));
+    const Vec2 py = model->undistort(c + Vec2(0.0, 300.0 * 2.0));
+
+    BOOST_CHECK_GT(px.x() - c.x(), 300.0 * 1.01);
+    BOOST_CHECK_CLOSE(px.x() - c.x(), (py.y() - c.y()) / 2.0, 1e-9);
+}
+
+// A squeezed plate and the same plate desqueezed (twice as wide) give the same undistortion.
+BOOST_AUTO_TEST_CASE(anamorphicFisheye_squeezedDesqueezedEquivalent)
+{
+    const std::vector<double> params = undistortionTestParameters(EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE);
+
+    std::shared_ptr<Undistortion> s = createUndistortion(EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE, 1000, 800);
+    s->setParameters(params);
+    s->setPixelAspectRatio(2.0);
+
+    std::shared_ptr<Undistortion> d = createUndistortion(EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE, 2000, 800);
+    d->setParameters(params);
+    d->setPixelAspectRatio(2.0);
+    d->setDesqueezed(true);
+
+    const Vec2 cs = s->getCenter();
+    const Vec2 cd = d->getCenter();
+
+    for (const Vec2& p : pixelGrid(*s))
+    {
+        const Vec2 q(cd.x() + 2.0 * (p.x() - cs.x()), p.y());
+        const Vec2 us = s->undistort(p) - cs;
+        const Vec2 ud = d->undistort(q) - cd;
+
+        const Vec2 expected(2.0 * us.x(), us.y());
+        EXPECT_MATRIX_NEAR(ud, expected, 1e-9);
+    }
+}
+
+// Beyond 90 degrees there is no rectilinear image.
+BOOST_AUTO_TEST_CASE(anamorphicFisheye_beyondHalfPi_isNaN)
+{
+    std::shared_ptr<Undistortion> model = makeTanStep(1920, 1080, 0.5);
+
+    BOOST_CHECK(!model->undistortNormalized(Vec2(0.8, 0.0)).allFinite());
+
+    const Vec2 p(0.5, 0.2);
+    EXPECT_MATRIX_NEAR(model->inverseNormalized(model->undistortNormalized(p)), p, 1e-8);
+}
+
+// Outside the domain of the tan step (r / F >= pi / 2, or F <= 0), the derivatives and the inverse are NaN, as the
+// undistortion is.
+BOOST_AUTO_TEST_CASE(anamorphicFisheye_outsideDomain_isNaN)
+{
+    {
+        std::shared_ptr<Undistortion> model = makeTanStep(1920, 1080, 0.5);
+        const Vec2 beyond(0.8, 0.0);
+        BOOST_CHECK(!model->getDerivativeUndistortNormalizedwrtPoint(beyond).allFinite());
+        BOOST_CHECK(!model->getDerivativeUndistortNormalizedwrtParameters(beyond).allFinite());
+    }
+
+    for (double F : {0.0, -1.0})
+    {
+        BOOST_TEST_CONTEXT("F=" << F)
+        {
+            std::shared_ptr<Undistortion> model = makeTanStep(1920, 1080, F);
+            for (const Vec2& p : {Vec2(0.3, 0.1), Vec2(0.0, 0.0)})
+            {
+                BOOST_TEST_CONTEXT("p=" << p.transpose())
+                {
+                    BOOST_CHECK(!model->undistortNormalized(p).allFinite());
+                    BOOST_CHECK(!model->getDerivativeUndistortNormalizedwrtPoint(p).allFinite());
+                    BOOST_CHECK(!model->getDerivativeUndistortNormalizedwrtParameters(p).allFinite());
+                    BOOST_CHECK(!model->inverseNormalized(p).allFinite());
+                }
+            }
+        }
+    }
+}
+
+// Local stretch of the tan step, used to express the calibration residuals before the tan step.
+BOOST_AUTO_TEST_CASE(anamorphicFisheye_residualScaling)
+{
+    std::shared_ptr<Undistortion> model = makeTanStep(1920, 1080, 1.0);
+    BOOST_CHECK(model->hasResidualScaling());
+
+    const Vec2 c = model->getCenter();
+    const double d = model->getDiagonal();
+
+    // At rho = 0.5 on the x axis: radial stretch 1 + rho^2, tangential rho / atan(rho)
+    const Eigen::Matrix2d S = model->getResidualScaling(c + Vec2(0.5 * d, 0.0));
+    BOOST_CHECK_CLOSE(S(0, 0), 1.25, 1e-9);
+    BOOST_CHECK_CLOSE(S(1, 1), 0.5 / std::atan(0.5), 1e-9);
+    BOOST_CHECK_SMALL(S(0, 1), 1e-12);
+    BOOST_CHECK_SMALL(S(1, 0), 1e-12);
+
+    const Eigen::Matrix2d S0 = model->getResidualScaling(c);
+    const Eigen::Matrix2d I = Eigen::Matrix2d::Identity();
+    EXPECT_MATRIX_NEAR(S0, I, 1e-12);
+
+    for (EUNDISTORTION type : allUndistortionTypes())
+    {
+        if (type == EUNDISTORTION::UNDISTORTION_NONE || type == EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+        {
+            continue;
+        }
+        BOOST_TEST_CONTEXT(EUNDISTORTION_enumToString(type))
+        {
+            BOOST_CHECK(!createUndistortion(type, 1920, 1080)->hasResidualScaling());
+        }
+    }
+}
