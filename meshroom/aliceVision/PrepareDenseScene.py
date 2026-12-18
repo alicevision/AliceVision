@@ -2,6 +2,7 @@ __version__ = "3.1"
 
 from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
+from pyalicevision import parallelization as avpar
 
 
 class PrepareDenseScene(desc.AVCommandLineNode):
@@ -10,7 +11,7 @@ This node export undistorted images so the depth map and texturing can be comput
 """
 
     commandLine = "aliceVision_prepareDenseScene {allParams}"
-    size = desc.DynamicNodeSize("input")
+    size = avpar.DynamicViewsSize("input")
     parallelization = desc.Parallelization(blockSize=40)
     commandLineRange = "--rangeStart {rangeStart} --rangeSize {rangeBlockSize}"
 
