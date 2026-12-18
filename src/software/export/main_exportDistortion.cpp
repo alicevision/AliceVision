@@ -65,6 +65,72 @@ Vec2 getFilmbackSizeCm(const IntrinsicScaleOffsetDisto & intrinsic, const Undist
 }
 
 /**
+ * Get the focal length of the 3DE radial fisheye equidistant node equivalent to the F*tan(r/F) step
+ * of the 3deanamorphic4fisheye model: F is in units of the undistortion diagonal.
+ * @param undistortion the 3deanamorphic4fisheye undistortion object
+ * @param filmbackWidth the filmback width written in the 3DE node (cm)
+ * @return the fisheye focal length in cm
+*/
+double getFisheyeFocalCm(const Undistortion & undistortion, double filmbackWidth)
+{
+    const double F = undistortion.getParameters()[13];
+
+    return F * undistortion.getDiagonal() * filmbackWidth / undistortion.getSize().x();
+}
+
+/**
+ * Wrap the 3DE anamorphic degree 4 node of the 3deanamorphic4fisheye model in a Nuke group,
+ * followed by a 3DE radial fisheye equidistant node with zero coefficients (the F*tan(r/F) step).
+ * The fisheye node shares the filmback, lens center offset and pixel aspect of the anamorphic node.
+ * @param anamorphicNode the 3DE anamorphic degree 4 node
+ * @param fisheyeFocalCm the fisheye focal length in cm (value or animation curve)
+ * @param filmback the filmback size in cm
+ * @param lensCenterX the lens center x offset in cm (value or animation curve)
+ * @param lensCenterY the lens center y offset in cm (value or animation curve)
+ * @param pa the pixel aspect ratio
+ * @return the Nuke group
+*/
+std::string toNukeFisheyeGroup(const std::string & anamorphicNode,
+                               const std::string & fisheyeFocalCm,
+                               const Vec2 & filmback,
+                               const std::string & lensCenterX,
+                               const std::string & lensCenterY,
+                               double pa)
+{
+    std::stringstream ss;
+    ss << std::setprecision(std::numeric_limits<double>::max_digits10);
+
+    ss << "Group {\n"
+       << "name AV_3deanamorphic4fisheye\n"
+       << "}\n"
+       << "Input {\n"
+       << "inputs 0\n"
+       << "name Input1\n"
+       << "}\n"
+       << anamorphicNode
+       << "LD_3DE4_Radial_Fisheye_Equidistant_Degree_8 {\n"
+       << "direction undistort \n"
+       << "tde4_focal_length_cm " << fisheyeFocalCm << " \n"
+       << "tde4_custom_focus_distance_cm 1.0 \n"
+       << "tde4_filmback_width_cm " << filmback.x() << " \n"
+       << "tde4_filmback_height_cm " << filmback.y() << " \n"
+       << "tde4_lens_center_offset_x_cm " << lensCenterX << " \n"
+       << "tde4_lens_center_offset_y_cm " << lensCenterY << " \n"
+       << "tde4_pixel_aspect " << pa << " \n"
+       << "field_of_view_xa_unit 0.0000000 \n"
+       << "field_of_view_xb_unit 1.0000000 \n"
+       << "field_of_view_ya_unit 0.0000000 \n"
+       << "field_of_view_yb_unit 1.0000000 \n"
+       << "}\n"
+       << "Output {\n"
+       << "name Output1\n"
+       << "}\n"
+       << "end_group\n";
+
+    return ss.str();
+}
+
+/**
  * Convert the undistortion parameters from the AliceVision convention to the 3DE/Nuke convention
  * AliceVision angles are in radians, 3DE angles are in degrees.
  * @param undistortion the undistortion object
@@ -77,6 +143,7 @@ std::vector<double> getNukeParameters(const Undistortion & undistortion)
     switch (undistortion.getType())
     {
         case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4:
+        case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE:
             //Lens rotation (the y flip is handled in the model)
             params[10] = radianToDegree(params[10]);
             break;
@@ -124,7 +191,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
         return false;
     }
 
-    std::string vecFocal, vecOffsetx, vecOffsety, vecLensCenterx, vecLensCentery;
+    std::string vecFocal, vecFisheyeFocal, vecOffsetx, vecOffsety, vecLensCenterx, vecLensCentery;
     std::vector<std::string> vecParams;
     bool first = true;
     camera::EUNDISTORTION commonType;
@@ -191,6 +258,10 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
 
         
         vecFocal += sfid + " " + utils::toStringFullPrecision(focalCm) + " ";
+        if (undistortion->getType() == EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+        {
+            vecFisheyeFocal += sfid + " " + utils::toStringFullPrecision(getFisheyeFocalCm(*undistortion, filmback.x())) + " ";
+        }
         vecOffsetx += sfid + " " + utils::toStringFullPrecision(offset.x()) + " ";
         vecOffsety += sfid + " " + utils::toStringFullPrecision(-offset.y()) + " ";
         vecLensCenterx += sfid + " " + utils::toStringFullPrecision(lensCenterOffset.x()) + " ";
@@ -210,6 +281,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
     }
 
     vecFocal = "{{curve " + vecFocal + "}}";
+    vecFisheyeFocal = "{{curve " + vecFisheyeFocal + "}}";
     std::string vecOffset = "{{curve "+ vecOffsetx+ "} {curve " + vecOffsety + "}}";
     vecLensCenterx = "{{curve " + vecLensCenterx + "}}";
     vecLensCentery = "{{curve " + vecLensCentery + "}}";
@@ -240,6 +312,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
                << "\n";
             break;
         case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4:
+        case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE:
             ss  << "LD_3DE4_Anamorphic_Standard_Degree_4 {\n"
                 << "direction undistort \n"
                 << "tde4_focal_length_cm " << vecFocal << " \n" 
@@ -319,6 +392,10 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
     }
 
     content = ss.str();
+    if (commonType == EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+    {
+        content = toNukeFisheyeGroup(content, vecFisheyeFocal, commonFilmback, vecLensCenterx, vecLensCentery, commonPixelAspect);
+    }
 
     return true;
 }
@@ -361,6 +438,7 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
                << "\n";
             break;
         case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4:
+        case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE:
             ss  << "LD_3DE4_Anamorphic_Standard_Degree_4 {\n"
                 << "direction undistort \n"
                 << "tde4_focal_length_cm " << focalCm << " \n" 
@@ -437,6 +515,16 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
         default:
             ALICEVISION_THROW_ERROR(
               "Unsupported intrinsic type for conversion to Nuke LensDistortion node: " << EUNDISTORTION_enumToString(undistortion->getType()));
+    }
+
+    if (undistortion->getType() == EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+    {
+        return toNukeFisheyeGroup(ss.str(),
+                                  utils::toStringFullPrecision(getFisheyeFocalCm(*undistortion, filmback.x())),
+                                  filmback,
+                                  utils::toStringFullPrecision(lensCenterOffset.x()),
+                                  utils::toStringFullPrecision(lensCenterOffset.y()),
+                                  pa);
     }
 
     return ss.str();
