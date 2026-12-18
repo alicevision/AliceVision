@@ -45,6 +45,18 @@
 namespace po = boost::program_options;
 using namespace aliceVision;
 
+/**
+ * @brief Estimate the squeeze (and refine the distortion) from the geometry of the checkerboards.
+ * For each view, the board is matched to a regular grid; all views share the same undistortion.
+ * The estimation runs in two stages: first the anamorphic rotation and the horizontal squeeze, then all the
+ * parameters but the vertical squeeze (and, for the fisheye model, F in the second stage only).
+ * @param[in] boardsAllImages the checkerboard detections, indexed by view id; every view must hold exactly
+ *            one board
+ * @param[in,out] undistortion the undistortion to refine, initialized by the line estimation
+ * @param[out] statistics the residual statistics of the last stage
+ * @param[in] lockCenter keep the optical center fixed
+ * @return false if a view does not hold exactly one board or a stage failed
+ */
 bool processPerspective(const std::map<IndexT, calibration::CheckerDetector> & boardsAllImages,        
                         std::shared_ptr<camera::Undistortion> & undistortion,  
                         calibration::Statistics & statistics,
@@ -132,7 +144,18 @@ bool processPerspective(const std::map<IndexT, calibration::CheckerDetector> & b
     return runStage(locksStep1, 1) && runStage(locksStep2, 2);
 }
 
-// Utility lambda to create lines by iterating over a board's cells in a given order
+/**
+ * @brief Create lines of points by iterating over a board's cells in a given order.
+ * Lines with less than 5 detected corners are discarded.
+ * @param[in] corners the detected corners, indexed by the board cells
+ * @param[in] board the board, giving for each cell the index of its corner (or UndefinedIndexT)
+ * @param[in] exploreByRow one line per board row if true, per board column otherwise
+ * @param[in] replaceRowWithSum use the sum of the two indices as the row index (diagonal lines)
+ * @param[in] replaceColWithSum use the sum of the two indices as the column index (diagonal lines)
+ * @param[in] flipRow mirror the row index (anti-diagonal lines)
+ * @param[in] flipCol mirror the column index (anti-diagonal lines)
+ * @return the lines, with a default line initialization
+ */
 std::vector<calibration::LineWithPoints> createLines(
                 const std::vector<calibration::CheckerDetector::CheckerBoardCorner> & corners,
                 const calibration::CheckerDetector::CheckerBoard& board,
@@ -190,6 +213,12 @@ std::vector<calibration::LineWithPoints> createLines(
     return lines;
 }
 
+/**
+ * @brief Create the lines (rows, columns and diagonals) of all the boards of a checkerboard detection.
+ * @param[out] lineWithPoints the vector the lines are appended to
+ * @param[in] detect the checkerboard detection of one view
+ * @return true if more than one line is available
+ */
 bool retrieveLines(std::vector<calibration::LineWithPoints>& lineWithPoints, const calibration::CheckerDetector& detect)
 {
     const std::vector<calibration::CheckerDetector::CheckerBoardCorner>& corners = detect.getCorners();
@@ -217,12 +246,28 @@ bool retrieveLines(std::vector<calibration::LineWithPoints>& lineWithPoints, con
     return lineWithPoints.size() > 1;
 }
 
+/**
+ * @brief One stage of the line based distortion estimation.
+ */
 struct MinimizationStep
 {
+    /// For each undistortion parameter, true if it is kept fixed in this stage
     std::vector<bool> locks;
+    /// Keep the line angles fixed in this stage
     bool lockAngles;
 };
 
+/**
+ * @brief Estimate the undistortion parameters from lines, running the minimization steps in order.
+ * The optical center is locked in every step but the last one, where lockCenterLastStep applies.
+ * @param[in,out] undistortion the undistortion to estimate, reset to initialParams first
+ * @param[out] statistics the residual statistics of the last step
+ * @param[in,out] lines the lines of points, whose line parameters are estimated too
+ * @param[in] initialParams the initial undistortion parameters
+ * @param[in] steps the minimization steps
+ * @param[in] lockCenterLastStep keep the optical center fixed in the last step
+ * @return false if a step failed
+ */
 bool estimateDistortionMultiStep(std::shared_ptr<camera::Undistortion> undistortion,
                                  calibration::Statistics& statistics,
                                  std::vector<calibration::LineWithPoints>& lines,
@@ -255,6 +300,433 @@ bool estimateDistortionMultiStep(std::shared_ptr<camera::Undistortion> undistort
         ALICEVISION_LOG_INFO("Last decile of error: " << statistics.lastDecile);
         ALICEVISION_LOG_INFO("Max of error: " << statistics.max);
     }
+
+    return true;
+}
+
+/**
+ * @brief Load the detected checkerboards of every view of the SfMData.
+ * Views without a "checkers_<viewId>.json" file in the folder are skipped.
+ * @param[in] sfmData the SfMData whose views are looked up
+ * @param[in] checkerBoardsPath the folder holding the checkerboard json files
+ * @return the checkerboards, indexed by view id
+ */
+std::map<IndexT, calibration::CheckerDetector> loadCheckerboards(const sfmData::SfMData& sfmData, const std::string& checkerBoardsPath)
+{
+    std::map<IndexT, calibration::CheckerDetector> boardsAllImages;
+    for (const auto& pv : sfmData.getViews())
+    {
+        const IndexT viewId = pv.first;
+
+        // Read the json file
+        std::stringstream ss;
+        ss << checkerBoardsPath << "/"
+           << "checkers_" << viewId << ".json";
+        std::ifstream inputfile(ss.str());
+        if (!inputfile.is_open())
+        {
+            continue;
+        }
+
+        std::stringstream buffer;
+        buffer << inputfile.rdbuf();
+        boost::json::value jv = boost::json::parse(buffer.str());
+
+        // Store the checkerboard
+        boardsAllImages[viewId] = boost::json::value_to<calibration::CheckerDetector>(jv);
+    }
+
+    return boardsAllImages;
+}
+
+/**
+ * @brief Select the views used to calibrate an intrinsic.
+ * @param[in] sfmData the SfMData holding the views
+ * @param[in] boardsAllImages the checkerboard detections, indexed by view id; with bestOnly, a view without
+ *            detection is never selected
+ * @param[in] intrinsicId the id of the intrinsic
+ * @param[in] bestOnly select only the view with the best checkerboard score, instead of all the views
+ * @return the ids of the selected views, empty if none
+ */
+std::set<IndexT> selectViews(const sfmData::SfMData& sfmData,
+                             const std::map<IndexT, calibration::CheckerDetector>& boardsAllImages,
+                             const IndexT intrinsicId,
+                             const bool bestOnly)
+{
+    std::set<IndexT> usedViews;
+
+    if (!bestOnly)
+    {
+        //Keep all boards from the same intrinsic
+        for (auto& [viewId, view] : sfmData.getViews())
+        {
+            if (view->getIntrinsicId() != intrinsicId)
+            {
+                continue;
+            }
+
+            usedViews.insert(viewId);
+        }
+    }
+    else 
+    {
+        IndexT bestView = UndefinedIndexT;
+        double bestScore = 0.0;
+
+        for (auto& [viewId, view] : sfmData.getViews())
+        {
+            if (view->getIntrinsicId() != intrinsicId)
+            {
+                continue;
+            }
+
+            const auto it = boardsAllImages.find(viewId);
+            if (it == boardsAllImages.end())
+            {
+                continue;
+            }
+
+            const double score = it->second.getScore();
+            if (score > bestScore)
+            {
+                bestView = viewId;
+                bestScore = score;
+            }
+        }
+        
+        
+        if (bestView != UndefinedIndexT)
+        {
+            ALICEVISION_LOG_INFO("Selecting view #" << bestView << " for intrinsic #" << intrinsicId << ".");
+            usedViews.insert(bestView);
+        }
+    }
+
+    return usedViews;
+}
+
+/**
+ * @brief Estimate the undistortion of one intrinsic from the checkerboards of its views.
+ * On success, the intrinsic is replaced by a pinhole camera holding the estimated undistortion.
+ * An intrinsic without any checkerboard is left unchanged.
+ * @param[in] sfmData the SfMData holding the views of the intrinsic
+ * @param[in] boardsAllImages the checkerboard detections, indexed by view id
+ * @param[in] intrinsicId the id of the intrinsic to calibrate
+ * @param[in,out] intrinsicPtr the intrinsic to calibrate, replaced by the calibrated camera on success
+ * @param[in] undistortionModel the undistortion model to estimate
+ * @param[in] forcedPixelAspectRatio the pixel aspect ratio overriding the metadata, ignored if <= 0
+ * @param[in] isDesqueezed true if the images are already desqueezed
+ * @param[in] bestOnly use only the view with the best checkerboard score, instead of all the views
+ * @param[in] handleSqueeze estimate the squeeze after the distortion (anamorphic models only)
+ * @param[in] lockOpticalCenter keep the optical center at the image center
+ * @return false if the calibration failed
+ */
+bool calibrateIntrinsic(const sfmData::SfMData& sfmData,
+                        const std::map<IndexT, calibration::CheckerDetector>& boardsAllImages,
+                        const IndexT intrinsicId,
+                        std::shared_ptr<camera::IntrinsicBase>& intrinsicPtr,
+                        const camera::EUNDISTORTION undistortionModel,
+                        const double forcedPixelAspectRatio,
+                        const bool isDesqueezed,
+                        const bool bestOnly,
+                        const bool handleSqueeze,
+                        const bool lockOpticalCenter)
+{
+    //Make sure we have only one aspect ratio per intrinsics
+    std::set<double> pa;
+    for (auto& [viewId, viewPtr] : sfmData.getViews())
+    {
+        if (viewPtr->getIntrinsicId() == intrinsicId)
+        {
+            pa.insert(viewPtr->getImage().getDoubleMetadata({"PixelAspectRatio"}));
+        }
+    }
+    
+    if (pa.size() != 1)
+    {
+        ALICEVISION_LOG_ERROR("An intrinsic has multiple views with different Pixel Aspect Ratios");
+        return false;
+    }
+
+    double pixelAspectRatio = *pa.begin();
+
+    if (forcedPixelAspectRatio > 0.0)
+    {
+        pixelAspectRatio = forcedPixelAspectRatio;
+        ALICEVISION_LOG_INFO("A parameters has overriden the pixel aspect ratio to " << forcedPixelAspectRatio);
+    }
+
+    // Convert to pinhole
+    std::shared_ptr<camera::Pinhole> cameraIn = std::dynamic_pointer_cast<camera::Pinhole>(intrinsicPtr);
+
+    // Create new camera corresponding to given model
+    std::shared_ptr<camera::Pinhole> cameraOut =
+        std::dynamic_pointer_cast<camera::Pinhole>(
+            camera::createIntrinsic(
+                camera::EINTRINSIC::PINHOLE_CAMERA,
+                camera::EDISTORTION::DISTORTION_NONE,
+                undistortionModel,
+                cameraIn->w(), 
+                cameraIn->h()
+            )
+        );
+
+    if (!cameraIn || !cameraOut)
+    {
+        ALICEVISION_LOG_ERROR("Only work for pinhole cameras");
+        return false;
+    }
+
+    ALICEVISION_LOG_INFO("Processing Intrinsic " << intrinsicId);
+
+    // Copy internal data from input camera to output camera
+    cameraOut->setSensorWidth(cameraIn->sensorWidth());
+    cameraOut->setSensorHeight(cameraIn->sensorHeight());
+    cameraOut->setSerialNumber(cameraIn->serialNumber());
+    cameraOut->setScale(cameraIn->getScale());
+    cameraOut->setOffset(cameraIn->getOffset());
+
+    // Change distortion initialization mode to calibrated
+    cameraOut->setDistortionInitializationMode(camera::EInitMode::CALIBRATED);
+
+    // Retrieve undistortion object
+    std::shared_ptr<camera::Undistortion> undistortion = cameraOut->getUndistortion();
+    if (!undistortion)
+    {
+        ALICEVISION_LOG_ERROR("Only work for cameras that support undistortion");
+        return false;
+    }
+
+    undistortion->setPixelAspectRatio(pixelAspectRatio);
+    undistortion->setDesqueezed(isDesqueezed);
+    
+    const std::set<IndexT> usedViews = selectViews(sfmData, boardsAllImages, intrinsicId, bestOnly);
+
+    if (usedViews.size() == 0)
+    {
+        ALICEVISION_LOG_INFO("An intrinsic has no associated checkerboard.");
+        return true;
+    }
+
+    // Detections of the selected views which found a board: the squeeze estimation uses them only
+    std::map<IndexT, calibration::CheckerDetector> usedBoards;
+    for (const IndexT viewId : usedViews)
+    {
+        const auto it = boardsAllImages.find(viewId);
+        if (it != boardsAllImages.end() && !it->second.getBoards().empty())
+        {
+            usedBoards.insert(*it);
+        }
+    }
+
+    // Transform checkerboards to line With points
+    std::vector<calibration::LineWithPoints> allLinesWithPoints;
+    for (const IndexT viewId : usedViews)
+    {
+        const auto it = boardsAllImages.find(viewId);
+        if (it == boardsAllImages.end())
+        {
+            continue;
+        }
+
+        std::vector<calibration::LineWithPoints> linesWithPoints;
+        if (!retrieveLines(linesWithPoints, it->second))
+        {
+            continue;
+        }
+
+        allLinesWithPoints.insert(allLinesWithPoints.end(), linesWithPoints.begin(), linesWithPoints.end());
+    }
+
+    calibration::Statistics statistics;
+    std::vector<double> initialParams;
+    std::vector<MinimizationStep> steps;
+
+    if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4)
+    { 
+        initialParams = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0};
+        steps = {
+                {
+                    //First, lock everything but lines parameters
+                    {true, true, true, true, true, true, true, true, true, true, true, true, true},
+                    false
+                },
+                {
+                    //Unlock 4th first monomials coefficients
+                    {false, false, false, false, true, true, true, true, true, true, true, true, true},
+                    false
+                },
+                {
+                    //Unlock all monomials coefficients
+                    {false, false, false, false, false, false, false, false, false, false, true, true, true},
+                    false
+                },
+                {
+                    //Unlock shear
+                    {false, false, false, false, false, false, false, false, false, false, false, true, true},
+                    false
+                }
+            };
+    }
+    else if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DECLASSICLD)
+    {
+        initialParams = {0.0, 1.0, 0.0, 0.0, 0.0};
+        steps = {
+                    {
+                        //First, lock everything but lines 
+                        {true, true, true, true, true},
+                        false
+                    },
+                    {
+                        //Unlock everything but anamorphic part
+                        {false, true, false, false, false},
+                        false
+                    },
+                    {
+                        //Unlock everything
+                        {false, false, false, false, false},
+                        false
+                    }
+                };
+    }
+    else if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DERADIAL4)
+    {
+        initialParams = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+        steps = {
+                    {
+                        {true, true, true, true, true, true, true, true},
+                        false
+                    },
+                    {
+                        //lock everything but lines and first coefficient 
+                        {false, true, true, true, true, true, true, true},
+                        false
+                    },
+                    {
+                        // Unlock radial and decentering parameters (keep cylindrical parameters locked)
+                        {false, false, false, false, false, false, true, true},
+                        false
+                    }
+                };
+    }
+    else if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+    {
+        // Initial F: the lens focal in pixels of the image width, in the units of the model (pixels divided by
+        // the half diagonal). The filmback width is the desqueezed width of the image (as in applyCalibration):
+        // the sensor width for a desqueezed plate, the sensor width times the squeeze otherwise.
+        const double focalMm = cameraIn->getInitialFocalLength();
+        const double sensorWidthMm = cameraIn->sensorWidth();
+        double initialF = 1.0;
+        if (focalMm > 0.0 && sensorWidthMm > 0.0)
+        {
+            const double filmbackWidthMm = isDesqueezed ? sensorWidthMm : sensorWidthMm * pixelAspectRatio;
+            const double focalPixels = focalMm / filmbackWidthMm * static_cast<double>(cameraIn->w());
+            initialF = focalPixels / undistortion->getDiagonal();
+            ALICEVISION_LOG_INFO("Initial F from the metadata (focal " << focalMm << "mm, sensor width " << sensorWidthMm
+                                                                      << "mm): " << initialF);
+        }
+        else
+        {
+            ALICEVISION_LOG_WARNING("Unknown focal length or sensor width: initial F set to " << initialF
+                                                                                             << " (about 115 degrees on the image diagonal).");
+        }
+
+        // With the initial parameters, every point must have a rectilinear image (below 90 degrees, with a margin)
+        const double minimalF = calibration::minimalInitialF(*undistortion, allLinesWithPoints, 0.8 * M_PI_2);
+        if (initialF < minimalF)
+        {
+            ALICEVISION_LOG_WARNING("Initial F " << initialF << " puts lens grid points beyond 90 degrees: initial F set to " << minimalF);
+            initialF = minimalF;
+        }
+
+        // As 3deanamorphic4, F estimated with all the polynomial coefficients
+        initialParams = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, initialF};
+        steps = {
+                {
+                    //First, lock everything but lines parameters
+                    {true, true, true, true, true, true, true, true, true, true, true, true, true, true},
+                    false
+                },
+                {
+                    //Unlock 4th first monomials coefficients
+                    {false, false, false, false, true, true, true, true, true, true, true, true, true, true},
+                    false
+                },
+                {
+                    //Unlock all monomials coefficients and F
+                    {false, false, false, false, false, false, false, false, false, false, true, true, true, false},
+                    false
+                },
+                {
+                    //Unlock shear
+                    {false, false, false, false, false, false, false, false, false, false, false, true, true, false},
+                    false
+                }
+            };
+    }
+    else
+    {
+        ALICEVISION_LOG_ERROR("Unsupported camera model for undistortion.");
+        return false;
+    }
+    
+    ALICEVISION_LOG_INFO("Estimate distortion parameters");
+    if (!estimateDistortionMultiStep(undistortion, statistics, 
+                                    allLinesWithPoints, 
+                                    initialParams, steps, lockOpticalCenter))
+    {
+        ALICEVISION_LOG_ERROR("Error estimating distortion");
+        return false;
+    }
+
+    if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4 ||
+        undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+    {
+        if (handleSqueeze)
+        {
+            if (!processPerspective(usedBoards, undistortion, statistics, lockOpticalCenter))
+            {
+                ALICEVISION_LOG_ERROR("Error estimating the squeeze");
+                return false;
+            }
+        }
+    }
+
+    if (statistics.lastDecile > 1.0)
+    {
+        ALICEVISION_LOG_ERROR("Quality seems off for the calibration");
+    }
+
+    if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+    {
+        const double F = undistortion->getParameters()[13];
+        std::stringstream ss;
+        ss << "Estimated F: " << F;
+        if (cameraIn->sensorWidth() > 0.0)
+        {
+            // Inverse of the initial value formula
+            const double filmbackWidthMm = isDesqueezed ? cameraIn->sensorWidth() : cameraIn->sensorWidth() * pixelAspectRatio;
+            const double focalMm = F * undistortion->getDiagonal() / static_cast<double>(cameraIn->w()) * filmbackWidthMm;
+            ss << " (equivalent lens focal " << focalMm << "mm)";
+        }
+        ALICEVISION_LOG_INFO(ss.str());
+    }
+
+    if (!lockOpticalCenter)
+    {
+        const Vec2 offset = undistortion->getOffset();
+        ALICEVISION_LOG_INFO("Estimated optical center offset: (" << offset.x() << ", " << offset.y() << ") pixels");
+
+        // A large offset is more likely a drift than a real lens property
+        if (offset.norm() > 0.02 * undistortion->getSize().norm())
+        {
+            ALICEVISION_LOG_WARNING("The estimated optical center is far from the image center: "
+                                    "check the result, or lock the optical center (lockOpticalCenter).");
+        }
+    }
+
+    // Override input intrinsic with output camera
+    intrinsicPtr = cameraOut;
 
     return true;
 }
@@ -320,27 +792,7 @@ int aliceVision_main(int argc, char* argv[])
     }
 
     // Load the checkerboards
-    std::map<IndexT, calibration::CheckerDetector> boardsAllImages;
-    for (auto& pv : sfmData.getViews())
-    {
-        IndexT viewId = pv.first;
-
-        // Read the json file
-        std::stringstream ss;
-        ss << checkerBoardsPath << "/"
-           << "checkers_" << viewId << ".json";
-        std::ifstream inputfile(ss.str());
-        if (!inputfile.is_open())
-            continue;
-
-        std::stringstream buffer;
-        buffer << inputfile.rdbuf();
-        boost::json::value jv = boost::json::parse(buffer.str());
-
-        // Store the checkerboard
-        calibration::CheckerDetector detector(boost::json::value_to<calibration::CheckerDetector>(jv));
-        boardsAllImages[viewId] = detector;
-    }
+    const std::map<IndexT, calibration::CheckerDetector> boardsAllImages = loadCheckerboards(sfmData, checkerBoardsPath);
 
     // Retrieve camera model
     camera::EUNDISTORTION undistortionModel = camera::EUNDISTORTION_stringToEnum(undistortionModelName);
@@ -348,336 +800,19 @@ int aliceVision_main(int argc, char* argv[])
     // Calibrate each intrinsic independently
     for (auto& [intrinsicId, intrinsicPtr] : sfmData.getIntrinsics())
     {
-        //Make sure we have only one aspect ratio per intrinsics
-        std::set<double> pa;
-        for (auto& [viewId, viewPtr] : sfmData.getViews())
+        if (!calibrateIntrinsic(sfmData,
+                                boardsAllImages,
+                                intrinsicId,
+                                intrinsicPtr,
+                                undistortionModel,
+                                forcedPixelAspectRatio,
+                                isDesqueezed,
+                                bestOnly,
+                                handleSqueeze,
+                                lockOpticalCenter))
         {
-            if (viewPtr->getIntrinsicId() == intrinsicId)
-            {
-                pa.insert(viewPtr->getImage().getDoubleMetadata({"PixelAspectRatio"}));
-            }
-        }
-        
-        if (pa.size() != 1)
-        {
-            ALICEVISION_LOG_ERROR("An intrinsic has multiple views with different Pixel Aspect Ratios");
             return EXIT_FAILURE;
         }
-
-        double pixelAspectRatio = *pa.begin();
-
-        if (forcedPixelAspectRatio > 0.0)
-        {
-            pixelAspectRatio = forcedPixelAspectRatio;
-            ALICEVISION_LOG_INFO("A parameters has overriden the pixel aspect ratio to " << forcedPixelAspectRatio);
-        }
-
-        // Convert to pinhole
-        std::shared_ptr<camera::Pinhole> cameraIn = std::dynamic_pointer_cast<camera::Pinhole>(intrinsicPtr);
-
-        // Create new camera corresponding to given model
-        std::shared_ptr<camera::Pinhole> cameraOut =
-            std::dynamic_pointer_cast<camera::Pinhole>(
-                camera::createIntrinsic(
-                    camera::EINTRINSIC::PINHOLE_CAMERA,
-                    camera::EDISTORTION::DISTORTION_NONE,
-                    undistortionModel,
-                    cameraIn->w(), 
-                    cameraIn->h()
-                )
-            );
-
-        if (!cameraIn || !cameraOut)
-        {
-            ALICEVISION_LOG_ERROR("Only work for pinhole cameras");
-            return EXIT_FAILURE;
-        }
-
-        ALICEVISION_LOG_INFO("Processing Intrinsic " << intrinsicId);
-
-        // Copy internal data from input camera to output camera
-        cameraOut->setSensorWidth(cameraIn->sensorWidth());
-        cameraOut->setSensorHeight(cameraIn->sensorHeight());
-        cameraOut->setSerialNumber(cameraIn->serialNumber());
-        cameraOut->setScale(cameraIn->getScale());
-        cameraOut->setOffset(cameraIn->getOffset());
-
-        // Change distortion initialization mode to calibrated
-        cameraOut->setDistortionInitializationMode(camera::EInitMode::CALIBRATED);
-
-        // Retrieve undistortion object
-        std::shared_ptr<camera::Undistortion> undistortion = cameraOut->getUndistortion();
-        if (!undistortion)
-        {
-            ALICEVISION_LOG_ERROR("Only work for cameras that support undistortion");
-            return EXIT_FAILURE;
-        }
-
-        undistortion->setPixelAspectRatio(pixelAspectRatio);
-        undistortion->setDesqueezed(isDesqueezed);
-        
-        std::set<IndexT> usedViews;
-
-        if (!bestOnly)
-        {
-            //Keep all boards from the same intrinsic
-            for (auto& [viewId, view] : sfmData.getViews())
-            {
-                if (view->getIntrinsicId() != intrinsicId)
-                {
-                    continue;
-                }
-
-                usedViews.insert(viewId);
-            }
-        }
-        else 
-        {
-            IndexT bestView = UndefinedIndexT;
-            double bestScore = 0.0;
-
-            for (auto& [viewId, view] : sfmData.getViews())
-            {
-                if (view->getIntrinsicId() != intrinsicId)
-                {
-                    continue;
-                }
-
-                double score = boardsAllImages[viewId].getScore();
-                if (score > bestScore)
-                {
-                    bestView = viewId;
-                    bestScore = score;
-                }
-            }
-            
-            
-            if (bestView != UndefinedIndexT)
-            {
-                ALICEVISION_LOG_INFO("Selecting view #" << bestView << " for intrinsic #" << intrinsicId << ".");
-                usedViews.insert(bestView);
-            }
-        }
-
-        if (usedViews.size() == 0)
-        {
-            ALICEVISION_LOG_INFO("An intrinsic has no associated checkerboard.");
-            continue;
-        }
-
-        // Detections of the selected views which found a board: the squeeze estimation uses them only
-        std::map<IndexT, calibration::CheckerDetector> usedBoards;
-        for (const IndexT viewId : usedViews)
-        {
-            const auto it = boardsAllImages.find(viewId);
-            if (it != boardsAllImages.end() && !it->second.getBoards().empty())
-            {
-                usedBoards.insert(*it);
-            }
-        }
-
-        // Transform checkerboards to line With points
-        std::vector<calibration::LineWithPoints> allLinesWithPoints;
-        for (auto & viewId : usedViews)
-        {
-            std::vector<calibration::LineWithPoints> linesWithPoints;
-            if (!retrieveLines(linesWithPoints, boardsAllImages[viewId]))
-            {
-                continue;
-            }
-
-            allLinesWithPoints.insert(allLinesWithPoints.end(), linesWithPoints.begin(), linesWithPoints.end());
-        }
-
-        calibration::Statistics statistics;
-        std::vector<double> initialParams;
-        std::vector<MinimizationStep> steps;
-
-        if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4)
-        { 
-            initialParams = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0};
-            steps = {
-                    {
-                        //First, lock everything but lines parameters
-                        {true, true, true, true, true, true, true, true, true, true, true, true, true},
-                        false
-                    },
-                    {
-                        //Unlock 4th first monomials coefficients
-                        {false, false, false, false, true, true, true, true, true, true, true, true, true},
-                        false
-                    },
-                    {
-                        //Unlock all monomials coefficients
-                        {false, false, false, false, false, false, false, false, false, false, true, true, true},
-                        false
-                    },
-                    {
-                        //Unlock shear
-                        {false, false, false, false, false, false, false, false, false, false, false, true, true},
-                        false
-                    }
-                };
-        }
-        else if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DECLASSICLD)
-        {
-            initialParams = {0.0, 1.0, 0.0, 0.0, 0.0};
-            steps = {
-                        {
-                            //First, lock everything but lines 
-                            {true, true, true, true, true},
-                            false
-                        },
-                        {
-                            //Unlock everything but anamorphic part
-                            {false, true, false, false, false},
-                            false
-                        },
-                        {
-                            //Unlock everything
-                            {false, false, false, false, false},
-                            false
-                        }
-                    };
-        }
-        else if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DERADIAL4)
-        {
-            initialParams = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-            steps = {
-                        {
-                            {true, true, true, true, true, true, true, true},
-                            false
-                        },
-                        {
-                            //lock everything but lines and first coefficient 
-                            {false, true, true, true, true, true, true, true},
-                            false
-                        },
-                        {
-                            // Unlock radial and decentering parameters (keep cylindrical parameters locked)
-                            {false, false, false, false, false, false, true, true},
-                            false
-                        }
-                    };
-        }
-        else if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
-        {
-            // Initial F: the lens focal in pixels of the image width, in the units of the model (pixels divided by
-            // the half diagonal). The filmback width is the desqueezed width of the image (as in applyCalibration):
-            // the sensor width for a desqueezed plate, the sensor width times the squeeze otherwise.
-            const double focalMm = cameraIn->getInitialFocalLength();
-            const double sensorWidthMm = cameraIn->sensorWidth();
-            double initialF = 1.0;
-            if (focalMm > 0.0 && sensorWidthMm > 0.0)
-            {
-                const double filmbackWidthMm = isDesqueezed ? sensorWidthMm : sensorWidthMm * pixelAspectRatio;
-                const double focalPixels = focalMm / filmbackWidthMm * static_cast<double>(cameraIn->w());
-                initialF = focalPixels / undistortion->getDiagonal();
-                ALICEVISION_LOG_INFO("Initial F from the metadata (focal " << focalMm << "mm, sensor width " << sensorWidthMm
-                                                                          << "mm): " << initialF);
-            }
-            else
-            {
-                ALICEVISION_LOG_WARNING("Unknown focal length or sensor width: initial F set to " << initialF
-                                                                                                 << " (about 115 degrees on the image diagonal).");
-            }
-
-            // With the initial parameters, every point must have a rectilinear image (below 90 degrees, with a margin)
-            const double minimalF = calibration::minimalInitialF(*undistortion, allLinesWithPoints, 0.8 * M_PI_2);
-            if (initialF < minimalF)
-            {
-                ALICEVISION_LOG_WARNING("Initial F " << initialF << " puts lens grid points beyond 90 degrees: initial F set to " << minimalF);
-                initialF = minimalF;
-            }
-
-            // As 3deanamorphic4, F estimated with all the polynomial coefficients
-            initialParams = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, initialF};
-            steps = {
-                    {
-                        //First, lock everything but lines parameters
-                        {true, true, true, true, true, true, true, true, true, true, true, true, true, true},
-                        false
-                    },
-                    {
-                        //Unlock 4th first monomials coefficients
-                        {false, false, false, false, true, true, true, true, true, true, true, true, true, true},
-                        false
-                    },
-                    {
-                        //Unlock all monomials coefficients and F
-                        {false, false, false, false, false, false, false, false, false, false, true, true, true, false},
-                        false
-                    },
-                    {
-                        //Unlock shear
-                        {false, false, false, false, false, false, false, false, false, false, false, true, true, false},
-                        false
-                    }
-                };
-        }
-        else
-        {
-            ALICEVISION_LOG_ERROR("Unsupported camera model for undistortion.");
-            return EXIT_FAILURE;
-        }
-        
-        ALICEVISION_LOG_INFO("Estimate distortion parameters");
-        if (!estimateDistortionMultiStep(undistortion, statistics, 
-                                        allLinesWithPoints, 
-                                        initialParams, steps, lockOpticalCenter))
-        {
-            ALICEVISION_LOG_ERROR("Error estimating distortion");
-            return EXIT_FAILURE;
-        }
-
-        if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4 ||
-            undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
-        {
-            if (handleSqueeze)
-            {
-                if (!processPerspective(usedBoards, undistortion, statistics, lockOpticalCenter))
-                {
-                    ALICEVISION_LOG_ERROR("Error estimating the squeeze");
-                    return EXIT_FAILURE;
-                }
-            }
-        }
-
-        if (statistics.lastDecile > 1.0)
-        {
-            ALICEVISION_LOG_ERROR("Quality seems off for the calibration");
-        }
-
-        if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
-        {
-            const double F = undistortion->getParameters()[13];
-            std::stringstream ss;
-            ss << "Estimated F: " << F;
-            if (cameraIn->sensorWidth() > 0.0)
-            {
-                // Inverse of the initial value formula
-                const double filmbackWidthMm = isDesqueezed ? cameraIn->sensorWidth() : cameraIn->sensorWidth() * pixelAspectRatio;
-                const double focalMm = F * undistortion->getDiagonal() / static_cast<double>(cameraIn->w()) * filmbackWidthMm;
-                ss << " (equivalent lens focal " << focalMm << "mm)";
-            }
-            ALICEVISION_LOG_INFO(ss.str());
-        }
-
-        if (!lockOpticalCenter)
-        {
-            const Vec2 offset = undistortion->getOffset();
-            ALICEVISION_LOG_INFO("Estimated optical center offset: (" << offset.x() << ", " << offset.y() << ") pixels");
-
-            // A large offset is more likely a drift than a real lens property
-            if (offset.norm() > 0.02 * undistortion->getSize().norm())
-            {
-                ALICEVISION_LOG_WARNING("The estimated optical center is far from the image center: "
-                                        "check the result, or lock the optical center (lockOpticalCenter).");
-            }
-        }
-
-        // Override input intrinsic with output camera
-        intrinsicPtr = cameraOut;
     }
 
     // Save sfmData to disk
