@@ -341,13 +341,15 @@ class KeyframeSelector
      * @param previousFrameId the frame ID of the last created view
      * @param imageWidth the width of the image corresponding to the view to create
      * @param imageHeight the height of the image corresponding to the view to create
+     * @param isVideo true if imagePath is a video file, whose metadata cannot be read as an image's
      * @return a shared pointer to the created View
      */
     std::shared_ptr<sfmData::View> createView(const std::string& imagePath,
                                               IndexT intrinsicId,
                                               IndexT previousFrameId,
                                               std::size_t imageWidth,
-                                              std::size_t imageHeight);
+                                              std::size_t imageHeight,
+                                              bool isVideo);
 
     /**
      * @brief Create an Intrinsic object associated to a specific View

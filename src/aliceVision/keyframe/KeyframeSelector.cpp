@@ -11,6 +11,7 @@
 #include <aliceVision/dataio/VideoFeed.hpp>
 #include <aliceVision/cameraInit/PipelineFactory.hpp>
 #include <aliceVision/sfmData/ImageSet.hpp>
+#include <aliceVision/sfmData/uid.hpp>
 #include <aliceVision/system/Logger.hpp>
 #include <aliceVision/utils/filesIO.hpp>
 #include <aliceVision/camera/Pinhole.hpp>
@@ -766,7 +767,9 @@ bool KeyframeSelector::writeSelection(const std::vector<std::string>& brands,
                 }
 
                 oiio::ImageSpec inputSpec;
-                inputSpec.extra_attribs = image::readImageMetadata(currentImgName);
+                // A video frame has no image file to read metadata from: keep the defaults below
+                if (!isVideo)
+                    inputSpec.extra_attribs = image::readImageMetadata(currentImgName);
                 int orientation = inputSpec.get_int_attribute("Orientation", 1);
                 float pixelAspectRatio = inputSpec.get_float_attribute("PixelAspectRatio", 1.0f);
                 std::string colorspace = inputSpec.get_string_attribute("oiio:Colorspace", "");
@@ -1455,7 +1458,7 @@ bool KeyframeSelector::writeSfMDataFromSequences(const std::string& mediaPath,
         }
 
         // Create the view
-        auto view = createView(currentImgName, intrinsicId, previousFrameId, image.width(), image.height());
+        auto view = createView(currentImgName, intrinsicId, previousFrameId, image.width(), image.height(), isVideo);
         previousFrameId = view->getFrameId();
 
         // If there is a rig, the view's rig and sub-pose IDs need to be set once it has been completed
@@ -1527,7 +1530,8 @@ std::shared_ptr<sfmData::View> KeyframeSelector::createView(const std::string& i
                                                             IndexT intrinsicId,
                                                             IndexT previousFrameId,
                                                             std::size_t imageWidth,
-                                                            std::size_t imageHeight)
+                                                            std::size_t imageHeight,
+                                                            bool isVideo)
 {
     // Create the View object: most attributes are set with default values and will be updated later on
     auto view = std::make_shared<sfmData::View>(imagePath,                            // filepath
@@ -1542,9 +1546,19 @@ std::shared_ptr<sfmData::View> KeyframeSelector::createView(const std::string& i
     );
 
     // Complete the View attributes
-    sfmDataIO::EViewIdMethod viewIdMethod = sfmDataIO::EViewIdMethod::METADATA;
-    std::string viewIdRegex = ".*?(\\d+)";
-    sfmDataIO::bootstrapView(*(view.get()), viewIdMethod, viewIdRegex);
+    if (isVideo)
+    {
+        // bootstrapView would open the video file as an image to read its metadata:
+        // the size is already known, only the IDs are needed
+        view->setViewId(sfmData::computeViewUID(*view));
+        view->setPoseId(view->getViewId());
+    }
+    else
+    {
+        sfmDataIO::EViewIdMethod viewIdMethod = sfmDataIO::EViewIdMethod::METADATA;
+        std::string viewIdRegex = ".*?(\\d+)";
+        sfmDataIO::bootstrapView(*(view.get()), viewIdMethod, viewIdRegex);
+    }
 
     // Set the frame ID
     IndexT frameId;
