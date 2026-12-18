@@ -45,7 +45,7 @@
 namespace po = boost::program_options;
 using namespace aliceVision;
 
-void processPerspective(const std::map<IndexT, calibration::CheckerDetector> & boardsAllImages,        
+bool processPerspective(const std::map<IndexT, calibration::CheckerDetector> & boardsAllImages,        
                         std::shared_ptr<camera::Undistortion> & undistortion,  
                         calibration::Statistics & statistics,
                         const bool lockCenter)
@@ -61,23 +61,13 @@ void processPerspective(const std::map<IndexT, calibration::CheckerDetector> & b
         const std::vector<calibration::CheckerDetector::CheckerBoardCorner>& corners = detector.getCorners();
         const std::vector<calibration::CheckerDetector::CheckerBoard>& boards = detector.getBoards();
 
-        if (boards.size() == 0) 
+        if (boards.size() != 1)
         {
-            return;
+            ALICEVISION_LOG_ERROR("Squeeze estimation: view " << pdetector.first << " has " << boards.size()
+                                                              << " checkerboards, exactly one is supported.");
+            return false;
         }
-
-        int maxSurface = 0;
-        int idBestBoard = 0;
-        for (int idboard = 0; idboard < boards.size(); idboard++)
-        {
-            int surface = boards[idboard].rows() * boards[idboard].cols();
-            if (surface > maxSurface)
-            {
-                maxSurface = surface;
-                idBestBoard = idboard;
-            }
-        }
-        const auto & board = boards[idBestBoard];
+        const auto & board = boards.front();
 
         std::vector<calibration::PointPair> pointPairs;
 
@@ -124,21 +114,22 @@ void processPerspective(const std::map<IndexT, calibration::CheckerDetector> & b
         locksStep2.push_back(false);
     }
 
-    estimator.compute(statistics, lockCenter, locksStep1);
+    const auto runStage = [&](const std::vector<bool>& locks, const int stage) -> bool {
+        if (!estimator.compute(statistics, lockCenter, locks))
+        {
+            ALICEVISION_LOG_ERROR("Squeeze estimation failed at stage " << stage << ".");
+            return false;
+        }
 
-    ALICEVISION_LOG_INFO("Result quality of calibration: ");
-    ALICEVISION_LOG_INFO("Mean of error (stddev): " << statistics.mean << "(" << statistics.stddev << ")");
-    ALICEVISION_LOG_INFO("Median of error: " << statistics.median);
-    ALICEVISION_LOG_INFO("Last decile of error: " << statistics.lastDecile);
-    ALICEVISION_LOG_INFO("Max of error: " << statistics.max);
+        ALICEVISION_LOG_INFO("Result quality of calibration: ");
+        ALICEVISION_LOG_INFO("Mean of error (stddev): " << statistics.mean << "(" << statistics.stddev << ")");
+        ALICEVISION_LOG_INFO("Median of error: " << statistics.median);
+        ALICEVISION_LOG_INFO("Last decile of error: " << statistics.lastDecile);
+        ALICEVISION_LOG_INFO("Max of error: " << statistics.max);
+        return true;
+    };
 
-    estimator.compute(statistics, lockCenter, locksStep2);
-
-    ALICEVISION_LOG_INFO("Result quality of calibration: ");
-    ALICEVISION_LOG_INFO("Mean of error (stddev): " << statistics.mean << "(" << statistics.stddev << ")");
-    ALICEVISION_LOG_INFO("Median of error: " << statistics.median);
-    ALICEVISION_LOG_INFO("Last decile of error: " << statistics.lastDecile);
-    ALICEVISION_LOG_INFO("Max of error: " << statistics.max);
+    return runStage(locksStep1, 1) && runStage(locksStep2, 2);
 }
 
 // Utility lambda to create lines by iterating over a board's cells in a given order
@@ -644,16 +635,11 @@ int aliceVision_main(int argc, char* argv[])
         {
             if (handleSqueeze)
             {
-                //Check that all views contains only 1 board
-                for (const auto &pdetector : usedBoards)
+                if (!processPerspective(usedBoards, undistortion, statistics, lockOpticalCenter))
                 {
-                    if (pdetector.second.getBoards().size() > 1)
-                    {
-                        ALICEVISION_LOG_ERROR("Multiple calibration boards are not supported");
-                    }
+                    ALICEVISION_LOG_ERROR("Error estimating the squeeze");
+                    return EXIT_FAILURE;
                 }
-
-                processPerspective(usedBoards, undistortion, statistics, lockOpticalCenter);
             }
         }
 
