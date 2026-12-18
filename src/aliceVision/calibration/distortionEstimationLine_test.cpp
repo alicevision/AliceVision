@@ -85,6 +85,8 @@ struct ModelCase
     std::vector<bool> locks;
     // Parameters acting as a linear map on the undistorted image keep lines straight: lines cannot observe them
     std::vector<bool> unobservable;
+    // Locks of the estimations run before the final one (lines only first, as in distortionCalibration)
+    std::vector<std::vector<bool>> firstSteps = {};
 };
 
 const std::vector<ModelCase> allModels = {
@@ -106,6 +108,14 @@ const std::vector<ModelCase> allModels = {
    {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0},
    {false, false, false, false, false, false, false, false, false, false, false, true, true},
    {false, false, false, false, false, false, false, false, false, false, false, false, false}},
+  // 3deanamorphic4 followed by the tan step of a wide lens (F = 1): squeeze locked as above.
+  // F locked at its true value: lines alone determine F only weakly (see distortionEstimationLine_fisheyeFreeF_straightensLines)
+  {camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE,
+   {-0.08, -0.07, 0.01, -0.01, 0.01, 0.012, 0.002, -0.002, 0.001, 0.001, 0.01, 1.0, 1.0, 1.0},
+   {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0},
+   {false, false, false, false, false, false, false, false, false, false, false, true, true, true},
+   {false, false, false, false, false, false, false, false, false, false, false, false, false, false},
+   {{true, true, true, true, true, true, true, true, true, true, true, true, true, true}}},
 };
 
 
@@ -320,7 +330,7 @@ BOOST_AUTO_TEST_CASE(distortionEstimationLine_invalidInput_fails)
 
 // Test summary:
 // - Generate straight lines distorted with the inverse of a ground truth undistortion model
-//   - for each undistortion model: radialk3, 3declassicld, 3deradial4, 3deanamorphic4
+//   - for each undistortion model: radialk3, 3declassicld, 3deradial4, 3deanamorphic4, 3deanamorphic4fisheye
 //   - for each sensor: pixel aspect ratio 1, 1.33, 2, and 1.33, 2 on already desqueezed images
 // - Estimate the same model starting from the initial values and locks used by distortionCalibration
 //   (3deanamorphic4 squeeze is locked as it cannot be observed from lines)
@@ -342,6 +352,10 @@ BOOST_AUTO_TEST_CASE(distortionEstimationLine_recover_allModels)
                 std::shared_ptr<camera::Undistortion> undistortion = makeModel(model.type, model.initial, sensor);
 
                 Statistics statistics;
+                for (const std::vector<bool>& locks : model.firstSteps)
+                {
+                    BOOST_REQUIRE(estimate(undistortion, statistics, lines, true, false, locks));
+                }
                 BOOST_REQUIRE(estimate(undistortion, statistics, lines, true, false, model.locks));
 
                 const std::vector<double>& params = undistortion->getParameters();
@@ -368,4 +382,191 @@ BOOST_AUTO_TEST_CASE(distortionEstimationLine_recover_allModels)
             }
         }
     }
+}
+
+// Test summary:
+// - Tan step only (no polynomial, F = 1): distorted pixels are the pixels before the tan step
+// - Move one point of the rightmost (almost vertical) line by 0.5 pixel across the line, in the distorted image
+// - Estimate the lines with the model locked: the error statistics are expressed before the tan step,
+//   so the moved point is reported at about 0.5 pixel, not at 0.5 times the radial stretch (about 1.5 there)
+BOOST_AUTO_TEST_CASE(distortionEstimationLine_fisheyeStatistics_beforeTanStep)
+{
+    const SensorCase sensor = {1.0, false};
+    const std::vector<double> params = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
+    const std::shared_ptr<camera::Undistortion> truth = makeModel(camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE, params, sensor);
+    std::vector<LineWithPoints> lines = distortedLines(*truth);
+
+    // Rightmost line, and its point closest to the image middle row
+    std::size_t idLine = 0;
+    for (std::size_t i = 0; i < lines.size(); ++i)
+    {
+        if (lines[i].points.front().center.x() + lines[i].points.back().center.x() >
+            lines[idLine].points.front().center.x() + lines[idLine].points.back().center.x())
+        {
+            idLine = i;
+        }
+    }
+    std::vector<PointWithScale>& points = lines[idLine].points;
+    std::size_t idPoint = 0;
+    for (std::size_t i = 0; i < points.size(); ++i)
+    {
+        if (std::abs(points[i].center.y() - 600.0) < std::abs(points[idPoint].center.y() - 600.0))
+        {
+            idPoint = i;
+        }
+    }
+    BOOST_REQUIRE_GT(points[idPoint].center.x(), 1400.0);
+    points[idPoint].center.x() += 0.5;
+
+    const std::vector<bool> locks(params.size(), true);
+    std::shared_ptr<camera::Undistortion> undistortion = makeModel(camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE, params, sensor);
+    Statistics statistics;
+    BOOST_REQUIRE(estimate(undistortion, statistics, lines, true, false, locks));
+
+    BOOST_TEST_MESSAGE("max residual=" << statistics.max);
+    BOOST_CHECK_GT(statistics.max, 0.4);
+    BOOST_CHECK_LT(statistics.max, 0.6);
+}
+
+// Test summary:
+// - Lines distorted by 3deanamorphic4fisheye (F = 1), estimation with the steps of distortionCalibration:
+//   lines only, degree 2 coefficients, then all the coefficients and F (starting from F = 1.2)
+// - F and the polynomial are strongly correlated when observed by lines only: solutions with F up to 50% off
+//   straighten the lines to a few hundredths of a pixel, below the detection noise (the synthetic boards of
+//   distortionEstimationGeometry_test do not separate them either). F is only determined when the polynomial cannot
+//   represent the tan step (distortionEstimationLine_fisheye_recoversWideLens). Check that the lines are straightened.
+BOOST_AUTO_TEST_CASE(distortionEstimationLine_fisheyeFreeF_straightensLines)
+{
+    const camera::EUNDISTORTION type = camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE;
+    const std::vector<double> truthParams = {-0.08, -0.07, 0.01, -0.01, 0.01, 0.012, 0.002, -0.002, 0.001, 0.001, 0.01, 1.0, 1.0, 1.0};
+    const std::vector<double> initialParams = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.2};
+    const std::vector<std::vector<bool>> steps = {
+      {true, true, true, true, true, true, true, true, true, true, true, true, true, true},
+      {false, false, false, false, true, true, true, true, true, true, true, true, true, true},
+      {false, false, false, false, false, false, false, false, false, false, true, true, true, false},
+    };
+
+    for (const SensorCase& sensor : allSensors)
+    {
+        BOOST_TEST_CONTEXT("pa=" << sensor.pixelAspectRatio << " desqueezed=" << sensor.isDesqueezed)
+        {
+            const std::shared_ptr<camera::Undistortion> truth = makeModel(type, truthParams, sensor);
+            std::vector<LineWithPoints> lines = distortedLines(*truth);
+            std::shared_ptr<camera::Undistortion> undistortion = makeModel(type, initialParams, sensor);
+
+            Statistics statistics;
+            for (const std::vector<bool>& locks : steps)
+            {
+                BOOST_REQUIRE(estimate(undistortion, statistics, lines, true, false, locks));
+            }
+
+            const double F = undistortion->getParameters()[13];
+            BOOST_TEST_MESSAGE("pa=" << sensor.pixelAspectRatio << " desqueezed=" << sensor.isDesqueezed << " max residual=" << statistics.max
+                                     << " F=" << F);
+            BOOST_CHECK_LT(statistics.max, 0.1);
+            BOOST_CHECK(F > 0.5 && F < 2.0);
+        }
+    }
+}
+
+// Test summary:
+// - Lines distorted by the tan step of a very wide lens only (F = 0.6, no polynomial): the case of the target lenses,
+//   which a degree 4 polynomial cannot represent
+// - 3deanamorphic4 cannot straighten them (max residual above 0.5 pixel)
+// - 3deanamorphic4fisheye, with the steps of distortionCalibration and F starting 20% off, straightens them (a few
+//   thousandths of a pixel) and recovers F within 0.05: F and the polynomial are partly correlated through lines
+BOOST_AUTO_TEST_CASE(distortionEstimationLine_fisheye_recoversWideLens)
+{
+    const std::vector<double> truthParams = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.6};
+    const std::vector<std::vector<bool>> steps = {
+      {true, true, true, true, true, true, true, true, true, true, true, true, true, true},
+      {false, false, false, false, true, true, true, true, true, true, true, true, true, true},
+      {false, false, false, false, false, false, false, false, false, false, true, true, true, false},
+    };
+
+    for (const SensorCase& sensor : allSensors)
+    {
+        BOOST_TEST_CONTEXT("pa=" << sensor.pixelAspectRatio << " desqueezed=" << sensor.isDesqueezed)
+        {
+            const std::shared_ptr<camera::Undistortion> truth = makeModel(camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE, truthParams, sensor);
+            const std::vector<LineWithPoints> lines = distortedLines(*truth);
+
+            // Pinhole base: degree 4 cannot follow the edges
+            {
+                std::vector<LineWithPoints> linesPinhole = lines;
+                std::shared_ptr<camera::Undistortion> undistortion = makeModel(
+                  camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4, {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0}, sensor);
+                Statistics statistics;
+                for (const std::vector<bool>& locks : steps)
+                {
+                    const std::vector<bool> locksPinhole(locks.begin(), locks.end() - 1);
+                    BOOST_REQUIRE(estimate(undistortion, statistics, linesPinhole, true, false, locksPinhole));
+                }
+                BOOST_TEST_MESSAGE("3deanamorphic4 pa=" << sensor.pixelAspectRatio << " desqueezed=" << sensor.isDesqueezed
+                                                        << " max residual=" << statistics.max);
+                BOOST_CHECK_GT(statistics.max, 0.5);
+            }
+
+            std::vector<LineWithPoints> linesFisheye = lines;
+            std::vector<double> initialParams = truthParams;
+            initialParams[13] = 0.72;
+            std::shared_ptr<camera::Undistortion> undistortion =
+              makeModel(camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE, initialParams, sensor);
+            Statistics statistics;
+            for (const std::vector<bool>& locks : steps)
+            {
+                BOOST_REQUIRE(estimate(undistortion, statistics, linesFisheye, true, false, locks));
+            }
+
+            const double F = undistortion->getParameters()[13];
+            BOOST_TEST_MESSAGE("3deanamorphic4fisheye pa=" << sensor.pixelAspectRatio << " desqueezed=" << sensor.isDesqueezed
+                                                           << " max residual=" << statistics.max << " F=" << F);
+            BOOST_CHECK_LT(statistics.max, 1e-2);
+            BOOST_CHECK_SMALL(F - 0.6, 0.05);
+        }
+    }
+}
+
+// Test summary:
+// - Lines of a wide lens (tan step only, F = 0.6), and an initial F from the metadata too small (0.4): with the
+//   initial parameters (no polynomial), the corners of the image are beyond 90 degrees, and the estimation fails
+// - minimalInitialF gives the smallest initial F keeping every point within 80% of 90 degrees: starting from it, the
+//   estimation runs
+BOOST_AUTO_TEST_CASE(distortionEstimationLine_fisheye_minimalInitialF)
+{
+    const SensorCase sensor = {2.0, false};
+    const std::vector<double> truthParams = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.6};
+    const std::shared_ptr<camera::Undistortion> truth = makeModel(camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE, truthParams, sensor);
+    const std::vector<LineWithPoints> lines = distortedLines(*truth);
+    const std::vector<bool> linesOnly(truthParams.size(), true);
+
+    std::vector<double> initialParams = truthParams;
+    initialParams[13] = 0.4;
+    std::shared_ptr<camera::Undistortion> undistortion =
+      makeModel(camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE, initialParams, sensor);
+
+    {
+        std::vector<LineWithPoints> linesCopy = lines;
+        Statistics statistics;
+        BOOST_CHECK(!estimate(undistortion, statistics, linesCopy, true, false, linesOnly));
+    }
+
+    const double minimalF = minimalInitialF(*undistortion, lines, 0.8 * M_PI_2);
+    BOOST_TEST_MESSAGE("minimal initial F=" << minimalF);
+    BOOST_CHECK_GT(minimalF, 0.4);
+    BOOST_CHECK_LT(minimalF, 0.6);
+
+    initialParams[13] = std::max(initialParams[13], minimalF);
+    undistortion->setParameters(initialParams);
+    for (const auto& l : lines)
+    {
+        for (const auto& pt : l.points)
+        {
+            BOOST_CHECK(undistortion->undistort(pt.center).allFinite());
+        }
+    }
+
+    std::vector<LineWithPoints> linesCopy = lines;
+    Statistics statistics;
+    BOOST_CHECK(estimate(undistortion, statistics, linesCopy, true, false, linesOnly));
 }
