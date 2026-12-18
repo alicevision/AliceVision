@@ -611,16 +611,18 @@ bool calibrateIntrinsic(const sfmData::SfMData& sfmData,
     }
     else if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
     {
-        // Initial F: the lens focal in pixels of the image width, in the units of the model (pixels divided by
-        // the half diagonal). The filmback width is the desqueezed width of the image (as in applyCalibration):
-        // the sensor width for a desqueezed plate, the sensor width times the squeeze otherwise.
+        // Initial F: the lens focal in horizontal pixels, in the units of the model (pixels divided by the half
+        // diagonal). As in IntrinsicScaleOffset, the sensor width spans the largest image dimension, and the
+        // filmback width is the desqueezed sensor width: the sensor width for a desqueezed plate, the sensor
+        // width times the squeeze otherwise.
         const double focalMm = cameraIn->getInitialFocalLength();
         const double sensorWidthMm = cameraIn->sensorWidth();
         double initialF = 1.0;
         if (focalMm > 0.0 && sensorWidthMm > 0.0)
         {
             const double filmbackWidthMm = isDesqueezed ? sensorWidthMm : sensorWidthMm * pixelAspectRatio;
-            const double focalPixels = focalMm / filmbackWidthMm * static_cast<double>(cameraIn->w());
+            const double maxSize = static_cast<double>(std::max(cameraIn->w(), cameraIn->h()));
+            const double focalPixels = focalMm / filmbackWidthMm * maxSize;
             initialF = focalPixels / undistortion->getDiagonal();
             ALICEVISION_LOG_INFO("Initial F from the metadata (focal " << focalMm << "mm, sensor width " << sensorWidthMm
                                                                       << "mm): " << initialF);
@@ -706,7 +708,8 @@ bool calibrateIntrinsic(const sfmData::SfMData& sfmData,
         {
             // Inverse of the initial value formula
             const double filmbackWidthMm = isDesqueezed ? cameraIn->sensorWidth() : cameraIn->sensorWidth() * pixelAspectRatio;
-            const double focalMm = F * undistortion->getDiagonal() / static_cast<double>(cameraIn->w()) * filmbackWidthMm;
+            const double maxSize = static_cast<double>(std::max(cameraIn->w(), cameraIn->h()));
+            const double focalMm = F * undistortion->getDiagonal() / maxSize * filmbackWidthMm;
             ss << " (equivalent lens focal " << focalMm << "mm)";
         }
         ALICEVISION_LOG_INFO(ss.str());
