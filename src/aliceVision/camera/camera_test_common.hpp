@@ -74,6 +74,8 @@ inline std::vector<double> undistortionTestParameters(EUNDISTORTION type)
             return {0.1, 0.02, -0.03, 0.04, 0.01, -0.02, 0.03, 0.005, -0.006, 0.007, 0.2, 1.1, 0.9};
         case EUNDISTORTION::UNDISTORTION_3DERADIAL4:
             return {0.1, 0.01, -0.02, 0.03, 0.004, -0.005, 0.3, 0.05};
+        case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE:
+            return {0.1, 0.02, -0.03, 0.04, 0.01, -0.02, 0.03, 0.005, -0.006, 0.007, 0.2, 1.1, 0.9, 1.5};
         case EUNDISTORTION::UNDISTORTION_NONE:
             break;
     }
@@ -98,7 +100,8 @@ inline const std::vector<EUNDISTORTION>& allUndistortionTypes()
                                                      EUNDISTORTION::UNDISTORTION_RADIALK3,
                                                      EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4,
                                                      EUNDISTORTION::UNDISTORTION_3DECLASSICLD,
-                                                     EUNDISTORTION::UNDISTORTION_3DERADIAL4};
+                                                     EUNDISTORTION::UNDISTORTION_3DERADIAL4,
+                                                     EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE};
     return types;
 }
 

@@ -147,6 +147,29 @@ class Undistortion
     virtual Eigen::Matrix<double, 2, Eigen::Dynamic> getDerivativeUndistortNormalizedwrtParameters(const Vec2& p) const = 0;
     virtual Eigen::Matrix<double, 2, 2> getDerivativeUndistortNormalizedwrtPoint(const Vec2& p) const = 0;
 
+    /**
+     * @brief Should the calibration scale its residuals for this model ?
+     * True for models ending with a step that magnifies the image unevenly (e.g. equidistant to rectilinear):
+     * residuals measured on the undistorted image are then divided by that magnification (getResidualScaling),
+     * so that they are expressed in pixels before that step. False for the other models: residuals are unchanged.
+     */
+    virtual bool hasResidualScaling() const
+    {
+        return false;
+    }
+
+    /**
+     * @brief Magnification of the final step of the model at an undistorted pixel: calibration residuals measured
+     *        there are divided by it (see hasResidualScaling)
+     * @param undistortedPixel the undistorted pixel
+     * @return a symmetric 2x2 matrix, in the isotropic undistorted pixel space (x, y / pa),
+     *         pa being 1 for a desqueezed image. Identity for models without such a step.
+     */
+    virtual Eigen::Matrix2d getResidualScaling(const Vec2& undistortedPixel) const
+    {
+        return Eigen::Matrix2d::Identity();
+    }
+
     virtual ~Undistortion() = default;
 
   protected:

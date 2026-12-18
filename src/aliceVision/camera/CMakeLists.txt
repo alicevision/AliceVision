@@ -10,6 +10,7 @@ set(camera_files_headers
 	DistortionRadial.hpp
 	Undistortion.hpp
 	Undistortion3DEA4.hpp
+	Undistortion3DEA4Fisheye.hpp
     Undistortion3DERadial4.hpp
     Undistortion3DEClassicLD.hpp
     UndistortionRadial.hpp
@@ -37,6 +38,7 @@ set(camera_files_sources
     Pinhole.cpp
 	Undistortion.cpp
     Undistortion3DEA4.cpp
+    Undistortion3DEA4Fisheye.cpp
     Undistortion3DERadial4.cpp
     Undistortion3DEClassicLD.cpp
 )

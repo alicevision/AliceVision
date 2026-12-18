@@ -586,6 +586,61 @@ def test_undistortion_3de_radial4_get_set_offset():
 
 
 # =====================================================================
+# Undistortion3DEAnamorphic4Fisheye
+# =====================================================================
+
+FISHEYE_DEFAULT_PARAMS = DEFAULT_PARAMETERS + (1e6,)
+FISHEYE_NON_DEFAULT_PARAMS = NON_DEFAULT_PARAMETERS + (0.8,)
+
+
+def test_undistortion_3de_fisheye_constructor():
+    """ Test creating an Undistortion3DEAnamorphic4Fisheye object. """
+    undistortion = av.Undistortion3DEAnamorphic4Fisheye(WIDTH, HEIGHT)
+
+    size = undistortion.getSize()
+    assert size[0] == WIDTH and size[1] == HEIGHT
+
+    assert undistortion.getType() == av.UNDISTORTION_3DEANAMORPHIC4FISHEYE
+    assert undistortion.getParameters() == FISHEYE_DEFAULT_PARAMS
+    assert undistortion.getUndistortionParametersCount() == 14
+    assert undistortion.hasResidualScaling()
+
+
+def test_undistortion_3de_fisheye_clone():
+    """ Test cloning an Undistortion3DEAnamorphic4Fisheye object. """
+    u1 = av.Undistortion3DEAnamorphic4Fisheye(WIDTH, HEIGHT)
+    u2 = u1.clone()
+    assert u1 == u2
+
+    u1.setParameters(FISHEYE_NON_DEFAULT_PARAMS)
+    assert u1 != u2
+    assert u2.getParameters() == FISHEYE_DEFAULT_PARAMS
+
+
+def test_undistortion_3de_fisheye_undistort_inverse_round_trip_nondefault():
+    """ Test undistort/inverse round-trip for the fisheye model with a short F. """
+    undistortion = av.Undistortion3DEAnamorphic4Fisheye(WIDTH, HEIGHT)
+    undistortion.setParameters(FISHEYE_NON_DEFAULT_PARAMS)
+    pts = [np.array([500.0, 400.0]), np.array([700.0, 250.0]),
+           np.array([150.0, 650.0])]
+    for p in pts:
+        p_undist = undistortion.undistort(p)
+        p_back = undistortion.inverse(p_undist)
+        assert p_back[0] == pytest.approx(p[0], abs=1e-4)
+        assert p_back[1] == pytest.approx(p[1], abs=1e-4)
+
+
+def test_undistortion_3de_fisheye_stretches_edges():
+    """ Test that a short F moves off-center points away from the center. """
+    undistortion = av.Undistortion3DEAnamorphic4Fisheye(WIDTH, HEIGHT)
+    undistortion.setParameters(DEFAULT_PARAMETERS + (0.8,))
+    center = np.array(undistortion.getCenter()).ravel()
+    p = np.array([900.0, 400.0])
+    result = np.array(undistortion.undistort(p)).ravel()
+    assert np.linalg.norm(result - center) > np.linalg.norm(p - center) * 1.01
+
+
+# =====================================================================
 # Cross-model: parameter count mismatch ignored by setParameters
 # =====================================================================
 
