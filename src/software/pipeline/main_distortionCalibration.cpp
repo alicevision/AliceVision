@@ -117,6 +117,13 @@ void processPerspective(const std::map<IndexT, calibration::CheckerDetector> & b
     std::vector<bool> locksStep1 = {true, true, true, true, true, true, true, true, true, true, false, false, true};
     std::vector<bool> locksStep2 = {false, false, false, false, false, false, false, false, false, false, false, false, true};
 
+    if (undistortion->getType() == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+    {
+        // F (equidistant to rectilinear step): estimated with the polynomial
+        locksStep1.push_back(true);
+        locksStep2.push_back(false);
+    }
+
     estimator.compute(statistics, lockCenter, locksStep1);
 
     ALICEVISION_LOG_INFO("Result quality of calibration: ");
@@ -551,6 +558,61 @@ int aliceVision_main(int argc, char* argv[])
                         }
                     };
         }
+        else if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+        {
+            // Initial F: the lens focal in pixels of the image width, in the units of the model (pixels divided by
+            // the half diagonal). The filmback width is the desqueezed width of the image (as in applyCalibration):
+            // the sensor width for a desqueezed plate, the sensor width times the squeeze otherwise.
+            const double focalMm = cameraIn->getInitialFocalLength();
+            const double sensorWidthMm = cameraIn->sensorWidth();
+            double initialF = 1.0;
+            if (focalMm > 0.0 && sensorWidthMm > 0.0)
+            {
+                const double filmbackWidthMm = isDesqueezed ? sensorWidthMm : sensorWidthMm * pixelAspectRatio;
+                const double focalPixels = focalMm / filmbackWidthMm * static_cast<double>(cameraIn->w());
+                initialF = focalPixels / undistortion->getDiagonal();
+                ALICEVISION_LOG_INFO("Initial F from the metadata (focal " << focalMm << "mm, sensor width " << sensorWidthMm
+                                                                          << "mm): " << initialF);
+            }
+            else
+            {
+                ALICEVISION_LOG_WARNING("Unknown focal length or sensor width: initial F set to " << initialF
+                                                                                                 << " (about 115 degrees on the image diagonal).");
+            }
+
+            // With the initial parameters, every point must have a rectilinear image (below 90 degrees, with a margin)
+            const double minimalF = calibration::minimalInitialF(*undistortion, allLinesWithPoints, 0.8 * M_PI_2);
+            if (initialF < minimalF)
+            {
+                ALICEVISION_LOG_WARNING("Initial F " << initialF << " puts lens grid points beyond 90 degrees: initial F set to " << minimalF);
+                initialF = minimalF;
+            }
+
+            // As 3deanamorphic4, F estimated with all the polynomial coefficients
+            initialParams = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, initialF};
+            steps = {
+                    {
+                        //First, lock everything but lines parameters
+                        {true, true, true, true, true, true, true, true, true, true, true, true, true, true},
+                        false
+                    },
+                    {
+                        //Unlock 4th first monomials coefficients
+                        {false, false, false, false, true, true, true, true, true, true, true, true, true, true},
+                        false
+                    },
+                    {
+                        //Unlock all monomials coefficients and F
+                        {false, false, false, false, false, false, false, false, false, false, true, true, true, false},
+                        false
+                    },
+                    {
+                        //Unlock shear
+                        {false, false, false, false, false, false, false, false, false, false, false, true, true, false},
+                        false
+                    }
+                };
+        }
         else
         {
             ALICEVISION_LOG_ERROR("Unsupported camera model for undistortion.");
@@ -566,7 +628,8 @@ int aliceVision_main(int argc, char* argv[])
             return EXIT_FAILURE;
         }
 
-        if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4)
+        if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4 ||
+            undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
         {
             if (handleSqueeze)
             {
@@ -586,6 +649,21 @@ int aliceVision_main(int argc, char* argv[])
         if (statistics.lastDecile > 1.0)
         {
             ALICEVISION_LOG_ERROR("Quality seems off for the calibration");
+        }
+
+        if (undistortionModel == camera::EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+        {
+            const double F = undistortion->getParameters()[13];
+            std::stringstream ss;
+            ss << "Estimated F: " << F;
+            if (cameraIn->sensorWidth() > 0.0)
+            {
+                // Inverse of the initial value formula
+                const double filmbackWidthMm = isDesqueezed ? cameraIn->sensorWidth() : cameraIn->sensorWidth() * pixelAspectRatio;
+                const double focalMm = F * undistortion->getDiagonal() / static_cast<double>(cameraIn->w()) * filmbackWidthMm;
+                ss << " (equivalent lens focal " << focalMm << "mm)";
+            }
+            ALICEVISION_LOG_INFO(ss.str());
         }
 
         if (!lockOpticalCenter)
