@@ -27,9 +27,11 @@ class DistortionCalibration(desc.AVCommandLineNode):
         desc.ChoiceParam(
             name="undistortionModelName",
             label="Undistortion Model",
-            description="model used to estimate undistortion.",
+            description="model used to estimate undistortion.\n"
+                        "3deanamorphic4fisheye is for very wide anamorphic lenses (about 30mm and below with a 2x squeeze): "
+                        "3deanamorphic4 followed by an equidistant to rectilinear step.",
             value="3deanamorphic4",
-            values=["3deanamorphic4", "3declassicld", "3deradial4"],
+            values=["3deanamorphic4", "3declassicld", "3deradial4", "3deanamorphic4fisheye"],
         ),
         desc.BoolParam(
             name="bestOnly",
