@@ -474,6 +474,17 @@ int aliceVision_main(int argc, char* argv[])
             continue;
         }
 
+        // Detections of the selected views which found a board: the squeeze estimation uses them only
+        std::map<IndexT, calibration::CheckerDetector> usedBoards;
+        for (const IndexT viewId : usedViews)
+        {
+            const auto it = boardsAllImages.find(viewId);
+            if (it != boardsAllImages.end() && !it->second.getBoards().empty())
+            {
+                usedBoards.insert(*it);
+            }
+        }
+
         // Transform checkerboards to line With points
         std::vector<calibration::LineWithPoints> allLinesWithPoints;
         for (auto & viewId : usedViews)
@@ -634,7 +645,7 @@ int aliceVision_main(int argc, char* argv[])
             if (handleSqueeze)
             {
                 //Check that all views contains only 1 board
-                for (const auto &pdetector : boardsAllImages)
+                for (const auto &pdetector : usedBoards)
                 {
                     if (pdetector.second.getBoards().size() > 1)
                     {
@@ -642,7 +653,7 @@ int aliceVision_main(int argc, char* argv[])
                     }
                 }
 
-                processPerspective(boardsAllImages, undistortion, statistics, lockOpticalCenter);
+                processPerspective(usedBoards, undistortion, statistics, lockOpticalCenter);
             }
         }
 
