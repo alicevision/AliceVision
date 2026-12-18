@@ -530,10 +530,14 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
     return ss.str();
 }
 
-void toSTMap(image::Image<image::RGBAfColor>& stmap,
-             std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic,
-             bool distort,
-             const oiio::ROI& roi = oiio::ROI())
+/**
+ * Compute an STMap
+ * @return the number of pixels whose mapped position is not finite (e.g. 3deanamorphic4fisheye beyond 90 degrees)
+ */
+std::size_t toSTMap(image::Image<image::RGBAfColor>& stmap,
+                    std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic,
+                    bool distort,
+                    const oiio::ROI& roi = oiio::ROI())
 {
     int widthRoi = intrinsic->w();
     int heightRoi = intrinsic->h();
@@ -549,7 +553,9 @@ void toSTMap(image::Image<image::RGBAfColor>& stmap,
 
     stmap.resize(widthRoi, heightRoi, true, image::RGBAfColor(0.0f));
 
-#pragma omp parallel for
+    std::size_t invalidCount = 0;
+
+#pragma omp parallel for reduction(+ : invalidCount)
     for (int i = 0; i < heightRoi; ++i)
     {
         for (int j = 0; j < widthRoi; ++j)
@@ -557,6 +563,10 @@ void toSTMap(image::Image<image::RGBAfColor>& stmap,
             const Vec2 pix((j + xOffset), (i + yOffset));
 
             const Vec2 disto_pix = distort ? intrinsic->getUndistortedPixel(pix) : intrinsic->getDistortedPixel(pix);
+            if (!disto_pix.allFinite())
+            {
+                ++invalidCount;
+            }
 
             stmap(i, j).b() = disto_pix[0] / (static_cast<float>(intrinsic->w()) - 1.0f);
             stmap(i, j).a() = (static_cast<float>(intrinsic->h()) - 1.0f - disto_pix[1]) / (static_cast<float>(intrinsic->h()) - 1.0f);
@@ -564,6 +574,28 @@ void toSTMap(image::Image<image::RGBAfColor>& stmap,
             stmap(i, j).g() = stmap(i, j).a();
         }
     }
+
+    return invalidCount;
+}
+
+/**
+ * Write an STMap, or reject it with an error if some of its pixels have no mapped position
+ * @return true if the STMap was written
+ */
+bool writeSTMap(const std::string& path, const image::Image<image::RGBAfColor>& stmap, std::size_t invalidCount)
+{
+    if (invalidCount > 0)
+    {
+        const double percent = 100.0 * static_cast<double>(invalidCount) / static_cast<double>(stmap.width() * stmap.height());
+        ALICEVISION_LOG_ERROR("STMap " << path << " not written: " << invalidCount << " pixels (" << percent
+                                       << "%) have no mapped position. The undistortion model is not defined on the whole frame "
+                                          "(3deanamorphic4fisheye: beyond 90 degrees from the optical axis, the calibrated F is too "
+                                          "short for this frame). Check the calibration.");
+        return false;
+    }
+
+    image::writeImage(path, stmap, image::ImageWriteOptions().storageDataType(image::EStorageDataType::Float));
+    return true;
 }
 
 int aliceVision_main(int argc, char* argv[])
@@ -701,6 +733,9 @@ int aliceVision_main(int argc, char* argv[])
         }
     }
 
+    // False if an STMap was rejected: the other outputs are still written, then the program fails
+    bool stmapsValid = true;
+
     for (const auto& [intrinsicId, intrinsicPtr] : sfmData.getIntrinsics())
     {
         ALICEVISION_LOG_INFO("Exporting distortion for intrinsic " << intrinsicId);
@@ -738,23 +773,23 @@ int aliceVision_main(int argc, char* argv[])
             ALICEVISION_LOG_INFO("Computing STMaps");
 
             image::Image<image::RGBAfColor> stmap_distort;
-            toSTMap(stmap_distort, intrinsicDisto, true);
+            const std::size_t invalidDistort = toSTMap(stmap_distort, intrinsicDisto, true);
 
             image::Image<image::RGBAfColor> stmap_undistort;
-            toSTMap(stmap_undistort, intrinsicDisto, false);
+            const std::size_t invalidUndistort = toSTMap(stmap_undistort, intrinsicDisto, false);
 
             {
                 ALICEVISION_LOG_INFO("Export distortion STMap: stmap_" << intrinsicId << "_distort.exr");
                 std::stringstream ss;
                 ss << outputFilePath << "/stmap_" << intrinsicId << "_distort.exr";
-                image::writeImage(ss.str(), stmap_distort, image::ImageWriteOptions().storageDataType(image::EStorageDataType::Float));
+                stmapsValid &= writeSTMap(ss.str(), stmap_distort, invalidDistort);
             }
 
             {
                 ALICEVISION_LOG_INFO("Export undistortion STMap: stmap_" << intrinsicId << "_undistort.exr");
                 std::stringstream ss;
                 ss << outputFilePath << "/stmap_" << intrinsicId << "_undistort.exr";
-                image::writeImage(ss.str(), stmap_undistort, image::ImageWriteOptions().storageDataType(image::EStorageDataType::Float));
+                stmapsValid &= writeSTMap(ss.str(), stmap_undistort, invalidUndistort);
             }
         }
 
@@ -782,6 +817,12 @@ int aliceVision_main(int argc, char* argv[])
                 }
             }
         }
+    }
+
+    if (!stmapsValid)
+    {
+        ALICEVISION_LOG_ERROR("Some STMaps were rejected (see above).");
+        return EXIT_FAILURE;
     }
 
     return EXIT_SUCCESS;
