@@ -110,3 +110,56 @@ BOOST_AUTO_TEST_CASE(ParseDatabaseCanon_EOS_1100D)
     BOOST_CHECK(getInfo(sBrand, sModel, vec_database, datasheet));
     BOOST_CHECK_EQUAL(22.2, datasheet._sensorWidth);
 }
+
+BOOST_AUTO_TEST_CASE(ParseDatabaseExactMatchFirst)
+{
+    // "Fujifilm FinePix T200" comes first and ends with "XT200": the exact model must be preferred
+    std::vector<Datasheet> vec_database;
+    Datasheet datasheet;
+
+    BOOST_CHECK(parseDatabase(sDatabase, vec_database));
+    BOOST_CHECK(getInfo("FUJIFILM", "X-T200", vec_database, datasheet));
+    BOOST_CHECK_EQUAL("Fujifilm X-T200", datasheet._model);
+    BOOST_CHECK_EQUAL(23.5, datasheet._sensorWidth);
+}
+
+BOOST_AUTO_TEST_CASE(ParseDatabaseBrandInModel)
+{
+    std::vector<Datasheet> vec_database;
+    Datasheet datasheet;
+
+    BOOST_CHECK(parseDatabase(sDatabase, vec_database));
+    BOOST_CHECK(getInfo("Canon", "EOS 550D", vec_database, datasheet));
+    BOOST_CHECK_EQUAL("Canon EOS 550D", datasheet._model);
+}
+
+BOOST_AUTO_TEST_CASE(ParseDatabaseSuffixOnWord)
+{
+    // EXIF model without the series name of the database
+    std::vector<Datasheet> vec_database;
+    Datasheet datasheet;
+
+    BOOST_CHECK(parseDatabase(sDatabase, vec_database));
+    BOOST_CHECK(getInfo("Panasonic", "DMC-TZ70", vec_database, datasheet));
+    BOOST_CHECK_EQUAL("Panasonic Lumix DMC-TZ70", datasheet._model);
+    BOOST_CHECK_EQUAL(6.17, datasheet._sensorWidth);
+}
+
+BOOST_AUTO_TEST_CASE(ParseDatabaseSuffixInsideWord)
+{
+    // "xiaomiredmi5" ends with "mi5", but inside the word "Redmi": another phone
+    std::vector<Datasheet> vec_database;
+    Datasheet datasheet;
+
+    BOOST_CHECK(parseDatabase(sDatabase, vec_database));
+    BOOST_CHECK(!getInfo("Xiaomi", "MI 5", vec_database, datasheet));
+}
+
+BOOST_AUTO_TEST_CASE(ParseDatabaseEmptyModel)
+{
+    std::vector<Datasheet> vec_database;
+    Datasheet datasheet;
+
+    BOOST_CHECK(parseDatabase(sDatabase, vec_database));
+    BOOST_CHECK(!getInfo("Canon", "", vec_database, datasheet));
+}
