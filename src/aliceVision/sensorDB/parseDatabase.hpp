@@ -25,6 +25,12 @@ bool parseDatabase(const std::string& databaseFilePath, std::vector<Datasheet>& 
 
 /**
  * @brief Get information for the given camera brand / model
+ *
+ * Names are compared in lower case, without punctuation and spaces, and brands match on a common prefix.
+ * A datasheet with the same model name is preferred (the brand may be written in front of the model).
+ * Otherwise, a model name ending with the other one is accepted if the common part starts a word:
+ * "DMC-TZ70" matches "Panasonic Lumix DMC-TZ70", but "X-T200" does not match "Fujifilm FinePix T200".
+ *
  * @param[in] brand The camera brand
  * @param[in] model The camera model
  * @param[in] databaseStructure The database in memory
