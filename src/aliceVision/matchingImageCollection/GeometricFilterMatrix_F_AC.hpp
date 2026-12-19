@@ -38,11 +38,16 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
     GeometricFilterMatrix_F_AC(double dPrecision = std::numeric_limits<double>::infinity(),
                                std::size_t iteration = 1024,
                                robustEstimation::ERobustEstimator estimator = robustEstimation::ERobustEstimator::ACRANSAC,
-                               bool estimateDistortion = false)
+                               bool estimateDistortion = false,
+                               double searchBand = std::numeric_limits<double>::infinity(),
+                               const PairSet* searchBandPairs = nullptr)
       : GeometricFilterMatrix(dPrecision, std::numeric_limits<double>::infinity(), iteration),
         m_F(Mat3::Identity()),
         m_estimator(estimator),
-        m_estimateDistortion(estimateDistortion)
+        m_estimateDistortion(estimateDistortion),
+        m_searchBand(searchBand),
+        m_searchBandPairs(searchBandPairs),
+        m_pairSearchBand(searchBandPairs ? std::numeric_limits<double>::infinity() : searchBand)
     {}
 
     /**
@@ -71,6 +76,9 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
 
         const std::pair<std::size_t, std::size_t> imageSizeI(viewI.getImage().getWidth(), viewI.getImage().getHeight());
         const std::pair<std::size_t, std::size_t> imageSizeJ(viewJ.getImage().getWidth(), viewJ.getImage().getHeight());
+
+        if (m_searchBandPairs)
+            m_pairSearchBand = m_searchBandPairs->count(pairIndex) ? m_searchBand : std::numeric_limits<double>::infinity();
 
         return geometricEstimation(regionsPerView.getDataPerDesc(pairIndex.first),
                                    regionsPerView.getDataPerDesc(pairIndex.second),
@@ -281,7 +289,7 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
                                                       multiview::UnnormalizerT,
                                                       ModelT_>;
 
-        const KernelT kernel(xI, imageSizeI.first, imageSizeI.first, xJ, imageSizeJ.first, imageSizeJ.first, true);
+        const KernelT kernel(xI, imageSizeI.first, imageSizeI.first, xJ, imageSizeJ.first, imageSizeJ.first, true, m_pairSearchBand);
 
         // robustly estimate the Fundamental matrix with A Contrario ransac
         const double upperBoundPrecision = m_dPrecision;
@@ -411,6 +419,12 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
     Mat3 m_F;
     robustEstimation::ERobustEstimator m_estimator;
     bool m_estimateDistortion;
+    /// Distance (pixels) to a known epipolar line within which the putative matches were searched, infinity if unguided
+    double m_searchBand;
+    /// Pairs whose putative matches were searched within m_searchBand (guided by known poses), nullptr for every pair
+    const PairSet* m_searchBandPairs;
+    /// Search band of the pair being estimated
+    double m_pairSearchBand;
 };
 
 }  // namespace matchingImageCollection
