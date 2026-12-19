@@ -6,8 +6,12 @@
 
 #include "KeyframeSelector.hpp"
 #include <aliceVision/sfmDataIO/viewIO.hpp>
+#include <aliceVision/sfmDataIO/SfMDataFeed.hpp>
+#include <aliceVision/dataio/ImageFeed.hpp>
+#include <aliceVision/dataio/VideoFeed.hpp>
 #include <aliceVision/cameraInit/PipelineFactory.hpp>
 #include <aliceVision/sfmData/ImageSet.hpp>
+#include <aliceVision/sfmData/uid.hpp>
 #include <aliceVision/system/Logger.hpp>
 #include <aliceVision/utils/filesIO.hpp>
 #include <aliceVision/camera/Pinhole.hpp>
@@ -90,6 +94,11 @@ KeyframeSelector::KeyframeSelector(const std::vector<std::string>& mediaPaths,
     {
         ALICEVISION_THROW(std::invalid_argument, "The number of provided mask paths must match the number of media paths.");
     }
+
+    // Feeds FeedProvider can open, tried in this order
+    sfmDataIO::registerSfMDataFeed();
+    dataio::registerImageFeed();
+    dataio::registerVideoFeed();
 
     scoresMap["Sharpness"] = &_sharpnessScores;
     scoresMap["OpticalFlow"] = &_flowScores;
@@ -721,6 +730,8 @@ bool KeyframeSelector::writeSelection(const std::vector<std::string>& brands,
             return false;
         }
 
+        const bool isVideo = (feed.feedName() == dataio::VideoFeed::feedName);
+
         // Ensure that we do want to write the keyframes on disk before going through this
         if (outputExtension != "none")
         {
@@ -756,7 +767,9 @@ bool KeyframeSelector::writeSelection(const std::vector<std::string>& brands,
                 }
 
                 oiio::ImageSpec inputSpec;
-                inputSpec.extra_attribs = image::readImageMetadata(currentImgName);
+                // A video frame has no image file to read metadata from: keep the defaults below
+                if (!isVideo)
+                    inputSpec.extra_attribs = image::readImageMetadata(currentImgName);
                 int orientation = inputSpec.get_int_attribute("Orientation", 1);
                 float pixelAspectRatio = inputSpec.get_float_attribute("PixelAspectRatio", 1.0f);
                 std::string colorspace = inputSpec.get_string_attribute("oiio:Colorspace", "");
@@ -779,7 +792,7 @@ bool KeyframeSelector::writeSelection(const std::vector<std::string>& brands,
 
                 image::ImageWriteOptions options;
                 // If the feed is a video, frames are read as OpenCV RGB matrices before being converted to image::ImageRGB
-                if (feed.isVideo())
+                if (isVideo)
                 {
                     options.fromColorSpace(image::EImageColorSpace::SRGB);
                     options.toColorSpace(image::EImageColorSpace::AUTO);
@@ -808,7 +821,7 @@ bool KeyframeSelector::writeSelection(const std::vector<std::string>& brands,
         }
 
         // If the current media is a video and there is no output keyframe, the corresponding SfMData file will not be written
-        if (feed.isVideo() && outputExtension == "none")
+        if (isVideo && outputExtension == "none")
         {
             ALICEVISION_THROW(std::invalid_argument,
                               "The keyframes selected from the input video have not been "
@@ -1254,7 +1267,7 @@ bool KeyframeSelector::writeSfMData(const std::string& mediaPath,
 {
     bool filledOutputs = false;
 
-    if (!feed.isSfMData())
+    if (feed.feedName() != sfmDataIO::SfMDataFeed::feedName)
     {
         filledOutputs = writeSfMDataFromSequences(mediaPath, feed, brands, models, mmFocals, mediaIndex, intrinsicId);
     }
@@ -1275,7 +1288,7 @@ bool KeyframeSelector::writeSfMData(const std::string& mediaPath,
         return false;
     }
 
-    if (!feed.isVideo())
+    if (feed.feedName() != dataio::VideoFeed::feedName)
     {
         if (!sfmDataIO::save(_outputSfmFrames, _outputSfmFramesPath, sfmDataIO::ESfMData::ALL))
         {
@@ -1412,6 +1425,7 @@ bool KeyframeSelector::writeSfMDataFromSequences(const std::string& mediaPath,
     bool hasIntrinsics = false;
     std::string currentImgName;
 
+    const bool isVideo = (feed.feedName() == dataio::VideoFeed::feedName);
     std::size_t selectedKeyframesCounter = 0;  // Used to find the path of the written images when the feed is video
     std::shared_ptr<camera::IntrinsicBase> previousIntrinsic = nullptr;
 
@@ -1432,7 +1446,7 @@ bool KeyframeSelector::writeSfMDataFromSequences(const std::string& mediaPath,
             ALICEVISION_LOG_ERROR("Error reading image.");
 
             // Frames may be seldomly corrupted in the VideoFeeds, but this should not occur with other feeds
-            if (feed.isVideo())
+            if (isVideo)
             {
                 ALICEVISION_LOG_WARNING("Skipping to the next frame.");
                 continue;
@@ -1444,7 +1458,7 @@ bool KeyframeSelector::writeSfMDataFromSequences(const std::string& mediaPath,
         }
 
         // Create the view
-        auto view = createView(currentImgName, intrinsicId, previousFrameId, image.width(), image.height());
+        auto view = createView(currentImgName, intrinsicId, previousFrameId, image.width(), image.height(), isVideo);
         previousFrameId = view->getFrameId();
 
         // If there is a rig, the view's rig and sub-pose IDs need to be set once it has been completed
@@ -1482,7 +1496,7 @@ bool KeyframeSelector::writeSfMDataFromSequences(const std::string& mediaPath,
         // Fill the SfMData files
         if (_selectedFrames[i] == '1')
         {
-            if (feed.isVideo())
+            if (isVideo)
             {
                 // If the feed is a video, all views will have the same view ID by default, this needs to be fixed
                 view->setViewId(view->getViewId() + viewId++);
@@ -1496,7 +1510,7 @@ bool KeyframeSelector::writeSfMDataFromSequences(const std::string& mediaPath,
         else
         {
             // No rejected frames if the feed is a video one, as they are not written on disk
-            if (!feed.isVideo())
+            if (!isVideo)
             {
                 framesViews.emplace(view->getViewId(), view);
                 framesIntrinsics.emplace(intrinsicId, intrinsic);
@@ -1516,7 +1530,8 @@ std::shared_ptr<sfmData::View> KeyframeSelector::createView(const std::string& i
                                                             IndexT intrinsicId,
                                                             IndexT previousFrameId,
                                                             std::size_t imageWidth,
-                                                            std::size_t imageHeight)
+                                                            std::size_t imageHeight,
+                                                            bool isVideo)
 {
     // Create the View object: most attributes are set with default values and will be updated later on
     auto view = std::make_shared<sfmData::View>(imagePath,                            // filepath
@@ -1531,9 +1546,19 @@ std::shared_ptr<sfmData::View> KeyframeSelector::createView(const std::string& i
     );
 
     // Complete the View attributes
-    sfmDataIO::EViewIdMethod viewIdMethod = sfmDataIO::EViewIdMethod::METADATA;
-    std::string viewIdRegex = ".*?(\\d+)";
-    sfmDataIO::bootstrapView(*(view.get()), viewIdMethod, viewIdRegex);
+    if (isVideo)
+    {
+        // bootstrapView would open the video file as an image to read its metadata:
+        // the size is already known, only the IDs are needed
+        view->setViewId(sfmData::computeViewUID(*view));
+        view->setPoseId(view->getViewId());
+    }
+    else
+    {
+        sfmDataIO::EViewIdMethod viewIdMethod = sfmDataIO::EViewIdMethod::METADATA;
+        std::string viewIdRegex = ".*?(\\d+)";
+        sfmDataIO::bootstrapView(*(view.get()), viewIdMethod, viewIdRegex);
+    }
 
     // Set the frame ID
     IndexT frameId;

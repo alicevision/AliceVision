@@ -24,6 +24,12 @@ set(sfmDataIO_files_sources
     sceneSample.cpp
 )
 
+# SfMDataFeed relies on dataio, which is only built with the SfM part
+if (ALICEVISION_BUILD_SFM)
+    list(APPEND sfmDataIO_files_headers SfMDataFeed.hpp)
+    list(APPEND sfmDataIO_files_sources SfMDataFeed.cpp)
+endif()
+
 if (ALICEVISION_HAVE_ALEMBIC)
     list(APPEND sfmDataIO_files_headers
         AlembicExporter.hpp
@@ -57,10 +63,17 @@ alicevision_add_library(aliceVision_sfmDataIO
     PRIVATE_LINKS
         assimp::assimp
         aliceVision_image
+        aliceVision_system
         Boost::regex
         Boost::boost
 )
 
+
+if (ALICEVISION_BUILD_SFM)
+    target_link_libraries(aliceVision_sfmDataIO
+        PUBLIC aliceVision_dataio
+    )
+endif()
 
 if (ALICEVISION_HAVE_ALEMBIC)
     target_link_libraries(aliceVision_sfmDataIO
