@@ -111,12 +111,19 @@ class CheckerDetector
      * @param[in] source Input image containing checkerboards.
      * @param[in] maxLevels maximum number of levels used in multiscale point detection
      * @param[in] minConsensus minimum number of shared corners to merge checkerboards
+     * @param[in] cornerPeakRadius radius in pixels of the window in which a corner must be the maximum Hessian response
      * @param[in] useNestedGrid Indicate if the image contains nested calibration grids.
      * @param[in] useAllSeeds Indicate if we want to use all detected corners as seeds or try to quickly ignore those already used in a board
      * @param[in] debug Indicate if debug images should be drawn.
      * @return False if a problem occurred during detection, otherwise true.
      */
-    bool process(const image::Image<image::RGBColor>& source, size_t maxLevels, size_t minConsensus, bool useNestedGrids, bool useAllSeeds, bool debug);
+    bool process(const image::Image<image::RGBColor>& source,
+                 size_t maxLevels,
+                 size_t minConsensus,
+                 size_t cornerPeakRadius,
+                 bool useNestedGrids,
+                 bool useAllSeeds,
+                 bool debug);
 
     /**
      * @brief Detect checkerboards in an image whose pixels may not be square.
@@ -130,6 +137,7 @@ class CheckerDetector
      * @param[in] doubleSize Upscale the image by a factor 2 before detection.
      * @param[in] maxLevels maximum number of levels used in multiscale point detection
      * @param[in] minConsensus minimum number of shared corners to merge checkerboards
+     * @param[in] cornerPeakRadius radius in pixels of the window in which a corner must be the maximum Hessian response
      * @param[in] useNestedGrids Indicate if the image contains nested calibration grids.
      * @param[in] useAllSeeds Indicate if we want to use all detected corners as seeds
      * @param[in] debug Indicate if debug images should be drawn.
@@ -140,6 +148,7 @@ class CheckerDetector
                             bool doubleSize,
                             size_t maxLevels,
                             size_t minConsensus,
+                            size_t cornerPeakRadius,
                             bool useNestedGrids,
                             bool useAllSeeds,
                             bool debug);
@@ -190,9 +199,10 @@ class CheckerDetector
      * @param[out] corners Container for extracted corners.
      * @param[in] input Input grayscale image.
      * @param[in] scale Scale applied to the image before the extraction.
+     * @param[in] cornerPeakRadius radius in pixels of the window in which a corner must be the maximum Hessian response
      * @return False if a problem occurred during extraction, otherwise true.
      */
-    bool processLevel(std::vector<Vec2>& corners, const image::Image<float>& input, double scale) const;
+    bool processLevel(std::vector<Vec2>& corners, const image::Image<float>& input, double scale, size_t cornerPeakRadius) const;
 
     /**
      * @brief Retrieve min and max pixel values of a grayscale image.
@@ -224,13 +234,17 @@ class CheckerDetector
     void computeHessianResponse(image::Image<float>& output, const image::Image<float>& input) const;
 
     /**
-     * @brief Extract corner positions by searching local maxima (on a 7x7 patch) in the Hessian response.
+     * @brief Extract corner positions by searching local maxima in the Hessian response.
      * @see [Liu]
+     *
+     * A pixel is kept if it is the maximum of the (2 * peakRadius + 1) x (2 * peakRadius + 1) window centered on it
+     * and above 10% of the global maximum response.
      *
      * @param[out] rawCorners Corners positions.
      * @param[in] hessianResponse Hessian response of input image.
+     * @param[in] peakRadius Radius in pixels of the local maximum window.
      */
-    void extractCorners(std::vector<Vec2>& rawCorners, const image::Image<float>& hessianResponse) const;
+    void extractCorners(std::vector<Vec2>& rawCorners, const image::Image<float>& hessianResponse, size_t peakRadius) const;
 
     /**
      * @brief Refine corners positions using image gradient (on a 5x5 patch) around the initial positions.
@@ -416,14 +430,17 @@ class CheckerDetector
     void filterOverlapping(const std::vector<std::pair<CheckerBoard, double>>& checkersWithScore, std::vector<std::size_t>& toKeep) const;
 
     /**
-     * @brief Filter out checkboards based on a geometric invalidation criteria.
+     * @brief Filter out checkerboards based on geometric invalidation criteria.
      *
-     * A checkboard is considered invalid if one of its rows or columns contains two edges
-     * that have an absolute angle between them that is above a certain threshold (currently PI/4).
+     * A checkerboard is considered invalid if any complete square has an interior angle outside
+     * [PI/4, 3*PI/4], or if within any per-row sliding window of width proportional to @p windowSizeRatio
+     * of the board width, two edge directions have an angle between them above PI/4.
+     * When @p windowSizeRatio is 1.0, each entire row is checked at once.
      *
+     * @param[in] windowSizeRatio Fraction of the board width used as the sliding window size (in (0, 1]).
      * @return False if a problem occurred during filtering, otherwise true.
      */
-    bool removeInvalidCheckerboards();
+    bool removeInvalidCheckerboards(double windowSizeRatio = 1.0 / 3.0);
 
     /**
      * @brief Sort checkerboards using minimal distance between their corners and image center as criteria.

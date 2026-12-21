@@ -8,6 +8,7 @@
 %shared_ptr(aliceVision::camera::Undistortion)
 %shared_ptr(aliceVision::camera::UndistortionRadialK3)
 %shared_ptr(aliceVision::camera::Undistortion3DEAnamorphic4)
+%shared_ptr(aliceVision::camera::Undistortion3DEAnamorphic4Fisheye)
 %shared_ptr(aliceVision::camera::Undistortion3DEClassicLD)
 %shared_ptr(aliceVision::camera::Undistortion3DERadial4)
 

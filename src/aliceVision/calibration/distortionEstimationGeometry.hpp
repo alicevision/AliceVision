@@ -80,6 +80,19 @@ class DistortionEstimationGeometry
     bool compute(calibration::Statistics& statistics, const bool lockCenter, const std::vector<bool>& lockDistortions);
 
   private:
+    /**
+     * @brief One estimation
+     * @param weights per view, per point constant weight of the residual (stretch of the last step of the model),
+     *        nullptr for none
+     */
+    bool computeOnce(calibration::Statistics& statistics,
+                     const bool lockCenter,
+                     const std::vector<bool>& lockDistortions,
+                     const std::vector<std::vector<Eigen::Matrix2d>>* weights);
+
+    /// Per view, per point stretch weights with the current parameters of the views
+    std::vector<std::vector<Eigen::Matrix2d>> computeStretchWeights() const;
+
     const std::vector<bool> _sharedParams;
     std::vector<DistortionEstimationView> _views;
 };

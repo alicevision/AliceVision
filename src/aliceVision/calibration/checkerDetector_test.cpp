@@ -172,6 +172,7 @@ std::size_t countBoardCorners(const CheckerDetector::CheckerBoard& board)
 
 constexpr std::size_t maxLevels = 2;
 constexpr std::size_t minConsensus = 5;
+constexpr std::size_t cornerPeakRadius = 7;
 // Per-corner precision of the detector, in the (square pixels) image used for detection
 constexpr double maxCornerError = 0.6;
 // Systematic offset over all corners, in sensor pixels
@@ -207,7 +208,7 @@ BOOST_AUTO_TEST_CASE(checkerDetector_process_squarePixels)
     const SyntheticBoard synth{640, 480, 1.0, 9, 7, 40.0, 5.0 * M_PI / 180.0, Vec2(320.0, 240.0)};
 
     CheckerDetector detector;
-    BOOST_REQUIRE(detector.process(synth.render(), maxLevels, minConsensus, false, false, false));
+    BOOST_REQUIRE(detector.process(synth.render(), maxLevels, minConsensus, cornerPeakRadius, false, false, false));
 
     checkDetection(synth, detector, Vec2(1.0, 1.0));
 }
@@ -221,7 +222,7 @@ BOOST_AUTO_TEST_CASE(checkerDetector_detectCheckerboard_squarePixels)
     const SyntheticBoard synth{640, 480, 1.0, 9, 7, 40.0, 5.0 * M_PI / 180.0, Vec2(320.0, 240.0)};
 
     CheckerDetector detector;
-    BOOST_REQUIRE(detector.detectCheckerboard(synth.render(), 1.0, false, maxLevels, minConsensus, false, false, false));
+    BOOST_REQUIRE(detector.detectCheckerboard(synth.render(), 1.0, false, maxLevels, minConsensus, cornerPeakRadius, false, false, false));
 
     checkDetection(synth, detector, Vec2(1.0, 1.0));
 }
@@ -237,7 +238,7 @@ BOOST_AUTO_TEST_CASE(checkerDetector_detectCheckerboard_anamorphic2)
     const SyntheticBoard synth{640, 480, 2.0, 8, 6, 56.0, 5.0 * M_PI / 180.0, Vec2(640.0, 240.0)};
 
     CheckerDetector detector;
-    BOOST_REQUIRE(detector.detectCheckerboard(synth.render(), 2.0, false, maxLevels, minConsensus, false, false, false));
+    BOOST_REQUIRE(detector.detectCheckerboard(synth.render(), 2.0, false, maxLevels, minConsensus, cornerPeakRadius, false, false, false));
 
     checkDetection(synth, detector, Vec2(1.0, 2.0));
 }
@@ -253,7 +254,7 @@ BOOST_AUTO_TEST_CASE(checkerDetector_detectCheckerboard_anamorphic133)
     const SyntheticBoard synth{640, 480, 1.33, 9, 7, 44.0, 5.0 * M_PI / 180.0, Vec2(425.6, 240.0)};
 
     CheckerDetector detector;
-    BOOST_REQUIRE(detector.detectCheckerboard(synth.render(), 1.33, false, maxLevels, minConsensus, false, false, false));
+    BOOST_REQUIRE(detector.detectCheckerboard(synth.render(), 1.33, false, maxLevels, minConsensus, cornerPeakRadius, false, false, false));
 
     checkDetection(synth, detector, Vec2(1.0, 480.0 / 360.0));
 }
@@ -268,7 +269,7 @@ BOOST_AUTO_TEST_CASE(checkerDetector_detectCheckerboard_doubleSize)
     const SyntheticBoard synth{320, 240, 1.0, 9, 7, 20.0, 5.0 * M_PI / 180.0, Vec2(160.0, 120.0)};
 
     CheckerDetector detector;
-    BOOST_REQUIRE(detector.detectCheckerboard(synth.render(), 1.0, true, maxLevels, minConsensus, false, false, false));
+    BOOST_REQUIRE(detector.detectCheckerboard(synth.render(), 1.0, true, maxLevels, minConsensus, cornerPeakRadius, false, false, false));
 
     checkDetection(synth, detector, Vec2(0.5, 0.5));
 }
@@ -281,7 +282,7 @@ BOOST_AUTO_TEST_CASE(checkerDetector_process_emptyImage_noBoard)
     const image::Image<image::RGBColor> blank(320, 240, true, image::RGBColor(128));
 
     CheckerDetector detector;
-    detector.process(blank, maxLevels, minConsensus, false, false, false);
+    detector.process(blank, maxLevels, minConsensus, cornerPeakRadius, false, false, false);
 
     BOOST_CHECK(detector.getBoards().empty());
 }

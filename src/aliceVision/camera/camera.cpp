@@ -12,6 +12,7 @@
 #include <aliceVision/camera/DistortionFisheye1.hpp>
 #include <aliceVision/camera/DistortionRadial.hpp>
 #include <aliceVision/camera/Undistortion3DEA4.hpp>
+#include <aliceVision/camera/Undistortion3DEA4Fisheye.hpp>
 #include <aliceVision/camera/Undistortion3DEClassicLD.hpp>
 #include <aliceVision/camera/Undistortion3DERadial4.hpp>
 #include <aliceVision/camera/UndistortionRadial.hpp>
@@ -87,6 +88,9 @@ std::shared_ptr<Undistortion> createUndistortion(EUNDISTORTION undistortionType,
             break;
         case EUNDISTORTION::UNDISTORTION_3DERADIAL4:
             undistortion = std::make_shared<Undistortion3DERadial4>(w, h);
+            break;
+        case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE:
+            undistortion = std::make_shared<Undistortion3DEAnamorphic4Fisheye>(w, h);
             break;
         default:
             return nullptr;

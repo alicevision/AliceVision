@@ -33,7 +33,13 @@ using RowVector = Matrix<Type, 1, Size>;
 namespace aliceVision {
 namespace calibration {
 
-bool CheckerDetector::process(const image::Image<image::RGBColor>& source, size_t maxLevels, size_t minConsensus, bool useNestedGrids, bool useAllSeeds, bool debug)
+bool CheckerDetector::process(const image::Image<image::RGBColor>& source,
+                              size_t maxLevels,
+                              size_t minConsensus,
+                              size_t cornerPeakRadius,
+                              bool useNestedGrids,
+                              bool useAllSeeds,
+                              bool debug)
 {
     image::Image<float> grayscale;
     image::ConvertPixelType(source, &grayscale);
@@ -55,7 +61,7 @@ bool CheckerDetector::process(const image::Image<image::RGBColor>& source, size_
     {
         ALICEVISION_LOG_INFO("[CheckerDetector] extracting corners at scale " << scale);
         std::vector<Vec2> corners;
-        if (!processLevel(corners, grayscale, scale))
+        if (!processLevel(corners, grayscale, scale, cornerPeakRadius))
         {
             ALICEVISION_LOG_DEBUG("[CheckerDetector] detection failed");
             return false;
@@ -162,7 +168,7 @@ bool CheckerDetector::process(const image::Image<image::RGBColor>& source, size_
     return true;
 }
 
-bool CheckerDetector::processLevel(std::vector<Vec2>& corners, const image::Image<float>& input, double scale) const
+bool CheckerDetector::processLevel(std::vector<Vec2>& corners, const image::Image<float>& input, double scale, size_t cornerPeakRadius) const
 {
     // Get resized size
     const unsigned int w = input.width();
@@ -187,7 +193,7 @@ bool CheckerDetector::processLevel(std::vector<Vec2>& corners, const image::Imag
     computeHessianResponse(hessian, normalized);
 
     std::vector<Vec2> rawCorners;
-    extractCorners(rawCorners, hessian);
+    extractCorners(rawCorners, hessian, cornerPeakRadius);
 
     std::vector<Vec2> refinedCorners;
     refineCorners(refinedCorners, rawCorners, normalized);
@@ -300,13 +306,15 @@ void CheckerDetector::computeHessianResponse(image::Image<float>& output, const 
     }
 }
 
-void CheckerDetector::extractCorners(std::vector<Vec2>& rawCorners, const image::Image<float>& hessianResponse) const
+void CheckerDetector::extractCorners(std::vector<Vec2>& rawCorners, const image::Image<float>& hessianResponse, size_t peakRadius) const
 {
     float min = 0.0f, max = 0.0f;
     getMinMax(min, max, hessianResponse);
 
     const float threshold = max * 0.1f;
-    const int radius = 7;
+
+    // Signed copy: the loops below use negative offsets and subtract the radius from the image size
+    const int radius = static_cast<int>(peakRadius);
 
     // Find peaks (local maxima) of the Hessian response
     image::Image<float> output(hessianResponse.width(), hessianResponse.height(), true, 0.0f);
@@ -1465,14 +1473,23 @@ bool CheckerDetector::mergeCheckerboards()
     return true;
 }
 
-bool CheckerDetector::removeInvalidCheckerboards()
+bool CheckerDetector::removeInvalidCheckerboards(double windowSizeRatio)
 {
+    const double ratio = std::clamp(windowSizeRatio, 0.0, 1.0);
     std::vector<CheckerBoard> filtered_boards;
 
-    // Utility lambda to check invalidity criteria of a board along horizontal or vertical axis
-    auto checkInvalid = [this](const CheckerBoard& board, bool horizontal) -> bool {
-        bool isInvalid = false;
+    const auto buildWindowStarts = [](int total, int win, int step) -> std::vector<int> {
+        std::vector<int> starts;
+        for (int pos = 0; pos + win < total; pos += step)
+        {
+            starts.push_back(pos);
+        }
+        starts.push_back(total - win);
+        return starts;
+    };
 
+    // Utility lambda to check invalidity criteria of a board along horizontal or vertical axis
+    auto checkInvalid = [this, ratio, &buildWindowStarts](const CheckerBoard& board, bool horizontal) -> bool {
         const Vec2i delta = horizontal ? Vec2i{1, 0} : Vec2i{0, 1};
 
         /**
@@ -1495,8 +1512,8 @@ bool CheckerDetector::removeInvalidCheckerboards()
                 Vec2 dir1 = (_corners[c01].center - _corners[c00].center).normalized();
                 Vec2 dir2 = (_corners[c10].center - _corners[c00].center).normalized();
 
-                double a1 = std::acos(dir1.dot(dir2));
-                double a2 = std::acos(dir1.dot(dir2));
+                double a1 = std::acos(std::clamp(dir1.dot(dir2), -1.0, 1.0));
+                double a2 = std::acos(std::clamp(dir1.dot(dir2), -1.0, 1.0));
 
                 if (a1 < M_PI_4 || a1 > 3.0 * M_PI_4)
                 {
@@ -1510,43 +1527,54 @@ bool CheckerDetector::removeInvalidCheckerboards()
             }
         }
 
-        for (int i = 0; i < board.rows() - delta.y(); ++i)
+        const int maxRows = board.rows() - delta.y();
+        const int maxCols = board.cols() - delta.x();
+        if (maxRows <= 0 || maxCols <= 0)
         {
-            Vec2 sum{0, 0};
-            std::vector<Vec2> dirs;
+            return false;
+        }
 
-            // Store directions between consecutive corners in row
-            for (int j = 0; j < board.cols() - delta.x(); ++j)
+        const int winCols = std::clamp(static_cast<int>(std::round(maxCols * ratio)), std::min(2, maxCols), maxCols);
+        const int stepCol = std::max(1, winCols / 2);
+        const std::vector<int> colStarts = buildWindowStarts(maxCols, winCols, stepCol);
+
+        for (int i = 0; i < maxRows; ++i)
+        {
+            for (int colBegin : colStarts)
             {
-                const IndexT c1 = board(i, j);
-                const IndexT c2 = board(i + delta.y(), j + delta.x());
+                std::vector<Vec2> dirs;
 
-                if (c1 == UndefinedIndexT || c2 == UndefinedIndexT)
-                    continue;
-
-                const Vec2 dir = (_corners[c2].center - _corners[c1].center).normalized();
-                dirs.push_back(dir);
-            }
-
-            // Check that angle between two directions is less than PI/4
-            for (const Vec2& ref : dirs)
-            {
-                for (const Vec2& cur : dirs)
+                // Store directions between consecutive corners in this row window
+                for (int j = colBegin; j < colBegin + winCols; ++j)
                 {
-                    const double angle = acos(ref.dot(cur));
-                    if (std::abs(angle) > boost::math::constants::pi<double>() * 0.25)
+                    const IndexT c1 = board(i, j);
+                    const IndexT c2 = board(i + delta.y(), j + delta.x());
+
+                    if (c1 == UndefinedIndexT || c2 == UndefinedIndexT)
                     {
-                        isInvalid = true;
-                        break;
+                        continue;
                     }
+
+                    const Vec2 dir = (_corners[c2].center - _corners[c1].center).normalized();
+                    dirs.push_back(dir);
                 }
 
-                if (isInvalid)
-                    break;
+                // Check that angle between any two directions in the window is less than PI/4
+                for (const Vec2& ref : dirs)
+                {
+                    for (const Vec2& cur : dirs)
+                    {
+                        const double angle = std::acos(std::clamp(ref.dot(cur), -1.0, 1.0));
+                        if (std::abs(angle) > boost::math::constants::pi<double>() * 0.25)
+                        {
+                            return true;
+                        }
+                    }
+                }
             }
         }
 
-        return isInvalid;
+        return false;
     };
 
     for (auto b : _boards)
@@ -1981,13 +2009,14 @@ bool CheckerDetector::detectCheckerboard(const image::Image<image::RGBColor>& so
                                          bool doubleSize,
                                          size_t maxLevels,
                                          size_t minConsensus,
+                                         size_t cornerPeakRadius,
                                          bool useNestedGrids,
                                          bool useAllSeeds,
                                          bool debug)
 {
     if (pixelAspectRatio == 1.0 && !doubleSize)
     {
-        return process(source, maxLevels, minConsensus, useNestedGrids, useAllSeeds, debug);
+        return process(source, maxLevels, minConsensus, cornerPeakRadius, useNestedGrids, useAllSeeds, debug);
     }
 
     // if pixel are not squared, convert the image for easier lines extraction
@@ -2002,7 +2031,7 @@ bool CheckerDetector::detectCheckerboard(const image::Image<image::RGBColor>& so
     image::Image<image::RGBColor> resizedInput;
     imageAlgo::resizeImage(nw, nh, source, resizedInput);
 
-    if (!process(resizedInput, maxLevels, minConsensus, useNestedGrids, useAllSeeds, debug))
+    if (!process(resizedInput, maxLevels, minConsensus, cornerPeakRadius, useNestedGrids, useAllSeeds, debug))
     {
         return false;
     }

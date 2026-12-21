@@ -65,6 +65,72 @@ Vec2 getFilmbackSizeCm(const IntrinsicScaleOffsetDisto & intrinsic, const Undist
 }
 
 /**
+ * Get the focal length of the 3DE radial fisheye equidistant node equivalent to the F*tan(r/F) step
+ * of the 3deanamorphic4fisheye model: F is in units of the undistortion diagonal.
+ * @param undistortion the 3deanamorphic4fisheye undistortion object
+ * @param filmbackWidth the filmback width written in the 3DE node (cm)
+ * @return the fisheye focal length in cm
+*/
+double getFisheyeFocalCm(const Undistortion & undistortion, double filmbackWidth)
+{
+    const double F = undistortion.getParameters()[13];
+
+    return F * undistortion.getDiagonal() * filmbackWidth / undistortion.getSize().x();
+}
+
+/**
+ * Wrap the 3DE anamorphic degree 4 node of the 3deanamorphic4fisheye model in a Nuke group,
+ * followed by a 3DE radial fisheye equidistant node with zero coefficients (the F*tan(r/F) step).
+ * The fisheye node shares the filmback, lens center offset and pixel aspect of the anamorphic node.
+ * @param anamorphicNode the 3DE anamorphic degree 4 node
+ * @param fisheyeFocalCm the fisheye focal length in cm (value or animation curve)
+ * @param filmback the filmback size in cm
+ * @param lensCenterX the lens center x offset in cm (value or animation curve)
+ * @param lensCenterY the lens center y offset in cm (value or animation curve)
+ * @param pa the pixel aspect ratio
+ * @return the Nuke group
+*/
+std::string toNukeFisheyeGroup(const std::string & anamorphicNode,
+                               const std::string & fisheyeFocalCm,
+                               const Vec2 & filmback,
+                               const std::string & lensCenterX,
+                               const std::string & lensCenterY,
+                               double pa)
+{
+    std::stringstream ss;
+    ss << std::setprecision(std::numeric_limits<double>::max_digits10);
+
+    ss << "Group {\n"
+       << "name AV_3deanamorphic4fisheye\n"
+       << "}\n"
+       << "Input {\n"
+       << "inputs 0\n"
+       << "name Input1\n"
+       << "}\n"
+       << anamorphicNode
+       << "LD_3DE4_Radial_Fisheye_Equidistant_Degree_8 {\n"
+       << "direction undistort \n"
+       << "tde4_focal_length_cm " << fisheyeFocalCm << " \n"
+       << "tde4_custom_focus_distance_cm 1.0 \n"
+       << "tde4_filmback_width_cm " << filmback.x() << " \n"
+       << "tde4_filmback_height_cm " << filmback.y() << " \n"
+       << "tde4_lens_center_offset_x_cm " << lensCenterX << " \n"
+       << "tde4_lens_center_offset_y_cm " << lensCenterY << " \n"
+       << "tde4_pixel_aspect " << pa << " \n"
+       << "field_of_view_xa_unit 0.0000000 \n"
+       << "field_of_view_xb_unit 1.0000000 \n"
+       << "field_of_view_ya_unit 0.0000000 \n"
+       << "field_of_view_yb_unit 1.0000000 \n"
+       << "}\n"
+       << "Output {\n"
+       << "name Output1\n"
+       << "}\n"
+       << "end_group\n";
+
+    return ss.str();
+}
+
+/**
  * Convert the undistortion parameters from the AliceVision convention to the 3DE/Nuke convention
  * AliceVision angles are in radians, 3DE angles are in degrees.
  * @param undistortion the undistortion object
@@ -77,6 +143,7 @@ std::vector<double> getNukeParameters(const Undistortion & undistortion)
     switch (undistortion.getType())
     {
         case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4:
+        case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE:
             //Lens rotation (the y flip is handled in the model)
             params[10] = radianToDegree(params[10]);
             break;
@@ -124,7 +191,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
         return false;
     }
 
-    std::string vecFocal, vecOffsetx, vecOffsety, vecLensCenterx, vecLensCentery;
+    std::string vecFocal, vecFisheyeFocal, vecOffsetx, vecOffsety, vecLensCenterx, vecLensCentery;
     std::vector<std::string> vecParams;
     bool first = true;
     camera::EUNDISTORTION commonType;
@@ -191,6 +258,10 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
 
         
         vecFocal += sfid + " " + utils::toStringFullPrecision(focalCm) + " ";
+        if (undistortion->getType() == EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+        {
+            vecFisheyeFocal += sfid + " " + utils::toStringFullPrecision(getFisheyeFocalCm(*undistortion, filmback.x())) + " ";
+        }
         vecOffsetx += sfid + " " + utils::toStringFullPrecision(offset.x()) + " ";
         vecOffsety += sfid + " " + utils::toStringFullPrecision(-offset.y()) + " ";
         vecLensCenterx += sfid + " " + utils::toStringFullPrecision(lensCenterOffset.x()) + " ";
@@ -210,6 +281,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
     }
 
     vecFocal = "{{curve " + vecFocal + "}}";
+    vecFisheyeFocal = "{{curve " + vecFisheyeFocal + "}}";
     std::string vecOffset = "{{curve "+ vecOffsetx+ "} {curve " + vecOffsety + "}}";
     vecLensCenterx = "{{curve " + vecLensCenterx + "}}";
     vecLensCentery = "{{curve " + vecLensCentery + "}}";
@@ -240,6 +312,7 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
                << "\n";
             break;
         case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4:
+        case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE:
             ss  << "LD_3DE4_Anamorphic_Standard_Degree_4 {\n"
                 << "direction undistort \n"
                 << "tde4_focal_length_cm " << vecFocal << " \n" 
@@ -319,6 +392,10 @@ bool sequenceToNuke(std::string & content, const sfmData::SfMData & sfmData, con
     }
 
     content = ss.str();
+    if (commonType == EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+    {
+        content = toNukeFisheyeGroup(content, vecFisheyeFocal, commonFilmback, vecLensCenterx, vecLensCentery, commonPixelAspect);
+    }
 
     return true;
 }
@@ -361,6 +438,7 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
                << "\n";
             break;
         case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4:
+        case EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE:
             ss  << "LD_3DE4_Anamorphic_Standard_Degree_4 {\n"
                 << "direction undistort \n"
                 << "tde4_focal_length_cm " << focalCm << " \n" 
@@ -439,13 +517,27 @@ std::string toNuke(std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic)
               "Unsupported intrinsic type for conversion to Nuke LensDistortion node: " << EUNDISTORTION_enumToString(undistortion->getType()));
     }
 
+    if (undistortion->getType() == EUNDISTORTION::UNDISTORTION_3DEANAMORPHIC4FISHEYE)
+    {
+        return toNukeFisheyeGroup(ss.str(),
+                                  utils::toStringFullPrecision(getFisheyeFocalCm(*undistortion, filmback.x())),
+                                  filmback,
+                                  utils::toStringFullPrecision(lensCenterOffset.x()),
+                                  utils::toStringFullPrecision(lensCenterOffset.y()),
+                                  pa);
+    }
+
     return ss.str();
 }
 
-void toSTMap(image::Image<image::RGBAfColor>& stmap,
-             std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic,
-             bool distort,
-             const oiio::ROI& roi = oiio::ROI())
+/**
+ * Compute an STMap
+ * @return the number of pixels whose mapped position is not finite (e.g. 3deanamorphic4fisheye beyond 90 degrees)
+ */
+std::size_t toSTMap(image::Image<image::RGBAfColor>& stmap,
+                    std::shared_ptr<camera::IntrinsicScaleOffsetDisto> intrinsic,
+                    bool distort,
+                    const oiio::ROI& roi = oiio::ROI())
 {
     int widthRoi = intrinsic->w();
     int heightRoi = intrinsic->h();
@@ -461,7 +553,9 @@ void toSTMap(image::Image<image::RGBAfColor>& stmap,
 
     stmap.resize(widthRoi, heightRoi, true, image::RGBAfColor(0.0f));
 
-#pragma omp parallel for
+    std::size_t invalidCount = 0;
+
+#pragma omp parallel for reduction(+ : invalidCount)
     for (int i = 0; i < heightRoi; ++i)
     {
         for (int j = 0; j < widthRoi; ++j)
@@ -469,6 +563,10 @@ void toSTMap(image::Image<image::RGBAfColor>& stmap,
             const Vec2 pix((j + xOffset), (i + yOffset));
 
             const Vec2 disto_pix = distort ? intrinsic->getUndistortedPixel(pix) : intrinsic->getDistortedPixel(pix);
+            if (!disto_pix.allFinite())
+            {
+                ++invalidCount;
+            }
 
             stmap(i, j).b() = disto_pix[0] / (static_cast<float>(intrinsic->w()) - 1.0f);
             stmap(i, j).a() = (static_cast<float>(intrinsic->h()) - 1.0f - disto_pix[1]) / (static_cast<float>(intrinsic->h()) - 1.0f);
@@ -476,6 +574,28 @@ void toSTMap(image::Image<image::RGBAfColor>& stmap,
             stmap(i, j).g() = stmap(i, j).a();
         }
     }
+
+    return invalidCount;
+}
+
+/**
+ * Write an STMap, or reject it with an error if some of its pixels have no mapped position
+ * @return true if the STMap was written
+ */
+bool writeSTMap(const std::string& path, const image::Image<image::RGBAfColor>& stmap, std::size_t invalidCount)
+{
+    if (invalidCount > 0)
+    {
+        const double percent = 100.0 * static_cast<double>(invalidCount) / static_cast<double>(stmap.width() * stmap.height());
+        ALICEVISION_LOG_ERROR("STMap " << path << " not written: " << invalidCount << " pixels (" << percent
+                                       << "%) have no mapped position. The undistortion model is not defined on the whole frame "
+                                          "(3deanamorphic4fisheye: beyond 90 degrees from the optical axis, the calibrated F is too "
+                                          "short for this frame). Check the calibration.");
+        return false;
+    }
+
+    image::writeImage(path, stmap, image::ImageWriteOptions().storageDataType(image::EStorageDataType::Float));
+    return true;
 }
 
 int aliceVision_main(int argc, char* argv[])
@@ -613,6 +733,9 @@ int aliceVision_main(int argc, char* argv[])
         }
     }
 
+    // False if an STMap was rejected: the other outputs are still written, then the program fails
+    bool stmapsValid = true;
+
     for (const auto& [intrinsicId, intrinsicPtr] : sfmData.getIntrinsics())
     {
         ALICEVISION_LOG_INFO("Exporting distortion for intrinsic " << intrinsicId);
@@ -650,23 +773,23 @@ int aliceVision_main(int argc, char* argv[])
             ALICEVISION_LOG_INFO("Computing STMaps");
 
             image::Image<image::RGBAfColor> stmap_distort;
-            toSTMap(stmap_distort, intrinsicDisto, true);
+            const std::size_t invalidDistort = toSTMap(stmap_distort, intrinsicDisto, true);
 
             image::Image<image::RGBAfColor> stmap_undistort;
-            toSTMap(stmap_undistort, intrinsicDisto, false);
+            const std::size_t invalidUndistort = toSTMap(stmap_undistort, intrinsicDisto, false);
 
             {
                 ALICEVISION_LOG_INFO("Export distortion STMap: stmap_" << intrinsicId << "_distort.exr");
                 std::stringstream ss;
                 ss << outputFilePath << "/stmap_" << intrinsicId << "_distort.exr";
-                image::writeImage(ss.str(), stmap_distort, image::ImageWriteOptions().storageDataType(image::EStorageDataType::Float));
+                stmapsValid &= writeSTMap(ss.str(), stmap_distort, invalidDistort);
             }
 
             {
                 ALICEVISION_LOG_INFO("Export undistortion STMap: stmap_" << intrinsicId << "_undistort.exr");
                 std::stringstream ss;
                 ss << outputFilePath << "/stmap_" << intrinsicId << "_undistort.exr";
-                image::writeImage(ss.str(), stmap_undistort, image::ImageWriteOptions().storageDataType(image::EStorageDataType::Float));
+                stmapsValid &= writeSTMap(ss.str(), stmap_undistort, invalidUndistort);
             }
         }
 
@@ -694,6 +817,12 @@ int aliceVision_main(int argc, char* argv[])
                 }
             }
         }
+    }
+
+    if (!stmapsValid)
+    {
+        ALICEVISION_LOG_ERROR("Some STMaps were rejected (see above).");
+        return EXIT_FAILURE;
     }
 
     return EXIT_SUCCESS;
