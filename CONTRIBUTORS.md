@@ -8,6 +8,7 @@ Individuals
 
 - Abdelrahman Al Marouk
 - Alice Sonolet
+- Arthur031221
 - balloonalpha
 - Candice Bentejac
 - Carsten Griwodz
@@ -17,6 +18,7 @@ Individuals
 - Clement Aymard
 - Clement Debize
 - Cyril Pichard
+- dspl1236
 - Enguerrand De Smet
 - Fabien Castan
 - Fabien Servant
@@ -24,16 +26,22 @@ Individuals
 - Havard Espeland
 - JackBoosY
 - Jean Melou
+- Jesús Sánchez Sánchez
 - Julien Haudegond
 - Lilian Calvet
 - Loic Vital
 - luzpaz
 - Michal Polic
 - Matthieu Hog
+- Nicolas Lambert
 - Nicolas Rondaud
+- Philipp Remy
 - Pierre Gurdjos
+- Pierre Wilmot
 - Povilas Kanapickas
+- SFN-eu
 - Simone Gasparini
+- skachm
 - Sylvain Maziere
 - Théo Leplomb
 - Tomas Pajdla
