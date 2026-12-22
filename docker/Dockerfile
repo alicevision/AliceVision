@@ -72,7 +72,6 @@ RUN --mount=type=bind,from=sources,target=/opt/AliceVision_git,rw \
         -DALICEVISION_USE_OPENCV:BOOL=ON                          \
         -DALICEVISION_USE_POPSIFT:BOOL=ON                         \
         -DALICEVISION_USE_CUDA:BOOL=ON                            \
-        -DALICEVISION_USE_ONNX_GPU:BOOL=OFF                       \
         -DALICEVISION_BUILD_DOC:BOOL=OFF                          \
         -DALICEVISION_BUILD_SWIG_BINDING:BOOL=ON                  \
         -DALICEVISION_INSTALL_SENSORDB:BOOL=ON                    \
