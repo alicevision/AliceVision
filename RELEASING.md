@@ -9,12 +9,12 @@ Version Status = Dev / Release
 ### Git
 
 Branches
-    develop: active development branch
-    master: latest release
-    vMAJOR.MINOR: release branch
+  - develop: active development branch
+  - master: latest release
+  - vMAJOR.MINOR: release branch
 
 Tags
-    vMAJOR.MINOR.PATCH: tag for each release
+  - vMAJOR.MINOR.PATCH: tag for each release
 
 
 ### Release Process
@@ -34,7 +34,7 @@ Tags
    - Modify version in code, version status to RELEASE (src/aliceVision/version.hpp)
    - Create Release note (using https://github.com/cbentejac/github-generate-release-note)
      - ```
-	   ./github-generate-release-note.py -o alicevision -r AliceVision -m MAJOR.MINOR.PATCH --highlights majorFeature feature --label-include bugfix scope:ci,scope:doc,scope:build sensordb -s updated-asc
+	   ./github-generate-release-note.py -o alicevision -r AliceVision -m MAJOR.MINOR.PATCH --highlights majorFeature --label-include feature bugfix scope:ci,scope:doc,scope:build sensordb -s updated-asc
 	   ```
    - PR to develop: "Release MAJOR.MINOR"
  - Build
