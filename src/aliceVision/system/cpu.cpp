@@ -5,6 +5,7 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "cpu.hpp"
+#include "system.hpp"
 
 #ifdef __WINDOWS__
     #include <windows.h>
