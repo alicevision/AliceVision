@@ -30,6 +30,7 @@
     "expat",
     "flann",
     "nanoflann",
+    "onnxruntime",
     "openmesh",
     "embree",
     {
