@@ -1,6 +1,6 @@
 {
     "header": {
-        "releaseVersion": "2026.1.0+develop",
+        "releaseVersion": "2026.1.0",
         "fileVersion": "2.2",
         "template": true,
         "templateInfo": {
@@ -1062,14 +1062,16 @@
                         "type": "ShapeList",
                         "shape": {
                             "type": "Rectangle",
-                            "name": "bbox"
+                            "name": "bbox",
+                            "keyable": true
                         }
                     },
                     "negativeBoxes": {
                         "type": "ShapeList",
                         "shape": {
                             "type": "Rectangle",
-                            "name": "bbox"
+                            "name": "bbox",
+                            "keyable": true
                         }
                     },
                     "verboseLevel": {
