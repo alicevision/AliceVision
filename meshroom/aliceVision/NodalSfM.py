@@ -2,6 +2,7 @@ __version__ = "2.2"
 
 from meshroom.core import desc
 from meshroom.core.utils import DESCRIBER_TYPES, VERBOSE_LEVEL
+from .browsableSfMData import sfmDataLoader
 
 
 class NodalSfM(desc.AVCommandLineNode):
@@ -107,3 +108,6 @@ calibrated rotations but no translational component, suitable for panorama stitc
             value="{nodeCacheFolder}/cameras.sfm",
         )
     ]
+
+    def getBrowsableData(self, node):
+        return sfmDataLoader(node.outputViewsAndPoses.value, withReconstructed=True)
