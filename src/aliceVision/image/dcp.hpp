@@ -297,6 +297,15 @@ class DCPProfile final
 };
 
 /**
+ * @brief Compute the camera neutral from the raw:cam_mul metadata string.
+ * @param[in] camMul Camera multipliers, as "{r, g, b, g2}", "r, g, b, g2" or "r g b g2" (braces are optional,
+ *                   values are separated by commas and/or spaces).
+ * @return The first three multipliers divided by the green one.
+ * @throw std::runtime_error if the string holds fewer than 3 numbers or if the green multiplier is 0.
+ */
+DCPProfile::Triple parseCamMul(const std::string& camMul);
+
+/**
  * @brief DCPDatabase manages DCP profiles loading and caching
  */
 class DCPDatabase final
