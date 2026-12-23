@@ -8,6 +8,7 @@ set(cameraInit_files_headers
     PipelineFactory.hpp
     Report.hpp
     IntrinsicInitializer.hpp
+    initializeSfMData.hpp
     sensor/SensorOrigin.hpp
     sensor/SensorSize.hpp
     sensor/SensorSources.hpp
@@ -32,6 +33,7 @@ set(cameraInit_files_sources
     PipelineFactory.cpp
     Report.cpp
     IntrinsicInitializer.cpp
+    initializeSfMData.cpp
     sensor/SensorSources.cpp
     focal/FocalSources.cpp
     lens/LensSources.cpp
@@ -47,8 +49,10 @@ alicevision_add_library(aliceVision_cameraInitPipeline
         aliceVision_camera
         aliceVision_sensorDB
         aliceVision_lensCorrectionProfile
+        aliceVision_image
     PRIVATE_LINKS
         aliceVision_system
+        aliceVision_sfmDataIO
         Boost::boost
 )
 
