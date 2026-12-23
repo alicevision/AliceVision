@@ -503,3 +503,8 @@ $(x,\ y / a)$, and `hasResidualScaling` is true: the calibration divides its res
 filmback, lens center offset and pixel aspect of the anamorphic node, and its focal length is $F$ converted from
 diagonal units to filmback units: $F \cdot d \cdot w_{cm} / w$, with $d$ the normalization diagonal, $w_{cm}$ the
 filmback width and $w$ the image width in pixels. The reverse order does not match the model.
+
+The inverse of the model applies the inverse steps in the reverse order: switching the `direction` knob of both
+nodes is not enough. The group therefore holds two chains, the undistort chain above and a distort chain (the
+fisheye node, then the anamorphic node, both in the distort direction), and a `direction` knob on the group
+(`undistort` or `distort`) selects one through a `Switch` node.
