@@ -79,10 +79,34 @@ double getFisheyeFocalCm(const Undistortion & undistortion, double filmbackWidth
 }
 
 /**
+ * Set the direction and the name of a 3DE node written with "direction undistort".
+ * @param node the 3DE node
+ * @param direction the Nuke direction, undistort or distort
+ * @param name the node name
+ * @return the node with the given direction and name
+ */
+std::string setNukeNodeDirection(const std::string & node, const std::string & direction, const std::string & name)
+{
+    const std::string from = "direction undistort \n";
+    std::string result = node;
+    const std::size_t pos = result.find(from);
+    if (pos == std::string::npos)
+    {
+        ALICEVISION_THROW_ERROR("The 3DE node has no undistort direction.");
+    }
+    result.replace(pos, from.size(), "direction " + direction + " \nname " + name + " \n");
+    return result;
+}
+
+/**
  * Wrap the 3DE anamorphic degree 4 node of the 3deanamorphic4fisheye model in a Nuke group,
- * followed by a 3DE radial fisheye equidistant node with zero coefficients (the F*tan(r/F) step).
+ * with a 3DE radial fisheye equidistant node with zero coefficients (the F*tan(r/F) step).
  * The fisheye node shares the filmback, lens center offset and pixel aspect of the anamorphic node.
- * @param anamorphicNode the 3DE anamorphic degree 4 node
+ *
+ * The undistortion applies the anamorphic node, then the fisheye node: its inverse applies the inverse nodes in
+ * the reverse order. The group holds both chains, and a "direction" knob (undistort or distort) selects one with a
+ * Switch node, like the direction knob of a single 3DE node.
+ * @param anamorphicNode the 3DE anamorphic degree 4 node, written with "direction undistort"
  * @param fisheyeFocalCm the fisheye focal length in cm (value or animation curve)
  * @param filmback the filmback size in cm
  * @param lensCenterX the lens center x offset in cm (value or animation curve)
@@ -97,30 +121,46 @@ std::string toNukeFisheyeGroup(const std::string & anamorphicNode,
                                const std::string & lensCenterY,
                                double pa)
 {
-    std::stringstream ss;
-    ss << std::setprecision(std::numeric_limits<double>::max_digits10);
+    std::stringstream fisheye;
+    fisheye << std::setprecision(std::numeric_limits<double>::max_digits10);
+    fisheye << "LD_3DE4_Radial_Fisheye_Equidistant_Degree_8 {\n"
+            << "direction undistort \n"
+            << "tde4_focal_length_cm " << fisheyeFocalCm << " \n"
+            << "tde4_custom_focus_distance_cm 1.0 \n"
+            << "tde4_filmback_width_cm " << filmback.x() << " \n"
+            << "tde4_filmback_height_cm " << filmback.y() << " \n"
+            << "tde4_lens_center_offset_x_cm " << lensCenterX << " \n"
+            << "tde4_lens_center_offset_y_cm " << lensCenterY << " \n"
+            << "tde4_pixel_aspect " << pa << " \n"
+            << "field_of_view_xa_unit 0.0000000 \n"
+            << "field_of_view_xb_unit 1.0000000 \n"
+            << "field_of_view_ya_unit 0.0000000 \n"
+            << "field_of_view_yb_unit 1.0000000 \n"
+            << "}\n";
+    const std::string fisheyeNode = fisheye.str();
 
+    // In a .nk file, a node takes its inputs from the stack, input 0 being the top:
+    // the Switch input 0 (direction undistort) must be the last chain written.
+    std::stringstream ss;
     ss << "Group {\n"
        << "name AV_3deanamorphic4fisheye\n"
+       << "addUserKnob {20 AliceVision}\n"
+       << "addUserKnob {4 direction M {undistort distort}}\n"
        << "}\n"
        << "Input {\n"
        << "inputs 0\n"
        << "name Input1\n"
        << "}\n"
-       << anamorphicNode
-       << "LD_3DE4_Radial_Fisheye_Equidistant_Degree_8 {\n"
-       << "direction undistort \n"
-       << "tde4_focal_length_cm " << fisheyeFocalCm << " \n"
-       << "tde4_custom_focus_distance_cm 1.0 \n"
-       << "tde4_filmback_width_cm " << filmback.x() << " \n"
-       << "tde4_filmback_height_cm " << filmback.y() << " \n"
-       << "tde4_lens_center_offset_x_cm " << lensCenterX << " \n"
-       << "tde4_lens_center_offset_y_cm " << lensCenterY << " \n"
-       << "tde4_pixel_aspect " << pa << " \n"
-       << "field_of_view_xa_unit 0.0000000 \n"
-       << "field_of_view_xb_unit 1.0000000 \n"
-       << "field_of_view_ya_unit 0.0000000 \n"
-       << "field_of_view_yb_unit 1.0000000 \n"
+       << "set AV_input [stack 0]\n"
+       << setNukeNodeDirection(fisheyeNode, "distort", "Distort_Fisheye")
+       << setNukeNodeDirection(anamorphicNode, "distort", "Distort_Anamorphic")
+       << "push $AV_input\n"
+       << setNukeNodeDirection(anamorphicNode, "undistort", "Undistort_Anamorphic")
+       << setNukeNodeDirection(fisheyeNode, "undistort", "Undistort_Fisheye")
+       << "Switch {\n"
+       << "inputs 2\n"
+       << "which {{parent.direction}}\n"
+       << "name Direction\n"
        << "}\n"
        << "Output {\n"
        << "name Output1\n"
