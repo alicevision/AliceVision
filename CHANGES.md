@@ -310,6 +310,7 @@ AliceVision 3.4.0 adopts USD as its scene format: by default, SfMData is now rea
 - Meshroom nodes: replace `documentation` attribute with class docstrings and improve all node docs [PR](https://github.com/alicevision/AliceVision/pull/2084)
 - [ci] Update Windows runner [PR](https://github.com/alicevision/AliceVision/pull/2134)
 - [cmake] MakeBundle: Include headers in the bundle [PR](https://github.com/alicevision/AliceVision/pull/2213)
+- [cmake] Optionally install the photometric stereo ONNX models [PR](https://github.com/alicevision/AliceVision/pull/2312)
 
 ### Update to the Sensor Database
 
