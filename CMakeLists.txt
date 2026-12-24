@@ -32,6 +32,7 @@ if(APPLE AND BUILD_SHARED_LIBS)
 endif()
 option(ALICEVISION_INSTALL_MESHROOM_PLUGIN "Install AliceVision's plugin for Meshroom" ON)
 option(ALICEVISION_INSTALL_VOCTREE "Download the trained vocabulary tree (~266 MB) and install it into share/aliceVision" OFF)
+option(ALICEVISION_INSTALL_PHOTOMETRICSTEREO_MODELS "Download the ONNX models used by photometric stereo (sphere detection, ~176 MB) and install them into share/aliceVision" OFF)
 option(ALICEVISION_INSTALL_SENSORDB "Download the camera sensor database (cameraSensors.db) and install it into share/aliceVision" OFF)
 
 # Global policy section
@@ -128,6 +129,10 @@ endif()
 
 if (ALICEVISION_INSTALL_VOCTREE)
     include(src/cmake/VocTree.cmake)
+endif()
+
+if (ALICEVISION_INSTALL_PHOTOMETRICSTEREO_MODELS)
+    include(src/cmake/PhotometricStereoModels.cmake)
 endif()
 
 if (ALICEVISION_INSTALL_SENSORDB)
