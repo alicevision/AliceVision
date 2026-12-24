@@ -66,6 +66,7 @@ jobs:
            -DALICEVISION_USE_ALEMBIC=ON \
            -DALICEVISION_USE_USD=ON \
            -DALICEVISION_INSTALL_VOCTREE=${{ inputs.archive-name != '' && 'ON' || 'OFF' }} \
+           -DALICEVISION_INSTALL_PHOTOMETRICSTEREO_MODELS=${{ inputs.archive-name != '' && 'ON' || 'OFF' }} \
            -DALICEVISION_INSTALL_SENSORDB=ON \
            -DOpenCV_DIR:PATH="${DEPS_INSTALL_DIR}/share/OpenCV" \
            -DCeres_DIR:PATH="${DEPS_INSTALL_DIR}/share/Ceres" \
