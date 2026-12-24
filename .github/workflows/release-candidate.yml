@@ -9,11 +9,6 @@ on:
     branches:
       - 'rc*'
       - 'release/**'
-    # Skip jobs when only documentation files are changed
-    paths-ignore:
-      - '**.md'
-      - '**.rst'
-      - 'docs/**'
   workflow_dispatch:
 
 # Cancel any in-progress run on the same branch if a new one is triggered
