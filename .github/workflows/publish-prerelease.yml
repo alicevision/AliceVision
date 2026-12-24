@@ -1,0 +1,165 @@
+name: Publish Pre-release
+
+# Creates or updates a GitHub pre-release from the "linux-package" and "windows-package"
+# artifacts of the calling run, then moves its tag to the built commit.
+# Used by nightly.yml (tag "nightly") and release-candidate.yml (tag "v<version>").
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag of the release, moved to the built commit.
+        type: string
+        required: true
+      title:
+        description: Title of the release.
+        type: string
+        required: true
+      branch:
+        description: Branch the packages were built from (shown in the release notes).
+        type: string
+        required: true
+      warning:
+        description: Warning shown at the top of the release notes (markdown).
+        type: string
+        required: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # required to create/edit releases and push tags
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # full history for changelog
+
+      - name: Download Linux package
+        uses: actions/download-artifact@v8
+        with:
+          name: linux-package
+          path: dist
+
+      - name: Download Windows package
+        uses: actions/download-artifact@v8
+        with:
+          name: windows-package
+          path: dist
+
+      # ── Metadata ────────────────────────────────
+      - name: Compute release metadata
+        id: meta
+        run: |
+          SHORT_SHA=$(git rev-parse --short=8 HEAD)
+          NOW=$(date -u +'%Y-%m-%d %H:%M UTC')
+          echo "short_sha=${SHORT_SHA}" >> $GITHUB_OUTPUT
+          echo "now=${NOW}" >> $GITHUB_OUTPUT
+
+      # ── Ensure release exists ────────────────────
+      # Never touch a published (non pre-release) release: its assets and tag are final.
+      - name: Ensure pre-release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if IS_PRERELEASE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq '.isPrerelease' 2>/dev/null); then
+            if [ "$IS_PRERELEASE" != "true" ]; then
+              echo "::error::Release '$TAG' is already published as a final release: it is not updated."
+              exit 1
+            fi
+          else
+            gh release create "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "$TAG" \
+              --notes "Pre-release build — will be updated by CI." \
+              --prerelease
+          fi
+
+      # ── Delete stale assets ──────────────────────
+      - name: Delete existing release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --json assets \
+            --jq '.assets[].name' \
+          | while read -r ASSET; do
+              echo "  → Deleting asset: $ASSET"
+              gh release delete-asset "$TAG" "$ASSET" \
+                --repo "$GITHUB_REPOSITORY" --yes
+            done
+
+      # ── Upload fresh assets ──────────────────────
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release upload "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
+
+      # ── Write release notes to file ──────────────
+      - name: Write release notes
+        env:
+          WARNING: ${{ inputs.warning }}
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          NOW="${{ steps.meta.outputs.now }}"
+          SHORT_SHA="${{ steps.meta.outputs.short_sha }}"
+          # CUDA versions come from the build workflows, so the notes cannot drift from them.
+          LINUX_CUDA=$(grep -oP 'image: ".*-cuda\K[0-9.]+' .github/workflows/build-linux.yml)
+          WINDOWS_CUDA=$(grep -oP "CUDA_VERSION: '\K[^']+" .github/workflows/build-windows.yml)
+          # List the files actually downloaded, not names rebuilt from today's date.
+          ASSET_ROWS=$(for FILE in dist/*; do
+            NAME=$(basename "$FILE")
+            case "$NAME" in
+              *-linux.*)   PLATFORM="Linux (Rocky 9, CUDA ${LINUX_CUDA})" ;;
+              *-windows.*) PLATFORM="Windows (CUDA ${WINDOWS_CUDA})" ;;
+              *)           PLATFORM="" ;;
+            esac
+            echo "| \`${NAME}\` | ${PLATFORM} |"
+          done)
+          cat > release_notes.md << EOF
+          > [!WARNING]
+          > ${WARNING}
+
+          | | |
+          |---|---|
+          | Date   | ${NOW} |
+          | Commit | [${SHORT_SHA}](https://github.com/${{ github.repository }}/commit/${{ github.sha }}) |
+          | Branch | \`${BRANCH}\` |
+
+          ### Assets
+
+          | File | Platform |
+          |------|----------|
+          ${ASSET_ROWS}
+          EOF
+
+      # ── Update release from file ──────────────────
+      - name: Update release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+        run: |
+          gh release edit "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "$TITLE" \
+            --notes-file release_notes.md \
+            --prerelease
+
+      # ── Move the tag to the built commit ─────────
+      # The release's "Source code" archives come from this tag.
+      # Last step: nightly.yml skips the next scheduled run only if this whole publish succeeded.
+      - name: Move tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          git tag -f "$TAG" "${GITHUB_SHA}"
+          git push -f origin "refs/tags/$TAG"

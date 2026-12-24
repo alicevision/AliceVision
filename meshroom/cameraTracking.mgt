@@ -1,6 +1,6 @@
 {
     "header": {
-        "releaseVersion": "2026.1.0+develop",
+        "releaseVersion": "2026.1.0",
         "fileVersion": "2.2",
         "template": true,
         "templateInfo": {
@@ -317,7 +317,7 @@
             }
         },
         "CheckerboardDetection": {
-            "2.0": {
+            "2.1": {
                 "inputs": {
                     "input": {
                         "type": "File",
@@ -337,7 +337,7 @@
                     },
                     "useAllSeeds": {
                         "type": "BoolParam",
-                        "value": false
+                        "value": true
                     },
                     "maxLevels": {
                         "type": "IntParam",
@@ -346,6 +346,10 @@
                     "minConsensus": {
                         "type": "IntParam",
                         "value": 5
+                    },
+                    "cornerPeakRadius": {
+                        "type": "IntParam",
+                        "value": 7
                     },
                     "exportDebugImages": {
                         "type": "BoolParam",
@@ -930,7 +934,8 @@
                         "values": [
                             "3deanamorphic4",
                             "3declassicld",
-                            "3deradial4"
+                            "3deradial4",
+                            "3deanamorphic4fisheye"
                         ]
                     },
                     "bestOnly": {
@@ -948,6 +953,10 @@
                     "forcedPixelAspectRatio": {
                         "type": "FloatParam",
                         "value": 0.0
+                    },
+                    "lockOpticalCenter": {
+                        "type": "BoolParam",
+                        "value": true
                     },
                     "verboseLevel": {
                         "type": "ChoiceParam",
@@ -3650,7 +3659,7 @@
         },
         "CheckerboardDetection_1": {
             "nodeType": "CheckerboardDetection",
-            "version": "2.0",
+            "version": "2.1",
             "position": [
                 -400,
                 -160

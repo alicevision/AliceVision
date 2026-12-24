@@ -6,6 +6,6 @@ set -euo pipefail
 
 export OS=rocky
 export OS_VERSION="${ROCKY_VERSION:-9}"
-export AV_DEPS_VERSION="${AV_DEPS_VERSION:-2026.10.12}"
+export AV_DEPS_VERSION="${AV_DEPS_VERSION:-2026.12.21}"
 
 exec docker/build-image.sh
