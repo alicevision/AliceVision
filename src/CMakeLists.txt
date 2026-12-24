@@ -458,6 +458,19 @@ if (NOT ALICEVISION_USE_ONNX STREQUAL "OFF")
     if (TARGET ONNXRuntime::ONNXRuntime)
         set(ALICEVISION_HAVE_ONNX 1)
         message(STATUS "ONNXRuntime FOUND: ${ONNXRuntime_LIBRARY}")
+        if (WIN32)
+            # Windows also ships an onnxruntime.dll in System32, where the bundle's dependency scan looks
+            # first (and skips it as a system library): give the bundle target our DLL explicitly.
+            get_filename_component(_onnxLibDir "${ONNXRuntime_LIBRARY}" DIRECTORY)
+            find_file(ONNXRuntime_DLL onnxruntime.dll
+                      HINTS "${_onnxLibDir}/../bin" "${_onnxLibDir}"
+                      NO_DEFAULT_PATH)
+            if (ONNXRuntime_DLL)
+                set_property(GLOBAL APPEND PROPERTY ALICEVISION_BUNDLE_EXTRA_LIBS "${ONNXRuntime_DLL}")
+            else()
+                message(WARNING "onnxruntime.dll not found next to ${ONNXRuntime_LIBRARY}: it will be missing from the bundle")
+            endif()
+        endif()
     elseif (ALICEVISION_USE_ONNX STREQUAL "ON")
         message(SEND_ERROR "Failed to find ONNX Runtime.")
     endif()
