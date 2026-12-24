@@ -586,7 +586,13 @@ std::set<IndexT> ReconstructionEngine_sequentialSfM::resection(IndexT resectionI
 {
     auto chrono_start = std::chrono::steady_clock::now();
 
-    // add images to the 3D reconstruction
+    std::vector<ResectionData> resections(bestViewIds.size());
+    std::vector<char> isLocalized(bestViewIds.size(), 0);
+
+    // Draw a base seed once, then seed one generator per view so the result does not depend on thread scheduling
+    const std::mt19937::result_type baseSeed = _randomNumberGenerator();
+
+    // localize the images, the scene must not be modified in this loop
 #pragma omp parallel for
     for (int i = 0; i < bestViewIds.size(); ++i)
     {
@@ -624,23 +630,35 @@ std::set<IndexT> ReconstructionEngine_sequentialSfM::resection(IndexT resectionI
             }
         }
 
-        ResectionData newResectionData;
-        newResectionData.error_max = _params.localizerEstimatorError;
-        newResectionData.max_iteration = _params.localizerEstimatorMaxIterations;
-        const bool hasResected = computeResection(viewId, newResectionData);
+        ResectionData& resectionData = resections[i];
+        resectionData.error_max = _params.localizerEstimatorError;
+        resectionData.max_iteration = _params.localizerEstimatorMaxIterations;
 
-#pragma omp critical
+        std::mt19937 randomNumberGenerator = createSeededGenerator(baseSeed, viewId);
+        isLocalized[i] = computeResection(viewId, randomNumberGenerator, resectionData);
+    }
+
+    // add images to the 3D reconstruction
+    for (int i = 0; i < bestViewIds.size(); ++i)
+    {
+        const IndexT viewId = bestViewIds[i];
+        const View& view = *_sfmData.getViews().at(viewId);
+
+        // a previous view of this loop may have localized the same rig
+        if (view.isPartOfRig() && _sfmData.isPoseAndIntrinsicDefined(viewId))
         {
-            if (hasResected)
-            {
-                updateScene(viewId, newResectionData);
-                ALICEVISION_LOG_DEBUG("Resection of image " << i << " ( view id: " << viewId << " ) succeed.");
-                _sfmData.getViews().at(viewId)->setResectionId(resectionId);
-            }
-            else
-            {
-                ALICEVISION_LOG_DEBUG("Resection of image " << i << " ( view id: " << viewId << " ) was not possible.");
-            }
+            continue;
+        }
+
+        if (refineResection(viewId, isLocalized[i], resections[i]))
+        {
+            updateScene(viewId, resections[i]);
+            ALICEVISION_LOG_DEBUG("Resection of image " << i << " ( view id: " << viewId << " ) succeed.");
+            _sfmData.getViews().at(viewId)->setResectionId(resectionId);
+        }
+        else
+        {
+            ALICEVISION_LOG_DEBUG("Resection of image " << i << " ( view id: " << viewId << " ) was not possible.");
         }
     }
 
@@ -1486,9 +1504,8 @@ std::size_t ReconstructionEngine_sequentialSfM::computeCandidateImageScore(Index
  * A. Compute 2D/3D matches
  * B. Look if intrinsic data is known or not
  * C. Do the resectioning: compute the camera pose.
- * D. Refine the pose of the found camera
  */
-bool ReconstructionEngine_sequentialSfM::computeResection(const IndexT viewId, ResectionData& resectionData)
+bool ReconstructionEngine_sequentialSfM::computeResection(const IndexT viewId, std::mt19937& randomNumberGenerator, ResectionData& resectionData)
 {
     // A. Compute 2D/3D matches
     // A1. list tracks ids used by the view
@@ -1545,14 +1562,26 @@ bool ReconstructionEngine_sequentialSfM::computeResection(const IndexT viewId, R
     }
 
     // C. Do the resectioning: compute the camera pose.
-    ALICEVISION_LOG_INFO("[" << _sfmData.getValidViews().size() + 1 << "/" << _sfmData.getViews().size() << "] Robust Resection of view: " << viewId);
+    return sfm::SfMLocalizer::localize(Pair(view_I->getImage().getWidth(), view_I->getImage().getHeight()),
+                                       intrinsics.get(),
+                                       randomNumberGenerator,
+                                       resectionData,
+                                       resectionData.pose,
+                                       _params.localizerEstimator);
+}
 
-    const bool bResection = sfm::SfMLocalizer::localize(Pair(view_I->getImage().getWidth(), view_I->getImage().getHeight()),
-                                                        intrinsics.get(),
-                                                        _randomNumberGenerator,
-                                                        resectionData,
-                                                        resectionData.pose,
-                                                        _params.localizerEstimator);
+bool ReconstructionEngine_sequentialSfM::refineResection(const IndexT viewId, bool isLocalized, ResectionData& resectionData)
+{
+    // no connection with the reconstructed points, nothing was estimated
+    if (resectionData.tracksId.empty())
+    {
+        return false;
+    }
+
+    std::shared_ptr<View> view_I = _sfmData.getViews().at(viewId);
+    std::shared_ptr<camera::IntrinsicBase> intrinsics = _sfmData.getIntrinsicSharedPtr(view_I->getIntrinsicId());
+
+    ALICEVISION_LOG_INFO("[" << _sfmData.getValidViews().size() + 1 << "/" << _sfmData.getViews().size() << "] Robust Resection of view: " << viewId);
 
     if (!_htmlLogFile.empty())
     {
@@ -1565,7 +1594,7 @@ bool ReconstructionEngine_sequentialSfM::computeResection(const IndexT viewId, R
         os << std::endl
            << "- Image path: " << view_I->getImage().getImagePath() << "<br>"
            << "- Threshold (error max): " << resectionData.error_max << "<br>"
-           << "- Resection status: " << (bResection ? "OK" : "FAILED") << "<br>"
+           << "- Resection status: " << (isLocalized ? "OK" : "FAILED") << "<br>"
            << "- # points used for Resection: " << resectionData.featuresId.size() << "<br>"
            << "- # points validated by robust estimation: " << resectionData.vec_inliers.size() << "<br>"
            << "- % points validated: " << resectionData.vec_inliers.size() / static_cast<float>(resectionData.featuresId.size()) << "<br>";
@@ -1573,13 +1602,13 @@ bool ReconstructionEngine_sequentialSfM::computeResection(const IndexT viewId, R
         _htmlDocStream->pushInfo(os.str());
     }
 
-    if (!bResection)
+    if (!isLocalized)
     {
         ALICEVISION_LOG_INFO("Resection of view " << viewId << " failed.");
         return false;
     }
 
-    // D. Refine the pose of the found camera.
+    // Refine the pose of the found camera.
     // We use a local scene with only the 3D points and the new camera.
     {
         const std::set<IndexT> reconstructedIntrinsics = _sfmData.getReconstructedIntrinsics();
