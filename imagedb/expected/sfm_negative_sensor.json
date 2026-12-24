@@ -16,8 +16,8 @@
    "distortionType": "radialk3",
    "focalLength": "50",
    "height": "12",
-   "initialFocalLength": "50",
-   "initializationMode": "estimated",
+   "initialFocalLength": "-1",
+   "initializationMode": "unknown",
    "locked": "false",
    "offsetLocked": "false",
    "pixelRatio": "1",
@@ -93,7 +93,6 @@
    "imageGroup": "{DATA}/img/base.jpg#0001",
    "intrinsic": "{DATA}/img/base.jpg#0002",
    "metadata": {
-    "AliceVision:SensorWidthEstimation": "-0.005000",
     "Exif:FocalLength": "50",
     "ImageSensorEffectiveWidth": "-5",
     "Make": "Foo",

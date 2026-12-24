@@ -63,7 +63,7 @@
    "scaleLocked": "false",
    "sensorHeight": "27",
    "sensorWidth": "36",
-   "serialNumber": "10012002",
+   "serialNumber": "1001_2002",
    "type": "pinhole",
    "undistortionOffset": [
     "0",
@@ -184,9 +184,9 @@
     "0"
    ],
    "distortionType": "radialk3",
-   "focalLength": "76.918427209898425",
+   "focalLength": "80",
    "height": "12",
-   "initialFocalLength": "76.918427209898425",
+   "initialFocalLength": "80",
    "initializationMode": "estimated",
    "locked": "false",
    "offsetLocked": "false",
@@ -232,7 +232,7 @@
    ],
    "scaleLocked": "false",
    "sensorHeight": "16.224980739587956",
-   "sensorWidth": "21.633307652783941",
+   "sensorWidth": "21.633307652783937",
    "serialNumber": "{DATA}/folders/exif_Canon_Canon EOS 5D",
    "type": "pinhole",
    "undistortionOffset": [
@@ -278,7 +278,7 @@
    "width": "16"
   },
   "{DATA}/folders/exif/gopro_fisheye.jpg": {
-   "distortionInitializationMode": "none",
+   "distortionInitializationMode": "estimated",
    "distortionLocked": "false",
    "distortionParams": [
     "0.052400000000000002",
@@ -302,7 +302,7 @@
    "scaleLocked": "false",
    "sensorHeight": "27",
    "sensorWidth": "36",
-   "serialNumber": "G9",
+   "serialNumber": "G9_",
    "type": "pinhole",
    "undistortionOffset": [
     "0",
@@ -336,7 +336,7 @@
    "scaleLocked": "false",
    "sensorHeight": "27",
    "sensorWidth": "36",
-   "serialNumber": "L77",
+   "serialNumber": "_L77",
    "type": "pinhole",
    "undistortionOffset": [
     "0",
@@ -355,13 +355,13 @@
     "0"
    ],
    "distortionType": "radialk3",
-   "focalLength": "-1",
+   "focalLength": "-2.25",
    "height": "12",
    "initialFocalLength": "-1",
    "initializationMode": "unknown",
    "locked": "false",
    "offsetLocked": "false",
-   "pixelRatio": "0.44444444444444442",
+   "pixelRatio": "1",
    "pixelRatioLocked": "true",
    "principalPoint": [
     "0",
@@ -389,9 +389,9 @@
     "0"
    ],
    "distortionType": "radialk3",
-   "focalLength": "26.921449523464457",
+   "focalLength": "28.000000000000004",
    "height": "12",
-   "initialFocalLength": "26.921449523464457",
+   "initialFocalLength": "28.000000000000004",
    "initializationMode": "estimated",
    "locked": "false",
    "offsetLocked": "false",
@@ -457,13 +457,13 @@
     "0"
    ],
    "distortionType": "radialk3",
-   "focalLength": "-1",
+   "focalLength": "-2.25",
    "height": "12",
    "initialFocalLength": "-1",
    "initializationMode": "unknown",
    "locked": "false",
    "offsetLocked": "false",
-   "pixelRatio": "0.44444444444444442",
+   "pixelRatio": "1",
    "pixelRatioLocked": "true",
    "principalPoint": [
     "0",

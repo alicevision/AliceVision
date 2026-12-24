@@ -6,7 +6,7 @@
  },
  "intrinsics": {
   "{DATA}/img/base.jpg#0001": {
-   "distortionInitializationMode": "none",
+   "distortionInitializationMode": "estimated",
    "distortionLocked": "false",
    "distortionParams": [
     "0.014021344482898712",

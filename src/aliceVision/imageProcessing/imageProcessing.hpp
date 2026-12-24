@@ -55,6 +55,54 @@ protected:
 };
 
 /**
+ * @brief Keeps a single color channel of the image.
+ *
+ * Copies the selected channel (red, green or blue) into the three RGB channels,
+ * so that the following processing steps only consider this channel.
+ * The alpha channel is left unchanged.
+ */
+class SelectChannelProcess : public ImageProcess
+{
+public:
+    /**
+     * @brief Construct a channel selection process.
+     * @param[in] channel The index of the channel to keep (0 = red, 1 = green, 2 = blue).
+     */
+    SelectChannelProcess(int channel)
+        : _channel(channel)
+    {}
+
+private:
+    bool processInternal(const sfmData::SfMData & sfmData, sfmData::View & view, camera::IntrinsicBase * camera, image::Image<image::RGBAfColor> & image, bool dryRun);
+
+private:
+    int _channel = 0;  ///< Index of the channel to keep.
+};
+
+/**
+ * @brief Forces the "PixelAspectRatio" metadata of the view to a given value.
+ *
+ * Only the metadata is modified: pixel data and camera intrinsics are left unchanged.
+ */
+class SetPixelAspectRatioProcess : public ImageProcess
+{
+public:
+    /**
+     * @brief Construct a pixel aspect ratio metadata process.
+     * @param[in] pixelAspectRatio The pixel aspect ratio value to write in the metadata.
+     */
+    SetPixelAspectRatioProcess(double pixelAspectRatio)
+        : _pixelAspectRatio(pixelAspectRatio)
+    {}
+
+private:
+    bool processInternal(const sfmData::SfMData & sfmData, sfmData::View & view, camera::IntrinsicBase * camera, image::Image<image::RGBAfColor> & image, bool dryRun);
+
+private:
+    double _pixelAspectRatio = 1.0;  ///< Pixel aspect ratio value to write in the metadata.
+};
+
+/**
  * @brief Normalizes image exposure based on the median camera exposure across the dataset.
  *
  * Computes a compensation factor from the ratio of the median camera exposure

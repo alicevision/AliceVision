@@ -1,4 +1,4 @@
-__version__ = "4.1"
+__version__ = "4.2"
 
 from meshroom.core import desc
 from meshroom.core.utils import COLORSPACES, EXR_STORAGE_DATA_TYPE, RAW_COLOR_INTERPRETATION, VERBOSE_LEVEL
@@ -77,6 +77,23 @@ or to export final deliverables.
             label="Keep Image Name",
             description="Keep the original image name instead of the view name.",
             value=False,
+        ),
+        desc.ChoiceParam(
+            name="channelSelection",
+            label="Channel Selection",
+            description="Keep only one channel of the input image.\n"
+                        "The selected channel is copied into the RGB channels before any other processing,\n"
+                        "so that all filters only consider this channel.",
+            values=["all", "red", "green", "blue"],
+            value="all",
+        ),
+        desc.FloatParam(
+            name="forcedPixelAspectRatio",
+            label="Forced Pixel Aspect Ratio",
+            description="Force the PixelAspectRatio metadata of the output images to this value.\n"
+                        "Only the metadata is changed (no resampling). Disabled if <= 0.",
+            value=0.0,
+            range=(0.0, 4.0, 0.01),
         ),
         desc.BoolParam(
             name="reorient",

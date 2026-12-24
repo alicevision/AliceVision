@@ -341,27 +341,27 @@ class KeyframeSelector
      * @param previousFrameId the frame ID of the last created view
      * @param imageWidth the width of the image corresponding to the view to create
      * @param imageHeight the height of the image corresponding to the view to create
+     * @param isVideo true if imagePath is a video file, whose metadata cannot be read as an image's
      * @return a shared pointer to the created View
      */
     std::shared_ptr<sfmData::View> createView(const std::string& imagePath,
                                               IndexT intrinsicId,
                                               IndexT previousFrameId,
                                               std::size_t imageWidth,
-                                              std::size_t imageHeight);
+                                              std::size_t imageHeight,
+                                              bool isVideo);
 
     /**
      * @brief Create an Intrinsic object associated to a specific View
      * @param view the View that the intrinsic will be associated to
      * @param focalLength the focal length in millimeter (if 0, default value will be used)
      * @param sensorWidth the sensor width
-     * @param imageRatio the width over height ratio for the View's image
      * @param mediaIndex the media index
      * @return a shared pointer to the created Intrinsic
      */
     std::shared_ptr<camera::IntrinsicBase> createIntrinsic(const sfmData::View& view,
                                                            const double focalLength,
                                                            const double sensorWidth,
-                                                           const double imageRatio,
                                                            std::size_t mediaIndex);
 
     /// Selected keyframes IDs

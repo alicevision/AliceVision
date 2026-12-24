@@ -48,22 +48,22 @@
     "0"
    ],
    "distortionType": "radialk3",
-   "focalLength": "-nan",
+   "focalLength": "50",
    "height": "12",
-   "initialFocalLength": "-1",
+   "initialFocalLength": "50",
    "initializationMode": "estimated",
    "locked": "false",
    "offsetLocked": "false",
-   "pixelRatio": "-nan",
+   "pixelRatio": "1",
    "pixelRatioLocked": "true",
    "principalPoint": [
     "0",
     "0"
    ],
    "scaleLocked": "false",
-   "sensorHeight": "27",
-   "sensorWidth": "36",
-   "serialNumber": "sfm",
+   "sensorHeight": "26.849999999999998",
+   "sensorWidth": "35.799999999999997",
+   "serialNumber": "{DATA}/img_Canon_Canon EOS 5D",
    "type": "pinhole",
    "undistortionOffset": [
     "0",
@@ -138,7 +138,6 @@
    "imageGroup": "{DATA}/img/base.jpg#0001",
    "intrinsic": "{DATA}/img/base.jpg#0003",
    "metadata": {
-    "AliceVision:SensorWidth": "35.800000",
     "Exif:FocalLength": "50",
     "Make": "Canon",
     "Model": "Canon EOS 5D"

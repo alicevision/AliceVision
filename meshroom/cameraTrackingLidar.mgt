@@ -1188,16 +1188,14 @@
                         "type": "ShapeList",
                         "shape": {
                             "type": "Rectangle",
-                            "name": "bbox",
-                            "keyable": true
+                            "name": "bbox"
                         }
                     },
                     "negativeBoxes": {
                         "type": "ShapeList",
                         "shape": {
                             "type": "Rectangle",
-                            "name": "bbox",
-                            "keyable": true
+                            "name": "bbox"
                         }
                     },
                     "verboseLevel": {
@@ -2358,16 +2356,14 @@
                         "type": "ShapeList",
                         "shape": {
                             "type": "Point2d",
-                            "name": "click",
-                            "keyable": true
+                            "name": "click"
                         }
                     },
                     "negativeClicks": {
                         "type": "ShapeList",
                         "shape": {
                             "type": "Point2d",
-                            "name": "click",
-                            "keyable": true
+                            "name": "click"
                         }
                     },
                     "boxPrompt": {

@@ -41,7 +41,7 @@
    "width": "16"
   },
   "{DATA}/img/base.jpg#0002": {
-   "distortionInitializationMode": "none",
+   "distortionInitializationMode": "estimated",
    "distortionLocked": "false",
    "distortionParams": [
     "0.052400000000000002",

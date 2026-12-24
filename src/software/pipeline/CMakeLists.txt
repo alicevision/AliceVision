@@ -12,6 +12,7 @@ if (ALICEVISION_BUILD_SFM)
         SOURCE main_cameraInit.cpp
         FOLDER ${FOLDER_SOFTWARE_PIPELINE}
         LINKS aliceVision_system
+              aliceVision_cameraInitPipeline
               aliceVision_cmdline
               aliceVision_sensorDB
               aliceVision_image

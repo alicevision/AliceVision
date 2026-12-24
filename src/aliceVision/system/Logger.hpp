@@ -100,6 +100,13 @@ class Logger
      */
     void setLogLevel(const std::string& level);
 
+    /**
+     * @brief check if messages of a given verbose level are logged
+     * @param level EVerboseLevel enum
+     * @return true if the messages of this level are logged
+     */
+    bool isEnabled(const EVerboseLevel level) const { return level <= _level; }
+
   private:
     /**
      * @brief Logger private constructor
@@ -113,7 +120,16 @@ class Logger
     void setLogLevel(const boost::log::trivial::severity_level level);
 
     static std::shared_ptr<Logger> _instance;
+
+    EVerboseLevel _level = EVerboseLevel::Info;
 };
+
+/**
+ * @brief check if messages of a given verbose level are logged
+ * @param level EVerboseLevel enum
+ * @return true if the messages of this level are logged
+ */
+inline bool isLogEnabled(const EVerboseLevel level) { return Logger::get()->isEnabled(level); }
 
 }  // namespace system
 }  // namespace aliceVision

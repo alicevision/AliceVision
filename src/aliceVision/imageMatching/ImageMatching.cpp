@@ -42,6 +42,8 @@ std::string EImageMatchingMethod_enumToString(EImageMatchingMethod m)
             return "FrustumOrVocabularyTree";
         case EImageMatchingMethod::MIRROR:
             return "Mirror";
+        case EImageMatchingMethod::KEYFRAMES_WINDOW:
+            return "KeyframesWindow";
     }
     throw std::out_of_range("Invalid EImageMatchingMethod enum: " + std::to_string(int(m)));
 }
@@ -65,6 +67,8 @@ EImageMatchingMethod EImageMatchingMethod_stringToEnum(const std::string& m)
         return EImageMatchingMethod::FRUSTUM_OR_VOCABULARYTREE;
     if (mode == "mirror")
         return EImageMatchingMethod::MIRROR;
+    if (mode == "keyframeswindow")
+        return EImageMatchingMethod::KEYFRAMES_WINDOW;
 
     throw std::out_of_range("Invalid EImageMatchingMethod: " + m);
 }
@@ -194,6 +198,86 @@ void generateMirrorsMatches(const sfmData::SfMData& sfmData, OrderedPairList& ou
     for (const auto& [index, _] : sfmData.getViews())
     {
         outPairList[index].insert(index);
+    }
+}
+
+void generateKeyframesWindowMatches(const sfmData::SfMData& sfmDataAll,
+                                    const sfmData::SfMData& sfmDataKeyframes,
+                                    std::size_t nbKeyframes,
+                                    OrderedPairList& outPairList)
+{
+    if (nbKeyframes == 0)
+    {
+        ALICEVISION_THROW_ERROR("KeyframesWindow: the number of keyframes must be greater than 0.");
+    }
+
+    if (sfmDataKeyframes.getViews().empty())
+    {
+        ALICEVISION_THROW_ERROR("KeyframesWindow: the keyframes sfmData is empty.");
+    }
+
+    for (const auto& [viewId, _] : sfmDataKeyframes.getViews())
+    {
+        if (sfmDataAll.getViews().count(viewId) == 0)
+        {
+            ALICEVISION_THROW_ERROR("KeyframesWindow: the keyframe view " << viewId << " is not in the full sfmData.");
+        }
+    }
+
+    // Sort all the views by frameId
+    std::vector<std::pair<IndexT, IndexT>> sortedViews;  // (frameId, viewId)
+    sortedViews.reserve(sfmDataAll.getViews().size());
+    for (const auto& [viewId, view] : sfmDataAll.getViews())
+    {
+        if (view->getFrameId() == UndefinedIndexT)
+        {
+            ALICEVISION_THROW_ERROR("KeyframesWindow: the view " << viewId << " has an undefined frameId.");
+        }
+        sortedViews.emplace_back(view->getFrameId(), viewId);
+    }
+    std::sort(sortedViews.begin(), sortedViews.end());
+
+    for (std::size_t i = 1; i < sortedViews.size(); ++i)
+    {
+        if (sortedViews[i - 1].first == sortedViews[i].first)
+        {
+            ALICEVISION_THROW_ERROR("KeyframesWindow: the frameId " << sortedViews[i].first << " is shared by the views "
+                                                                     << sortedViews[i - 1].second << " and " << sortedViews[i].second
+                                                                     << ".");
+        }
+    }
+
+    std::vector<bool> isKeyframe(sortedViews.size());
+    for (std::size_t i = 0; i < sortedViews.size(); ++i)
+    {
+        isKeyframe[i] = sfmDataKeyframes.getViews().count(sortedViews[i].second) > 0;
+    }
+
+    ALICEVISION_LOG_INFO("KeyframesWindow: " << sfmDataKeyframes.getViews().size() << " keyframes among " << sortedViews.size()
+                                             << " views, window of " << nbKeyframes << " keyframe(s) on each side.");
+
+    const auto addPair = [&](std::size_t i, std::size_t j) {
+        const IndexT a = sortedViews[i].second;
+        const IndexT b = sortedViews[j].second;
+        outPairList[std::min(a, b)].insert(std::max(a, b));
+    };
+
+    const int count = static_cast<int>(sortedViews.size());
+    for (int i = 0; i < count; ++i)
+    {
+        // Each side is handled independently, up to and including the nbKeyframes-th keyframe
+        for (const int step : {-1, 1})
+        {
+            std::size_t reachedKeyframes = 0;
+            for (int j = i + step; j >= 0 && j < count && reachedKeyframes < nbKeyframes; j += step)
+            {
+                addPair(i, j);
+                if (isKeyframe[j])
+                {
+                    ++reachedKeyframes;
+                }
+            }
+        }
     }
 }
 

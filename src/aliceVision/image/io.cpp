@@ -1177,6 +1177,9 @@ void writeImage(const std::string& path,
 
     oiio::ImageSpec imageSpec(image.width(), image.height(), nchannels, typeDesc);
     imageSpec.extra_attribs = metadata;  // add custom metadata
+    // The ACES container flag may come from the input image metadata, but the output image is not guaranteed
+    // to be a compliant ACES container (compression, data type, channels). OIIO fails to write it in that case.
+    imageSpec.erase_attribute("acesImageContainerFlag");
 
     auto itversion = metadata.find("version");
     if (isEXR && itversion != metadata.end())
@@ -1351,6 +1354,9 @@ void writeImageNoFloat(const std::string& path,
 
     oiio::ImageSpec imageSpec(image.width(), image.height(), 1, typeDesc);
     imageSpec.extra_attribs = metadata;  // add custom metadata
+    // The ACES container flag may come from the input image metadata, but the output image is not guaranteed
+    // to be a compliant ACES container (compression, data type, channels). OIIO fails to write it in that case.
+    imageSpec.erase_attribute("acesImageContainerFlag");
 
     auto itversion = metadata.find("version");
     if (isEXR && itversion != metadata.end())
