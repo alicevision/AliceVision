@@ -289,7 +289,9 @@ inline void computeRcTcMipmapLevels(float& out_rcMipmapLevel,
 
 inline int angleBetwUnitV1andUnitV2(const sycl::float3& V1, const sycl::float3& V2)
 {
-    return (int)sycl::fabs(sycl::acos(sycl::dot(V1, V2)) / (std::numbers::pi / 180.0f));
+    // rounding can bring the dot product of collinear unit vectors slightly outside of [-1, 1], where acos returns NaN
+    const float x = sycl::clamp(sycl::dot(V1, V2), -1.0f, 1.0f);
+    return (int)(sycl::acos(x) / (std::numbers::pi / 180.0f));
 }
 
 /*

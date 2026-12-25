@@ -309,7 +309,9 @@ __device__ inline void computeRcTcMipmapLevels(float& out_rcMipmapLevel,
 
 __device__ inline int angleBetwUnitV1andUnitV2(float3& V1, float3& V2)
 {
-    return (int)fabs(acos(V1.x * V2.x + V1.y * V2.y + V1.z * V2.z) / (CUDART_PI_F / 180.0f));
+    // rounding can bring the dot product of collinear unit vectors slightly outside of [-1, 1], where acos returns NaN
+    const float x = fminf(fmaxf(V1.x * V2.x + V1.y * V2.y + V1.z * V2.z, -1.0f), 1.0f);
+    return (int)(acosf(x) / (CUDART_PI_F / 180.0f));
 }
 
 /*
