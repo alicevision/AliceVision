@@ -212,7 +212,9 @@ __device__ inline float angleBetwV1andV2(const float3& iV1, const float3& iV2)
     float3 V2 = iV2;
     normalize(V2);
 
-    return fabsf(acosf(V1.x * V2.x + V1.y * V2.y + V1.z * V2.z) / (CUDART_PI_F / 180.0f));
+    // rounding can bring the dot product of collinear unit vectors slightly outside of [-1, 1], where acos returns NaN
+    const float x = fminf(fmaxf(V1.x * V2.x + V1.y * V2.y + V1.z * V2.z, -1.0f), 1.0f);
+    return acosf(x) / (CUDART_PI_F / 180.0f);
 }
 
 __device__ inline float angleBetwABandAC(const float3& A, const float3& B, const float3& C)
@@ -223,10 +225,9 @@ __device__ inline float angleBetwABandAC(const float3& A, const float3& B, const
     normalize(V1);
     normalize(V2);
 
-    const double x = double(V1.x * V2.x + V1.y * V2.y + V1.z * V2.z);
-    double a = acos(x);
-    a = isinf(a) ? 0.0 : a;
-    return float(fabs(a) / (CUDART_PI / 180.0));
+    // rounding can bring the dot product of collinear unit vectors slightly outside of [-1, 1], where acos returns NaN
+    const double x = double(fminf(fmaxf(V1.x * V2.x + V1.y * V2.y + V1.z * V2.z, -1.0f), 1.0f));
+    return float(acos(x) / (CUDART_PI / 180.0));
 }
 
 /**
