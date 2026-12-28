@@ -13,7 +13,9 @@
 #include <aliceVision/system/Logger.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <numeric>
 #include <vector>
@@ -112,7 +114,7 @@ inline ErrorIndex bestNFA(int startIndex,  // number of point required for estim
 /**
  * @brief Compute a lower bound of bestNFA(...).first in linear time, without sorting the errors.
  *
- * The errors are grouped into ordered bins, 16 bins per power of two (from std::frexp).
+ * The errors are grouped into ordered bins, 16 bins per power of two (from their binary representation).
  * Neighbouring bins are merged when the errors span a wide range, so that there are at most max(n, 64) bins.
  * Each rank k that falls into a bin is evaluated with the smallest error of that bin.
  * The NFA at a given rank increases with the error, so the minimum over all ranks cannot exceed
@@ -150,26 +152,30 @@ inline double bestNFALowerBound(int startIndex,
 
     // bin of a positive finite error: its power of two and the first 4 bits of its mantissa, in increasing order
     const auto keyOf = [](double value) {
-        int exponent;
-        const double mantissa = std::frexp(value, &exponent);  // value = mantissa * 2^exponent, mantissa in [0.5, 1)
-        return exponent * 16 + static_cast<int>((mantissa - 0.5) * 32.0);
+        // IEEE 754: the sign (0 here), 11 bits of exponent, then 52 bits of mantissa
+        static_assert(std::numeric_limits<double>::is_iec559);
+        return static_cast<int>(std::bit_cast<std::uint64_t>(value) >> 48);
     };
 
-    int minKey = std::numeric_limits<int>::max();
-    int maxKey = std::numeric_limits<int>::min();
+    double minError = infinity;
+    double maxError = 0.0;
     for (const double e : errors)
     {
         if (!(e >= 0.0))
+        {
             return -infinity;
+        }
         if (e > 0.0 && e < infinity)
         {
-            const int key = keyOf(e);
-            minKey = std::min(minKey, key);
-            maxKey = std::max(maxKey, key);
+            minError = std::min(minError, e);
+            maxError = std::max(maxError, e);
         }
     }
     if (n == 0)
         return infinity;
+
+    int minKey = keyOf(minError);
+    int maxKey = keyOf(maxError);
     if (minKey > maxKey)  // only zeros and infinities
         minKey = maxKey = 0;
 
