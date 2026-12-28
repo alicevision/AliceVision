@@ -6,7 +6,6 @@
 
 #include "IntrinsicScaleOffset.hpp"
 
-#include <aliceVision/version.hpp>
 
 namespace aliceVision {
 namespace camera {
@@ -130,39 +129,6 @@ bool IntrinsicScaleOffset::updateFromParams(const std::vector<double>& params)
     _scale(1) = params[1];
     _offset(0) = params[2];
     _offset(1) = params[3];
-
-    return true;
-}
-
-bool IntrinsicScaleOffset::importFromParams(const std::vector<double>& params, const Version& inputVersion)
-{
-    std::vector<double> paramsLocal;
-    if (inputVersion < Version(1, 2, 0))
-    {
-        paramsLocal.resize(params.size() + 1);
-        paramsLocal[0] = params[0];
-        paramsLocal[1] = params[0];
-
-        for (std::size_t i = 1; i < params.size(); i++)
-        {
-            paramsLocal[i + 1] = params[i];
-        }
-    }
-    else
-    {
-        paramsLocal = params;
-    }
-
-    if (!updateFromParams(paramsLocal))
-    {
-        return false;
-    }
-
-    if (inputVersion < Version(1, 2, 1))
-    {
-        _offset(0) -= static_cast<double>(_w) / 2.0;
-        _offset(1) -= static_cast<double>(_h) / 2.0;
-    }
 
     return true;
 }

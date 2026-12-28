@@ -12,7 +12,6 @@
 #include <aliceVision/camera/cameraCommon.hpp>
 #include <aliceVision/camera/IntrinsicInitMode.hpp>
 #include <aliceVision/geometry/Pose3.hpp>
-#include <aliceVision/version.hpp>
 
 #include <vector>
 
@@ -290,14 +289,6 @@ class IntrinsicBase
      * @return True if the parameters were successfully updated, false otherwise
      */
     virtual bool updateFromParams(const std::vector<double>& params) = 0;
-
-    /**
-     * @brief Import intrinsic parameters from external array
-     * @param[in] intrinsic parameters
-     * @param[in] inputVersion input source version (for optional transformation)
-     * @return True if the parameters were successfully imported, false otherwise
-     */
-    virtual bool importFromParams(const std::vector<double>& params, const Version& inputVersion) = 0;
 
     /**
      * @brief Transform a point from the camera plane to the image plane

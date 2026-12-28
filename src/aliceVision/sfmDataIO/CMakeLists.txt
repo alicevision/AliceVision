@@ -3,8 +3,10 @@ set(sfmDataIO_files_headers
     sfmDataIO.hpp
     bafIO.hpp
     colmap.hpp
+    formatVersion.hpp
     gtIO.hpp
     jsonIO.hpp
+    jsonMigration.hpp
     middlebury.hpp
     plyIO.hpp
     viewIO.hpp
@@ -18,6 +20,7 @@ set(sfmDataIO_files_sources
     colmap.cpp
     gtIO.cpp
     jsonIO.cpp
+    jsonMigration.cpp
     middlebury.cpp
     plyIO.cpp
     viewIO.cpp
@@ -34,11 +37,13 @@ if (ALICEVISION_HAVE_ALEMBIC)
     list(APPEND sfmDataIO_files_headers
         AlembicExporter.hpp
         AlembicImporter.hpp
+        AlembicMigration.hpp
         ExternalAlembicImporter.hpp
     )
     list(APPEND sfmDataIO_files_sources
         AlembicExporter.cpp
         AlembicImporter.cpp
+        AlembicMigration.cpp
         ExternalAlembicImporter.cpp
     )
 endif()
@@ -48,10 +53,12 @@ if (ALICEVISION_HAVE_USD)
     list(APPEND sfmDataIO_files_headers
         UsdExporter.hpp
         usdIO.hpp
+        usdMigration.hpp
     )
     list(APPEND sfmDataIO_files_sources
         UsdExporter.cpp
         usdIO.cpp
+        usdMigration.cpp
     )
 endif()
 
@@ -112,7 +119,27 @@ alicevision_add_test(sfmDataIOCompatibilityJson_test.cpp
           aliceVision_system
 )
 
+alicevision_add_test(jsonMigration_test.cpp
+    NAME "sfmDataIO_jsonMigration"
+    LINKS aliceVision_sfmData
+          aliceVision_sfmDataIO
+          aliceVision_system
+)
+
+if (ALICEVISION_HAVE_USD)
+    alicevision_add_test(usdMigration_test.cpp
+        NAME "sfmDataIO_usdMigration"
+        LINKS aliceVision_sfmData
+              aliceVision_sfmDataIO
+              aliceVision_system
+    )
+endif()
+
 if (ALICEVISION_HAVE_ALEMBIC)
+    alicevision_add_test(AlembicMigration_test.cpp
+        NAME "sfmDataIO_alembicMigration"
+        LINKS aliceVision_sfmDataIO
+    )
     alicevision_add_test(sfmDataIOCompatibilityAbc_test.cpp
         NAME "sfmDataIOCompatibilityAbc"
         LINKS aliceVision_sfmData

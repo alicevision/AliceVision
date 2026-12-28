@@ -5,6 +5,7 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "jsonIO.hpp"
+#include "jsonMigration.hpp"
 
 #include <aliceVision/system/Logger.hpp>
 #include <aliceVision/camera/camera.hpp>
@@ -270,23 +271,13 @@ void saveIntrinsic(const std::string& name, IndexT intrinsicId, const std::share
     parentTree.push_back(std::make_pair(name, intrinsicTree));
 }
 
-void loadIntrinsic(const Version& version, IndexT& intrinsicId, std::shared_ptr<camera::IntrinsicBase>& intrinsic, bpt::ptree& intrinsicTree)
+void loadIntrinsic(IndexT& intrinsicId, std::shared_ptr<camera::IntrinsicBase>& intrinsic, bpt::ptree& intrinsicTree)
 {
     intrinsicId = intrinsicTree.get<IndexT>("intrinsicId");
 
-    camera::EINTRINSIC intrinsicType;
-    camera::EDISTORTION distortionType;
-    camera::EUNDISTORTION undistortionType;
-    if (version < Version(1, 2, 8))
-    {
-        compatibilityStringToEnums(intrinsicTree.get<std::string>("type"), intrinsicType, distortionType, undistortionType);
-    }
-    else 
-    {
-        intrinsicType = camera::EINTRINSIC_stringToEnum(intrinsicTree.get<std::string>("type"));
-        distortionType = camera::EDISTORTION_stringToEnum(intrinsicTree.get<std::string>("distortionType"));
-        undistortionType = camera::EUNDISTORTION_stringToEnum(intrinsicTree.get<std::string>("undistortionType"));
-    }
+    const camera::EINTRINSIC intrinsicType = camera::EINTRINSIC_stringToEnum(intrinsicTree.get<std::string>("type"));
+    const camera::EDISTORTION distortionType = camera::EDISTORTION_stringToEnum(intrinsicTree.get<std::string>("distortionType"));
+    const camera::EUNDISTORTION undistortionType = camera::EUNDISTORTION_stringToEnum(intrinsicTree.get<std::string>("undistortionType"));
 
     const unsigned int width = intrinsicTree.get<unsigned int>("width");
     const unsigned int height = intrinsicTree.get<unsigned int>("height");
@@ -299,13 +290,6 @@ void loadIntrinsic(const Version& version, IndexT& intrinsicId, std::shared_ptr<
     // principal point
     Vec2 principalPoint;
     loadMatrix("principalPoint", principalPoint, intrinsicTree);
-
-    if (version < Version(1, 2, 1))
-    {
-        principalPoint[0] -= (double(width) / 2.0);
-        principalPoint[1] -= (double(height) / 2.0);
-    }
-
 
     // pinhole parameters
     intrinsic = camera::createIntrinsic(intrinsicType, distortionType, undistortionType, width, height, 1.0, 1.0, principalPoint(0), principalPoint(1));
@@ -329,76 +313,13 @@ void loadIntrinsic(const Version& version, IndexT& intrinsicId, std::shared_ptr<
     std::shared_ptr<camera::IntrinsicScaleOffset> intrinsicWithScale = std::dynamic_pointer_cast<camera::IntrinsicScaleOffset>(intrinsic);
     if (intrinsicWithScale != nullptr)
     {
-        // Focal length
-        if (version < Version(1, 2, 0))
-        {
-            Vec2 pxFocalLength;
-            pxFocalLength(0) = intrinsicTree.get<double>("pxFocalLength", -1);
-            // Only one focal value for X and Y in previous versions
-            pxFocalLength(1) = pxFocalLength(0);
-            intrinsicWithScale->setScale(pxFocalLength);
-        }
-        else if (version < Version(1, 2, 2))  // version >= 1.2
-        {
-            Vec2 pxFocalLength;
-            loadMatrix("pxFocalLength", pxFocalLength, intrinsicTree);
-            intrinsicWithScale->setScale(pxFocalLength);
-        }
-        else if (version < Version(1, 2, 5))
-        {
-            // pixelRatio field was actually storing the focalRatio before version 1.2.5
-            const double fmm = intrinsicTree.get<double>("focalLength", 1.0);
-            const double focalRatio = intrinsicTree.get<double>("pixelRatio", 1.0);
-            const double fx = (fmm / sensorWidth) * double(width);
-            const double fy = fx / focalRatio;
+        const double pixelAspectRatio = intrinsicTree.get<double>("pixelRatio", 1.0);
 
-            Vec2 pxFocalLength;
-            pxFocalLength(0) = fx;
-            pxFocalLength(1) = fy;
-            intrinsicWithScale->setScale(pxFocalLength);
-        }
-        else if (version < Version(1, 2, 11))
-        {
-            const double fmm = intrinsicTree.get<double>("focalLength", 1.0);
-            const double pixelAspectRatio = intrinsicTree.get<double>("pixelRatio", 1.0);
-            intrinsicWithScale->setFocalLength(fmm, pixelAspectRatio, true);
-        }
-        else
-        {
-            const double fmm = intrinsicTree.get<double>("focalLength", 1.0);
-            const double pixelAspectRatio = intrinsicTree.get<double>("pixelRatio", 1.0);
-            intrinsicWithScale->setFocalLength(fmm, pixelAspectRatio);
-        }
-
-
-        if (version < Version(1, 2, 2))
-        {
-            Vec2 initialFocalLengthPx;
-            const Vec2 pxFocalLength = intrinsicWithScale->getScale();
-            initialFocalLengthPx(0) = intrinsicTree.get<double>("pxInitialFocalLength");
-            initialFocalLengthPx(1) = (initialFocalLengthPx(0) > 0) ? initialFocalLengthPx(0) * pxFocalLength(1) / pxFocalLength(0) : -1;
-            intrinsicWithScale->setInitialScale(initialFocalLengthPx);
-        }
-        else if (version < Version(1, 2, 11))
-        {
-            const double initialFocalLengthMM = intrinsicTree.get<double>("initialFocalLength");
-            const double pixelAspectRatio = intrinsicTree.get<double>("pixelRatio", 1.0);
-            intrinsicWithScale->setInitialFocalLength(initialFocalLengthMM, pixelAspectRatio, true);
-            intrinsicWithScale->setRatioLocked(intrinsicTree.get<bool>("pixelRatioLocked"));
-        }
-        else
-        {
-            const double initialFocalLengthMM = intrinsicTree.get<double>("initialFocalLength");
-            const double pixelAspectRatio = intrinsicTree.get<double>("pixelRatio", 1.0);
-            intrinsicWithScale->setInitialFocalLength(initialFocalLengthMM, pixelAspectRatio);
-            intrinsicWithScale->setRatioLocked(intrinsicTree.get<bool>("pixelRatioLocked"));
-        }
-
-        if (version >= Version(1, 2, 10))
-        {
-            intrinsicWithScale->setOffsetLocked(intrinsicTree.get<bool>("offsetLocked"));
-            intrinsicWithScale->setScaleLocked(intrinsicTree.get<bool>("scaleLocked"));
-        }
+        intrinsicWithScale->setFocalLength(intrinsicTree.get<double>("focalLength", 1.0), pixelAspectRatio);
+        intrinsicWithScale->setInitialFocalLength(intrinsicTree.get<double>("initialFocalLength"), pixelAspectRatio);
+        intrinsicWithScale->setRatioLocked(intrinsicTree.get<bool>("pixelRatioLocked"));
+        intrinsicWithScale->setOffsetLocked(intrinsicTree.get<bool>("offsetLocked"));
+        intrinsicWithScale->setScaleLocked(intrinsicTree.get<bool>("scaleLocked"));
     }
 
     // Load distortion
@@ -429,18 +350,12 @@ void loadIntrinsic(const Version& version, IndexT& intrinsicId, std::shared_ptr<
                 undistortionObject->setOffset(offset);
                 undistortionObject->setLocked(intrinsicTree.get<bool>("isLocked", true));
 
-                if (version >= Version(1, 2, 9))
-                {
-                    undistortionObject->setPixelAspectRatio(intrinsicTree.get<double>("pixelAspectRatio"));
-                    undistortionObject->setDesqueezed(intrinsicTree.get<bool>("isDesqueezed"));
-                }
+                undistortionObject->setPixelAspectRatio(intrinsicTree.get<double>("pixelAspectRatio"));
+                undistortionObject->setDesqueezed(intrinsicTree.get<bool>("isDesqueezed"));
 
                 // Restore the diagonal last: the setters above recompute it from the image size,
                 // which differs from the saved one after a non integer rescale.
-                if (version >= Version(1, 2, 7))
-                {
-                    undistortionObject->setDiagonal(intrinsicTree.get<double>("undistortionDiagonal"));
-                }
+                undistortionObject->setDiagonal(intrinsicTree.get<double>("undistortionDiagonal"));
             }
         }
 
@@ -459,10 +374,7 @@ void loadIntrinsic(const Version& version, IndexT& intrinsicId, std::shared_ptr<
                 distortionObject->setParameters(distortionParams);
             }
 
-            if (version >= Version(1, 2, 10))
-            {
-                distortionObject->setLocked(intrinsicTree.get<bool>("distortionLocked"));
-            }
+            distortionObject->setLocked(intrinsicTree.get<bool>("distortionLocked"));
         }
     }
 
@@ -822,8 +734,6 @@ bool loadJSON(sfmData::SfMData& sfmData,
               EViewIdMethod viewIdMethod,
               const std::string& viewIdRegex)
 {
-    Version version;
-
     // load flags
     const bool loadViews = (partFlag & VIEWS) == VIEWS;
     const bool loadAncestors = (partFlag & ANCESTORS) == ANCESTORS;
@@ -840,18 +750,25 @@ bool loadJSON(sfmData::SfMData& sfmData,
     // read the json file and initialize the tree
     bpt::read_json(filename, fileTree);
 
-    // version
+    // version: upgrade the tree, so that everything below only deals with the current layout
     {
         Vec3i v;
         loadMatrix("version", v, fileTree);
-        version = v;
-        
-        const Vec3i currentVersion = {ALICEVISION_SFMDATAIO_VERSION_MAJOR, ALICEVISION_SFMDATAIO_VERSION_MINOR, ALICEVISION_SFMDATAIO_VERSION_REVISION};
-        if (Version(currentVersion) < version)
+        const Version version(v);
+
+        if (currentFormatVersion() < version)
         {
             ALICEVISION_LOG_ERROR("File has a version more recent than this library");
             return false;
         }
+
+        // Do not upgrade what is not requested: an unsupported intrinsic must not prevent from loading the views
+        if (!loadIntrinsics)
+        {
+            fileTree.erase("intrinsics");
+        }
+
+        jsonMigrations().apply(version, fileTree);
     }
 
     // folders
@@ -873,7 +790,7 @@ bool loadJSON(sfmData::SfMData& sfmData,
             IndexT intrinsicId;
             std::shared_ptr<camera::IntrinsicBase> intrinsic;
 
-            loadIntrinsic(version, intrinsicId, intrinsic, intrinsicNode.second);
+            loadIntrinsic(intrinsicId, intrinsic, intrinsicNode.second);
 
             intrinsics.emplace(intrinsicId, intrinsic);
         }

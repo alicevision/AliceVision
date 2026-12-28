@@ -7,7 +7,6 @@
 #include <aliceVision/camera/camera.hpp>
 #include <aliceVision/camera/camera_test_common.hpp>
 #include <aliceVision/geometry/Pose3.hpp>
-#include <aliceVision/version.hpp>
 
 #define BOOST_TEST_MODULE intrinsicState
 
@@ -311,40 +310,6 @@ BOOST_AUTO_TEST_CASE(intrinsicState_distortionParams)
             BOOST_CHECK_NO_THROW(intrinsic->setDistortionParams(values));
             BOOST_CHECK(intrinsic->getDistortionParams() == values);
         }
-    }
-}
-
-BOOST_AUTO_TEST_CASE(intrinsicState_importFromParams)
-{
-    const unsigned int w = 1000;
-    const unsigned int h = 800;
-
-    // Before 1.2.0: a single focal length, and the principal point in absolute pixel coordinates.
-    {
-        Pinhole intrinsic(w, h, 1.0, 1.0, 0.0, 0.0, std::make_shared<DistortionRadialK1>());
-        BOOST_CHECK(intrinsic.importFromParams({900.0, 510.0, 395.0, 0.05}, Version(1, 1, 0)));
-        EXPECT_MATRIX_NEAR(intrinsic.getScale(), Vec2(900.0, 900.0), 1e-12);
-        EXPECT_MATRIX_NEAR(intrinsic.getOffset(), Vec2(10.0, -5.0), 1e-12);
-        EXPECT_MATRIX_NEAR(intrinsic.getPrincipalPoint(), Vec2(510.0, 395.0), 1e-12);
-        BOOST_CHECK_EQUAL(intrinsic.getDistortionParams()[0], 0.05);
-    }
-
-    // 1.2.0: focal x and y, principal point still absolute.
-    {
-        Pinhole intrinsic(w, h, 1.0, 1.0, 0.0, 0.0);
-        BOOST_CHECK(intrinsic.importFromParams({900.0, 950.0, 510.0, 395.0}, Version(1, 2, 0)));
-        EXPECT_MATRIX_NEAR(intrinsic.getScale(), Vec2(900.0, 950.0), 1e-12);
-        EXPECT_MATRIX_NEAR(intrinsic.getOffset(), Vec2(10.0, -5.0), 1e-12);
-    }
-
-    // Since 1.2.1: offset relative to the image center.
-    {
-        Pinhole intrinsic(w, h, 1.0, 1.0, 0.0, 0.0);
-        BOOST_CHECK(intrinsic.importFromParams({900.0, 950.0, 10.0, -5.0}, Version(1, 2, 1)));
-        EXPECT_MATRIX_NEAR(intrinsic.getScale(), Vec2(900.0, 950.0), 1e-12);
-        EXPECT_MATRIX_NEAR(intrinsic.getOffset(), Vec2(10.0, -5.0), 1e-12);
-
-        BOOST_CHECK(!intrinsic.importFromParams({900.0, 950.0}, Version(1, 2, 1)));
     }
 }
 
