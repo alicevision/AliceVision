@@ -340,7 +340,6 @@ Add them to the configure command as `-D<OPTION>=<VALUE>`.
 | `ALICEVISION_USE_CCTAG` | `AUTO` | CCTag markers |
 | `ALICEVISION_USE_APRILTAG` | `AUTO` | AprilTag markers |
 | `ALICEVISION_USE_ALEMBIC` | `AUTO` | Alembic import/export |
-| `ALICEVISION_USE_ONNX_GPU` | `ON` | Run ONNX models with CUDA; set to `OFF` if it causes errors |
 | `ALICEVISION_BUILD_SWIG_BINDING` | `OFF` | Python binding (needs Python 3 and NumPy 1.26) |
 | `ALICEVISION_BUILD_TESTS` | `OFF` | Unit tests, run with `ctest --test-dir build -C Release` |
 | `ALICEVISION_INSTALL_SENSORDB` | `OFF` | Download and install the camera sensor database |
