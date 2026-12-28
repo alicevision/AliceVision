@@ -4,6 +4,7 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file,
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
+#include <aliceVision/camera/Equidistant.hpp>
 #include <aliceVision/camera/Pinhole.hpp>
 #include <aliceVision/camera/camera.hpp>
 #include <aliceVision/multiview/resection/ResectionSphericalKernel.hpp>
@@ -108,6 +109,56 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(ResectionSphericalKernel_NACRansac, KernelT, Kerne
             BOOST_CHECK_LT(inliers.size(), 1.1 * nbInliers);
             BOOST_CHECK_SMALL((model.block<3, 3>(0, 0) - pose.block<3, 3>(0, 0)).norm(), 2e-3);
             BOOST_CHECK_SMALL((model.block<3, 1>(0, 3) - pose.block<3, 1>(0, 3)).norm(), 2e-2);
+        }
+    }
+}
+
+// the errors must be the distances, in undistorted pixels, between the observations and the projections
+BOOST_AUTO_TEST_CASE(ResectionSphericalKernel_errors)
+{
+    const int w = 4000;
+    const int h = 3000;
+    const std::vector<std::shared_ptr<camera::IntrinsicBase>> intrinsics = {
+      camera::createPinhole(camera::EDISTORTION::DISTORTION_NONE, camera::EUNDISTORTION::UNDISTORTION_NONE, w, h, 3000.0, 3100.0, 20.0, -30.0),
+      camera::createPinhole(
+        camera::EDISTORTION::DISTORTION_RADIALK3, camera::EUNDISTORTION::UNDISTORTION_NONE, w, h, 3000.0, 3100.0, 20.0, -30.0, {0.1, 0.05, -0.02}),
+      camera::createEquidistant(camera::EDISTORTION::DISTORTION_NONE, w, h, 1500.0, 20.0, -30.0)};
+
+    Eigen::Matrix4d pose = Eigen::Matrix4d::Identity();
+    pose.block<3, 3>(0, 0) = Eigen::AngleAxisd(0.7, Vec3(1.0, 2.0, 3.0).normalized()).toRotationMatrix();
+    pose.block<3, 1>(0, 3) = Vec3(0.5, -1.0, 2.0);
+
+    for (std::size_t idIntrinsic = 0; idIntrinsic < intrinsics.size(); ++idIntrinsic)
+    {
+        std::shared_ptr<camera::IntrinsicBase> intrinsic = intrinsics[idIntrinsic];
+
+        for (const std::size_t nbPoints : {4, 501})
+        {
+            std::mt19937 gen(11);
+            std::vector<Eigen::Vector3d> structure;
+            std::vector<Eigen::Vector2d> observations;
+            for (std::size_t i = 0; i < nbPoints; ++i)
+            {
+                // points all around the camera, including behind
+                const double x = 20.0 * randomUniform(gen) - 10.0;
+                const double y = 20.0 * randomUniform(gen) - 10.0;
+                const double z = 20.0 * randomUniform(gen) - 10.0;
+                structure.emplace_back(x, y, z);
+                observations.push_back(randomPixel(gen, w, h));
+            }
+
+            const ResectionSphericalKernel kernel(intrinsic, structure, observations);
+            std::vector<double> errors(nbPoints);
+            kernel.errors(pose, errors);
+
+            double maxError = 0.0;
+            for (std::size_t i = 0; i < nbPoints; ++i)
+            {
+                const double expected = intrinsic->residual(geometry::Pose3(pose), structure[i].homogeneous(), observations[i], true).norm();
+                const double error = std::abs(errors[i] - expected) / std::max(1.0, expected);
+                maxError = (error <= maxError) ? maxError : error;
+            }
+            BOOST_CHECK_MESSAGE(maxError < 1e-9, "camera " << idIntrinsic << ", " << nbPoints << " points: wrong errors, max error " << maxError);
         }
     }
 }
