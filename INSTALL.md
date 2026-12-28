@@ -281,7 +281,6 @@ Some nodes need extra files. Download the ones you need and point the matching v
 | Asset | Used for | Variable | Download |
 | --- | --- | --- | --- |
 | Vocabulary tree | Image matching on large datasets (> 200 images) | `ALICEVISION_VOCTREE` | [vlfeat_K80L3.SIFT.tree](https://gitlab.com/alicevision/trainedVocabularyTreeData/raw/master/vlfeat_K80L3.SIFT.tree) |
-| Sphere detection model | Sphere detection (photometric stereo) | `ALICEVISION_SPHERE_DETECTION_MODEL` | [sphereDetection_Mask-RCNN.onnx](https://gitlab.com/alicevision/SphereDetectionModel/-/raw/main/sphereDetection_Mask-RCNN.onnx) |
 | Color chart detection model | Color chart detection | `ALICEVISION_COLORCHARTDETECTION_MODEL_FOLDER` | [ColorchartDetectionModel](https://gitlab.com/alicevision/ColorchartDetectionModel) (`git clone` the repository) |
 
 If a variable is not set, the file is looked for in `$ALICEVISION_ROOT/share/aliceVision`. The vocabulary tree can also be downloaded and installed there at build time with `-DALICEVISION_INSTALL_VOCTREE=ON`.
