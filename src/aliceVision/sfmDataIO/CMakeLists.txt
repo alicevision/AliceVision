@@ -3,6 +3,7 @@ set(sfmDataIO_files_headers
     sfmDataIO.hpp
     bafIO.hpp
     colmap.hpp
+    formatVersion.hpp
     gtIO.hpp
     jsonIO.hpp
     middlebury.hpp
