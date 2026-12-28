@@ -179,6 +179,78 @@ BOOST_AUTO_TEST_CASE(intrinsicProjection_projectMatchesTransformProject)
     }
 }
 
+// Projecting all the points at once must give the same result as projecting them one by one.
+BOOST_AUTO_TEST_CASE(intrinsicProjection_transformProjectPoints)
+{
+    makeRandomOperationsReproducible();
+
+    for (const TestCamera& tc : makeTestCameras())
+    {
+        // different focal lengths and a principal point outside of the center, to detect swapped coordinates
+        std::shared_ptr<IntrinsicScaleOffsetDisto> cam(dynamic_cast<IntrinsicScaleOffsetDisto*>(tc.intrinsic->clone()));
+        cam->setOffset(Vec2(12.0, -34.0));
+        if (!isEquidistant(tc.intrinsicType))
+        {
+            cam->setScale(cam->getScale().cwiseProduct(Vec2(1.0, 1.1)));
+        }
+
+        const std::vector<Vec2> pixels = samplePixels(*cam);
+        const geometry::Pose3 pose = geometry::randomPose();
+
+        // odd and even sizes, as the points are processed by packets
+        for (const Eigen::Index nbPoints : {0, 1, 2, 7, static_cast<int>(pixels.size())})
+        {
+            Eigen::MatrixX3d points(nbPoints, 3);
+            for (Eigen::Index i = 0; i < nbPoints; ++i)
+            {
+                // some of the points are behind the camera
+                const double depth = (i % 5 == 4) ? -3.0 : 5.0;
+                points.row(i) = cam->backprojectTransform(pixels[i], false, pose, depth).transpose();
+            }
+
+            for (const bool applyDistortion : {false, true})
+            {
+                Eigen::MatrixX2d projections;
+                cam->transformProjectPoints(pose.getHomogeneous(), points, projections, applyDistortion);
+                BOOST_REQUIRE_EQUAL(projections.rows(), nbPoints);
+
+                double maxError = 0.0;
+                for (Eigen::Index i = 0; i < nbPoints; ++i)
+                {
+                    const Vec3 point = points.row(i).transpose();
+                    const Vec2 expected = cam->transformProject(pose, point.homogeneous(), applyDistortion);
+                    const Vec2 projection = projections.row(i).transpose();
+                    if (projection != expected)
+                    {
+                        // written so that a NaN is an error
+                        const double error = (projection - expected).norm() / std::max(1.0, expected.norm());
+                        maxError = (error <= maxError) ? maxError : error;
+                    }
+                }
+                BOOST_CHECK_MESSAGE(maxError < 1e-9,
+                                    tc.name << ": transformProjectPoints != transformProject, " << nbPoints << " points, distortion "
+                                            << applyDistortion << ", max error " << maxError);
+            }
+        }
+    }
+}
+
+// A point in the plane of the camera center has no projection: it must not become a valid pixel.
+BOOST_AUTO_TEST_CASE(intrinsicProjection_transformProjectPointsZeroDepth)
+{
+    const std::shared_ptr<IntrinsicBase> cam =
+      createPinhole(EDISTORTION::DISTORTION_NONE, EUNDISTORTION::UNDISTORTION_NONE, 4000, 3000, 3000.0, 3000.0, 0.0, 0.0);
+
+    Eigen::MatrixX3d points(3, 3);
+    points << 0.0, 0.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 4.0;
+    Eigen::MatrixX2d projections;
+    cam->transformProjectPoints(Eigen::Matrix4d::Identity(), points, projections, false);
+
+    BOOST_CHECK(projections.row(0).array().isNaN().all());
+    BOOST_CHECK(projections.row(1).array().isInf().all());
+    BOOST_CHECK(projections.row(2).allFinite());
+}
+
 BOOST_AUTO_TEST_CASE(intrinsicProjection_unitSphere)
 {
     for (const TestCamera& tc : makeTestCameras())

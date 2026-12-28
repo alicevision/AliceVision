@@ -112,6 +112,28 @@ class IntrinsicBase
     virtual Vec2 transformProject(const Eigen::Matrix4d& pose, const Vec4& pt3D, bool applyDistortion = true) const = 0;
 
     /**
+     * @brief Projection of several 3D points into the camera plane (Apply pose, disto (if any) and Intrinsics)
+     * Equivalent to calling transformProject() on each point, but cameras can override it with a faster version.
+     * Each coordinate is stored in its own column, so that it is contiguous in memory.
+     * @param[in] pose The pose
+     * @param[in] points The 3D points, one per row
+     * @param[out] projections The 2D projections in the camera plane, one per row (resized if needed)
+     * @param[in] applyDistortion If true, apply the distortion if there is any
+     */
+    virtual void transformProjectPoints(const Eigen::Matrix4d& pose,
+                                        const Eigen::MatrixX3d& points,
+                                        Eigen::MatrixX2d& projections,
+                                        bool applyDistortion = true) const
+    {
+        projections.resize(points.rows(), 2);
+        for (Eigen::Index i = 0; i < points.rows(); ++i)
+        {
+            const Vec4 point(points(i, 0), points(i, 1), points(i, 2), 1.0);
+            projections.row(i) = transformProject(pose, point, applyDistortion).transpose();
+        }
+    }
+
+    /**
      * @brief Projection of a 3D point into the camera plane (Apply disto (if any) and Intrinsics)
      * @param[in] pt3D The 3D point
      * @param[in] applyDistortion If true, apply the distortion if there is any

@@ -25,11 +25,18 @@ public:
                     const std::vector<Eigen::Vector3d> & structure, 
                     const std::vector<Eigen::Vector2d> & observations) 
     : _camera(camera), 
-    _structure(structure)
+    _structure(structure.size(), 3),
+    _observations(observations.size(), 2)
     {
-        for (const auto & pt : observations)
+        for (std::size_t idx = 0; idx < structure.size(); ++idx)
         {
-            _observations.push_back(_camera->getUndistortedPixel(pt));
+            _structure.row(idx) = structure[idx].transpose();
+        }
+
+        for (std::size_t idx = 0; idx < observations.size(); ++idx)
+        {
+            const Vec2 & pt = observations[idx];
+            _observations.row(idx) = _camera->getUndistortedPixel(pt).transpose();
             _liftedObservations.push_back(_camera->toUnitSphere(_camera->removeDistortion(_camera->ima2cam(pt))));
         }
 
@@ -68,7 +75,7 @@ public:
      */
     std::size_t nbSamples() const
     {
-        return _structure.size();
+        return _structure.rows();
     }
 
     /**
@@ -100,7 +107,7 @@ public:
         for (int pos = 0; pos < 3; pos++)
         {
             size_t id = samples[pos];
-            X.col(pos) = _structure[id];
+            X.col(pos) = _structure.row(id).transpose();
             x.col(pos) = _liftedObservations[id];
         }
 
@@ -115,21 +122,18 @@ public:
      */
     void errors(const Eigen::Matrix4d & model, std::vector<double>& errors) const 
     {
-        for (int idx = 0; idx < _structure.size(); idx++)
-        {
-            const Vec4 X = _structure[idx].homogeneous();
-            const Vec2 x = _observations[idx];
+        Eigen::MatrixX2d projections;
+        _camera->transformProjectPoints(model, _structure, projections, false);
 
-            const Vec2 residual = _camera->residual(geometry::Pose3(model), X, x, false);
-
-            errors[idx] = residual.norm();
-        }
+        errors.resize(_structure.rows());
+        Eigen::Map<Eigen::VectorXd>(errors.data(), errors.size()) = (_observations - projections).rowwise().norm();
     }
 
 private:
     std::shared_ptr<camera::IntrinsicBase> _camera; 
-    std::vector<Eigen::Vector3d> _structure;
-    std::vector<Eigen::Vector2d> _observations;
+    // one column per coordinate, as expected by transformProjectPoints()
+    Eigen::MatrixX3d _structure;
+    Eigen::MatrixX2d _observations;
     std::vector<Eigen::Vector3d> _liftedObservations;
     multiview::resection::P3PSolver _solver;
 };

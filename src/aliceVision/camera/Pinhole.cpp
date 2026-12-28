@@ -48,6 +48,32 @@ Vec2 Pinhole::transformProject(const Eigen::Matrix4d& pose, const Vec4& pt, bool
     return impt;
 }
 
+void Pinhole::transformProjectPoints(const Eigen::Matrix4d& pose,
+                                     const Eigen::MatrixX3d& points,
+                                     Eigen::MatrixX2d& projections,
+                                     bool applyDistortion) const
+{
+    if (applyDistortion && hasDistortion())
+    {
+        IntrinsicScaleOffsetDisto::transformProjectPoints(pose, points, projections, applyDistortion);
+        return;
+    }
+
+    const auto X = points.col(0).array();
+    const auto Y = points.col(1).array();
+    const auto Z = points.col(2).array();
+    const Vec2 principalPoint = getPrincipalPoint();
+
+    // whole columns are computed at once, so that Eigen vectorizes the operations
+    const Eigen::ArrayXd depths = pose(2, 0) * X + pose(2, 1) * Y + pose(2, 2) * Z + pose(2, 3);
+
+    projections.resize(points.rows(), 2);
+    for (int i = 0; i < 2; ++i)
+    {
+        projections.col(i) = (pose(i, 0) * X + pose(i, 1) * Y + pose(i, 2) * Z + pose(i, 3)) / depths * _scale(i) + principalPoint(i);
+    }
+}
+
 Vec2 Pinhole::project(const Vec4& pt, bool applyDistortion) const
 {
     const Vec2 P = pt.head<2>() / pt(2);
