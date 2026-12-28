@@ -63,13 +63,15 @@ Mat3 inverseOrZero(const Mat3& m)
 void decomposeProjectionMatrix(const Mat34& P, Mat3& K, Mat3& R, Vec3& C)
 {
     const Mat3 M = P.leftCols<3>();
-    decomposeRQ(M, K, R);
 
-    if (K(2, 2) == 0.0)
+    // no perspective row: K(2, 2) would be NaN
+    if ((M.row(2).array() == 0.0).all())
     {
         ALICEVISION_LOG_ERROR(P);
         throw std::runtime_error("decomposeProjectionMatrix: affine camera.");
     }
+
+    decomposeRQ(M, K, R);
     K /= std::abs(K(2, 2));
 
     if (K(0, 0) < 0.0)

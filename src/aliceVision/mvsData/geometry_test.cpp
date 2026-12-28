@@ -12,6 +12,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <string>
 
 #define BOOST_TEST_MODULE mvsDataGeometry
 
@@ -213,15 +214,20 @@ BOOST_AUTO_TEST_CASE(geometry_decomposeInvalidProjectionMatrix)
     Mat3 outK, outR;
     Vec3 outC;
 
+    // both cases throw the same type: check the message to know which one is detected
+    const auto messageContains = [](const std::string& text) {
+        return [text](const std::runtime_error& e) { return std::string(e.what()).find(text) != std::string::npos; };
+    };
+
     // affine camera: no perspective row
     Mat34 affine;
     affine << makeMatrix(1, 0, 0, 0, 1, 0, 0, 0, 0), Vec3(0.0, 0.0, 1.0);
-    BOOST_CHECK_THROW(decomposeProjectionMatrix(affine, outK, outR, outC), std::runtime_error);
+    BOOST_CHECK_EXCEPTION(decomposeProjectionMatrix(affine, outK, outR, outC), std::runtime_error, messageContains("affine camera"));
 
     // rank 2
     Mat34 singular;
     singular << makeMatrix(1, 2, 3, 1, 2, 3, 0, 0, 1), Vec3(0.0, 0.0, 1.0);
-    BOOST_CHECK_THROW(decomposeProjectionMatrix(singular, outK, outR, outC), std::runtime_error);
+    BOOST_CHECK_EXCEPTION(decomposeProjectionMatrix(singular, outK, outR, outC), std::runtime_error, messageContains("singular matrix"));
 }
 
 BOOST_AUTO_TEST_CASE(geometry_pointLinePlaneDistances)
