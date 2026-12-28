@@ -7,7 +7,7 @@
 #include "meshPostProcessing.hpp"
 #include <aliceVision/system/Logger.hpp>
 #include <aliceVision/mvsData/geometry.hpp>
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/StaticVector.hpp>
 #include <aliceVision/mesh/MeshEnergyOpt.hpp>
 
@@ -18,8 +18,8 @@ void meshPostProcessing(Mesh*& inout_mesh,
                         StaticVector<StaticVector<int>>& inout_ptsCams,
                         mvsUtils::MultiViewParams& mp,
                         const std::string& debugFolderName,
-                        StaticVector<Point3d>* hexahsToExcludeFromResultingMesh,
-                        Point3d* hexah)
+                        StaticVector<Vec3>* hexahsToExcludeFromResultingMesh,
+                        Vec3* hexah)
 {
     long timer = std::clock();
     ALICEVISION_LOG_INFO("Mesh post-processing.");
@@ -90,16 +90,16 @@ void meshPostProcessing(Mesh*& inout_mesh,
         StaticVectorBool ptsCanMove;
         if (hexah != nullptr)
         {
-            Point3d O = hexah[0];
-            Point3d vx = hexah[1] - hexah[0];
-            Point3d vy = hexah[3] - hexah[0];
-            Point3d vz = hexah[4] - hexah[0];
-            float svx = vx.size();
-            float svy = vy.size();
-            float svz = vz.size();
-            vx = vx.normalize();
-            vy = vy.normalize();
-            vz = vz.normalize();
+            Vec3 O = hexah[0];
+            Vec3 vx = hexah[1] - hexah[0];
+            Vec3 vy = hexah[3] - hexah[0];
+            Vec3 vz = hexah[4] - hexah[0];
+            float svx = vx.norm();
+            float svy = vy.norm();
+            float svz = vz.norm();
+            vx = unitVector(vx);
+            vy = unitVector(vy);
+            vz = unitVector(vz);
             float avel = 10.0f * meOpt.computeAverageEdgeLength();
 
             ptsCanMove.reserve(meOpt.pts.size());

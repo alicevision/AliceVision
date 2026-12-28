@@ -8,9 +8,7 @@
 
 #include <aliceVision/image/Rgb.hpp>
 #include <aliceVision/mesh/Material.hpp>
-#include <aliceVision/mvsData/Matrix3x3.hpp>
-#include <aliceVision/mvsData/Point2d.hpp>
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/StaticVector.hpp>
 #include <aliceVision/mvsData/Voxel.hpp>
 #include <aliceVision/mvsUtils/common.hpp>
@@ -96,7 +94,7 @@ class Mesh
 
     struct triangle_proj
     {
-        Point2d tp2ds[3];
+        Vec2 tp2ds[3];
         Pixel tpixs[3];
         Pixel lu, rd;
 
@@ -116,19 +114,19 @@ class Mesh
 
     struct rectangle
     {
-        Point2d P[4];
-        Point2d lu, rd;
+        Vec2 P[4];
+        Vec2 lu, rd;
 
         rectangle(Pixel cell, int scale)
         {
-            P[0].x = (float)(cell.x * scale + 0);
-            P[0].y = (float)(cell.y * scale + 0);
-            P[1].x = (float)(cell.x * scale + scale);
-            P[1].y = (float)(cell.y * scale + 0);
-            P[2].x = (float)(cell.x * scale + scale);
-            P[2].y = (float)(cell.y * scale + scale);
-            P[3].x = (float)(cell.x * scale + 0);
-            P[3].y = (float)(cell.y * scale + scale);
+            P[0].x() = (float)(cell.x * scale + 0);
+            P[0].y() = (float)(cell.y * scale + 0);
+            P[1].x() = (float)(cell.x * scale + scale);
+            P[1].y() = (float)(cell.y * scale + 0);
+            P[2].x() = (float)(cell.x * scale + scale);
+            P[2].y() = (float)(cell.y * scale + scale);
+            P[3].x() = (float)(cell.x * scale + 0);
+            P[3].y() = (float)(cell.y * scale + scale);
             lu = P[0];
             rd = P[2];
         }
@@ -152,13 +150,13 @@ class Mesh
     std::vector<int> _trisMtlIds;
 
   public:
-    StaticVector<Point3d> pts;
+    StaticVector<Vec3> pts;
     StaticVector<Mesh::triangle> tris;
 
     int nmtls = 0;
-    StaticVector<Point2d> uvCoords;
+    StaticVector<Vec2> uvCoords;
     StaticVector<Voxel> trisUvIds;
-    StaticVector<Point3d> normals;
+    StaticVector<Vec3> normals;
     StaticVector<Voxel> trisNormalsIds;
     PointsVisibility pointsVisibilities;
 
@@ -235,14 +233,14 @@ class Mesh
     void getNotOrientedEdges(StaticVector<StaticVector<int>>& edgesNeighTris, StaticVector<Pixel>& edgesPointsPairs);
     void getTrianglesEdgesIds(const StaticVector<StaticVector<int>>& edgesNeighTris, StaticVector<Voxel>& out) const;
 
-    void getLaplacianSmoothingVectors(StaticVector<StaticVector<int>>& ptsNeighPts, StaticVector<Point3d>& out_nms, double maximalNeighDist = -1.0f);
+    void getLaplacianSmoothingVectors(StaticVector<StaticVector<int>>& ptsNeighPts, StaticVector<Vec3>& out_nms, double maximalNeighDist = -1.0f);
     void laplacianSmoothPts(float maximalNeighDist = -1.0f);
     void laplacianSmoothPts(StaticVector<StaticVector<int>>& ptsNeighPts, double maximalNeighDist = -1.0f);
-    void computeNormalsForPts(StaticVector<Point3d>& out_nms) const;
-    void computeNormalsForPts(StaticVector<StaticVector<int>>& ptsNeighTris, StaticVector<Point3d>& out_nms) const;
-    void smoothNormals(StaticVector<Point3d>& nms, StaticVector<StaticVector<int>>& ptsNeighPts);
-    Point3d computeTriangleNormal(int idTri) const;
-    Point3d computeTriangleCenterOfGravity(int idTri) const;
+    void computeNormalsForPts(StaticVector<Vec3>& out_nms) const;
+    void computeNormalsForPts(StaticVector<StaticVector<int>>& ptsNeighTris, StaticVector<Vec3>& out_nms) const;
+    void smoothNormals(StaticVector<Vec3>& nms, StaticVector<StaticVector<int>>& ptsNeighPts);
+    Vec3 computeTriangleNormal(int idTri) const;
+    Vec3 computeTriangleCenterOfGravity(int idTri) const;
     double computeTriangleMaxEdgeLength(int idTri) const;
     double computeTriangleMinEdgeLength(int idTri) const;
 
@@ -264,16 +262,16 @@ class Mesh
     bool isTriangleProjectionInImage(const mvsUtils::MultiViewParams& mp, const Mesh::triangle_proj& tp, int camId, int margin) const;
     int getTriangleNbVertexInImage(const mvsUtils::MultiViewParams& mp, const Mesh::triangle_proj& tp, int camId, int margin) const;
     bool doesTriangleIntersectsRectangle(Mesh::triangle_proj& tp, Mesh::rectangle& re);
-    void getTrianglePixelIntersectionsAndInternalPoints(Mesh::triangle_proj& tp, Mesh::rectangle& re, StaticVector<Point2d>& out);
+    void getTrianglePixelIntersectionsAndInternalPoints(Mesh::triangle_proj& tp, Mesh::rectangle& re, StaticVector<Vec2>& out);
     void getTrianglePixelIntersectionsAndInternalPoints(const mvsUtils::MultiViewParams& mp,
                                                         int idTri,
                                                         Pixel& pix,
                                                         int rc,
                                                         Mesh::triangle_proj& tp,
                                                         Mesh::rectangle& re,
-                                                        StaticVector<Point3d>& out);
+                                                        StaticVector<Vec3>& out);
 
-    Point2d getTrianglePixelInternalPoint(Mesh::triangle_proj& tp, Mesh::rectangle& re);
+    Vec2 getTrianglePixelInternalPoint(Mesh::triangle_proj& tp, Mesh::rectangle& re);
 
     int subdivideMesh(const Mesh& refMesh, float ratioSubdiv, bool remapVisibilities);
     int subdivideMeshOnce(const Mesh& refMesh, const GEO::AdaptiveKdTree& refMesh_kdTree, float ratioSubdiv);
@@ -284,8 +282,8 @@ class Mesh
     void initFromDepthMap(const mvsUtils::MultiViewParams& mp, float* depthMap, int rc, int scale, int step, float alpha);
     void initFromDepthMap(const mvsUtils::MultiViewParams& mp, StaticVector<float>& depthMap, int rc, int scale, float alpha);
     void initFromDepthMap(int stepDetail, const mvsUtils::MultiViewParams& mp, float* depthMap, int rc, int scale, int step, float alpha);
-    void removeTrianglesInHexahedrons(StaticVector<Point3d>* hexahsToExcludeFromResultingMesh);
-    void removeTrianglesOutsideHexahedron(Point3d* hexah);
+    void removeTrianglesInHexahedrons(StaticVector<Vec3>* hexahsToExcludeFromResultingMesh);
+    void removeTrianglesOutsideHexahedron(Vec3* hexah);
 
     /**
      * @brief Find all triangles with an edge length higher than the average in order to be removed.

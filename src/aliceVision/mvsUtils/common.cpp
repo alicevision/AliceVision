@@ -9,8 +9,7 @@
 #include <aliceVision/mvsUtils/fileIO.hpp>
 #include <aliceVision/mvsData/geometry.hpp>
 #include <aliceVision/mvsData/geometryTriTri.hpp>
-#include <aliceVision/mvsData/Matrix3x3.hpp>
-#include <aliceVision/mvsData/Matrix3x4.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/OrientedPoint.hpp>
 #include <aliceVision/mvsData/Pixel.hpp>
 
@@ -20,20 +19,20 @@
 namespace aliceVision {
 namespace mvsUtils {
 
-bool get2dLineImageIntersection(Point2d* pFrom, Point2d* pTo, Point2d linePoint1, Point2d linePoint2, const MultiViewParams& mp, int camId)
+bool get2dLineImageIntersection(Vec2* pFrom, Vec2* pTo, Vec2 linePoint1, Vec2 linePoint2, const MultiViewParams& mp, int camId)
 {
-    Point2d v = linePoint2 - linePoint1;
+    Vec2 v = linePoint2 - linePoint1;
 
-    if (v.size() < FLT_EPSILON)
+    if (v.norm() < FLT_EPSILON)
     {
         return false;  // bad configuration ... forward motion with cental ref pixel
     }
 
-    v = v.normalize();
+    v = v.normalized();
 
-    double a = -v.y;
-    double b = v.x;
-    double c = -a * linePoint1.x - b * linePoint1.y;
+    double a = -v.y();
+    double b = v.x();
+    double c = -a * linePoint1.x() - b * linePoint1.y();
 
     int intersections = 0;
     double rw = (double)mp.getWidth(camId);
@@ -47,7 +46,7 @@ bool get2dLineImageIntersection(Point2d* pFrom, Point2d* pTo, Point2d linePoint1
     double y = -c / b;
     if ((y >= 0) && (y < rh))
     {
-        *pFrom = Point2d(x, y);
+        *pFrom = Vec2(x, y);
         intersections++;
     }
 
@@ -59,11 +58,11 @@ bool get2dLineImageIntersection(Point2d* pFrom, Point2d* pTo, Point2d linePoint1
     {
         if (intersections == 0)
         {
-            *pFrom = Point2d(x, y);
+            *pFrom = Vec2(x, y);
         }
         else
         {
-            *pTo = Point2d(x, y);
+            *pTo = Vec2(x, y);
         }
         intersections++;
     }
@@ -76,11 +75,11 @@ bool get2dLineImageIntersection(Point2d* pFrom, Point2d* pTo, Point2d linePoint1
     {
         if (intersections == 0)
         {
-            *pFrom = Point2d(x, y);
+            *pFrom = Vec2(x, y);
         }
         else
         {
-            *pTo = Point2d(x, y);
+            *pTo = Vec2(x, y);
         }
         intersections++;
     }
@@ -93,20 +92,20 @@ bool get2dLineImageIntersection(Point2d* pFrom, Point2d* pTo, Point2d linePoint1
     {
         if (intersections == 0)
         {
-            *pFrom = Point2d(x, y);
+            *pFrom = Vec2(x, y);
         }
         else
         {
-            *pTo = Point2d(x, y);
+            *pTo = Vec2(x, y);
         }
         intersections++;
     }
 
     if (intersections == 2)
     {
-        if ((linePoint1 - *pFrom).size() > (linePoint1 - *pTo).size())
+        if ((linePoint1 - *pFrom).norm() > (linePoint1 - *pTo).norm())
         {
-            Point2d p = *pFrom;
+            Vec2 p = *pFrom;
             *pFrom = *pTo;
             *pTo = p;
         }
@@ -116,54 +115,54 @@ bool get2dLineImageIntersection(Point2d* pFrom, Point2d* pTo, Point2d linePoint1
     return false;
 }
 
-bool getTarEpipolarDirectedLine(Point2d* pFromTar, Point2d* pToTar, Point2d refpix, int refCam, int tarCam, const MultiViewParams& mp)
+bool getTarEpipolarDirectedLine(Vec2* pFromTar, Vec2* pToTar, Vec2 refpix, int refCam, int tarCam, const MultiViewParams& mp)
 {
-    const Matrix3x4& rP = mp.camArr[refCam];
-    const Matrix3x4& tP = mp.camArr[tarCam];
+    const Mat34& rP = mp.camArr[refCam];
+    const Mat34& tP = mp.camArr[tarCam];
 
-    Point3d rC;
-    Matrix3x3 rR;
-    Matrix3x3 riR;
-    Matrix3x3 rK;
-    Matrix3x3 riK;
-    Matrix3x3 riP;
+    Vec3 rC;
+    Mat3 rR;
+    Mat3 riR;
+    Mat3 rK;
+    Mat3 riK;
+    Mat3 riP;
     mp.decomposeProjectionMatrix(rC, rR, riR, rK, riK, riP, rP);
 
-    Point3d tC;
-    Matrix3x3 tR;
-    Matrix3x3 tiR;
-    Matrix3x3 tK;
-    Matrix3x3 tiK;
-    Matrix3x3 tiP;
+    Vec3 tC;
+    Mat3 tR;
+    Mat3 tiR;
+    Mat3 tK;
+    Mat3 tiK;
+    Mat3 tiP;
     mp.decomposeProjectionMatrix(tC, tR, tiR, tK, tiK, tiP, tP);
 
-    Point3d refvect = riP * refpix;
-    refvect = refvect.normalize();
+    Vec3 refvect = riP * refpix.homogeneous();
+    refvect = refvect.normalized();
 
-    float d = (rC - tC).size();
-    Point3d X = refvect * d + rC;
-    Point2d tarpix1;
+    float d = (rC - tC).norm();
+    Vec3 X = refvect * d + rC;
+    Vec2 tarpix1;
     mp.getPixelFor3DPoint(&tarpix1, X, tP);
 
     X = refvect * d * 500.0 + rC;
-    Point2d tarpix2;
+    Vec2 tarpix2;
     mp.getPixelFor3DPoint(&tarpix2, X, tP);
 
     return get2dLineImageIntersection(pFromTar, pToTar, tarpix1, tarpix2, mp, tarCam);
 }
 
-bool triangulateMatch(Point3d& out, const Point2d& refpix, const Point2d& tarpix, int refCam, int tarCam, const MultiViewParams& mp)
+bool triangulateMatch(Vec3& out, const Vec2& refpix, const Vec2& tarpix, int refCam, int tarCam, const MultiViewParams& mp)
 {
-    Point3d refvect = mp.iCamArr[refCam] * refpix;
-    refvect = refvect.normalize();
-    const Point3d refpoint = refvect + mp.CArr[refCam];
+    Vec3 refvect = mp.iCamArr[refCam] * refpix.homogeneous();
+    refvect = refvect.normalized();
+    const Vec3 refpoint = refvect + mp.CArr[refCam];
 
-    Point3d tarvect = mp.iCamArr[tarCam] * tarpix;
-    tarvect = tarvect.normalize();
-    const Point3d tarpoint = tarvect + mp.CArr[tarCam];
+    Vec3 tarvect = mp.iCamArr[tarCam] * tarpix.homogeneous();
+    tarvect = tarvect.normalized();
+    const Vec3 tarpoint = tarvect + mp.CArr[tarCam];
 
     double k, l;
-    Point3d lli1, lli2;
+    Vec3 lli1, lli2;
 
     return lineLineIntersect(&k, &l, &out, &lli1, &lli2, mp.CArr[refCam], refpoint, mp.CArr[tarCam], tarpoint);
 }
@@ -213,7 +212,7 @@ std::string formatElapsedTime(long t1)
     return out;
 }
 
-bool checkPair(const Point3d& p, int rc, int tc, const MultiViewParams& mp, double minAng, double maxAng)
+bool checkPair(const Vec3& p, int rc, int tc, const MultiViewParams& mp, double minAng, double maxAng)
 {
     const double ps1 = mp.getCamPixelSize(p, rc);
     const double ps2 = mp.getCamPixelSize(p, tc);
@@ -229,24 +228,24 @@ bool checkCamPairAngle(int rc, int tc, const MultiViewParams& mp, double minAng,
         return false;
     }
 
-    const Point3d rn = mp.iRArr[rc] * Point3d(0.0, 0.0, 1.0);
-    const Point3d tn = mp.iRArr[tc] * Point3d(0.0, 0.0, 1.0);
+    const Vec3 rn = mp.iRArr[rc] * Vec3(0.0, 0.0, 1.0);
+    const Vec3 tn = mp.iRArr[tc] * Vec3(0.0, 0.0, 1.0);
     const double a = angleBetwV1andV2(rn, tn);
 
     return ((a >= minAng) && (a <= maxAng));
 }
 
 // hexahedron format ... 0-3 frontal face, 4-7 back face
-void getHexahedronTriangles(Point3d tris[12][3], const Point3d hexah[8])
+void getHexahedronTriangles(Vec3 tris[12][3], const Vec3 hexah[8])
 {
-    Point3d a1 = hexah[0];
-    Point3d a2 = hexah[4];
-    Point3d b1 = hexah[1];
-    Point3d b2 = hexah[5];
-    Point3d c1 = hexah[2];
-    Point3d c2 = hexah[6];
-    Point3d d1 = hexah[3];
-    Point3d d2 = hexah[7];
+    Vec3 a1 = hexah[0];
+    Vec3 a2 = hexah[4];
+    Vec3 b1 = hexah[1];
+    Vec3 b2 = hexah[5];
+    Vec3 c1 = hexah[2];
+    Vec3 c2 = hexah[6];
+    Vec3 d1 = hexah[3];
+    Vec3 d2 = hexah[7];
 
     tris[0][0] = a1;
     tris[0][1] = a2;
@@ -292,26 +291,26 @@ void getHexahedronTriangles(Point3d tris[12][3], const Point3d hexah[8])
 }
 
 // hexahedron format ... 0-3 frontal face, 4-7 back face
-void getCamHexahedron(const Point3d& position, const Matrix3x3& iCam, int width, int height, float minDepth, float maxDepth, Point3d hexah[8])
+void getCamHexahedron(const Vec3& position, const Mat3& iCam, int width, int height, float minDepth, float maxDepth, Vec3 hexah[8])
 {
     const float w = static_cast<float>(width);
     const float h = static_cast<float>(height);
 
-    hexah[0] = position + (iCam * Point2d(0.0f, 0.0f)).normalize() * minDepth;
-    hexah[4] = position + (iCam * Point2d(0.0f, 0.0f)).normalize() * maxDepth;
-    hexah[1] = position + (iCam * Point2d(w, 0.0f)).normalize() * minDepth;
-    hexah[5] = position + (iCam * Point2d(w, 0.0f)).normalize() * maxDepth;
-    hexah[2] = position + (iCam * Point2d(w, h)).normalize() * minDepth;
-    hexah[6] = position + (iCam * Point2d(w, h)).normalize() * maxDepth;
-    hexah[3] = position + (iCam * Point2d(0.0f, h)).normalize() * minDepth;
-    hexah[7] = position + (iCam * Point2d(0.0f, h)).normalize() * maxDepth;
+    hexah[0] = position + (iCam * Vec2(0.0f, 0.0f).homogeneous()).normalized() * minDepth;
+    hexah[4] = position + (iCam * Vec2(0.0f, 0.0f).homogeneous()).normalized() * maxDepth;
+    hexah[1] = position + (iCam * Vec2(w, 0.0f).homogeneous()).normalized() * minDepth;
+    hexah[5] = position + (iCam * Vec2(w, 0.0f).homogeneous()).normalized() * maxDepth;
+    hexah[2] = position + (iCam * Vec2(w, h).homogeneous()).normalized() * minDepth;
+    hexah[6] = position + (iCam * Vec2(w, h).homogeneous()).normalized() * maxDepth;
+    hexah[3] = position + (iCam * Vec2(0.0f, h).homogeneous()).normalized() * minDepth;
+    hexah[7] = position + (iCam * Vec2(0.0f, h).homogeneous()).normalized() * maxDepth;
 }
 
 // hexahedron format ... 0-3 frontal face, 4-7 back face
-bool intersectsHexahedronHexahedron(const Point3d rchex[8], const Point3d tchex[8])
+bool intersectsHexahedronHexahedron(const Vec3 rchex[8], const Vec3 tchex[8])
 {
-    Point3d rctris[12][3];
-    Point3d tctris[12][3];
+    Vec3 rctris[12][3];
+    Vec3 tctris[12][3];
     getHexahedronTriangles(rctris, rchex);
     getHexahedronTriangles(tctris, tchex);
 
@@ -341,23 +340,25 @@ bool intersectsHexahedronHexahedron(const Point3d rchex[8], const Point3d tchex[
     return false;
 }
 
-StaticVector<Point3d>* triangleHexahedronIntersection(Point3d& A, Point3d& B, Point3d& C, Point3d hexah[8])
+StaticVector<Vec3>* triangleHexahedronIntersection(Vec3& A, Vec3& B, Vec3& C, Vec3 hexah[8])
 {
-    Point3d tris[12][3];
+    Vec3 tris[12][3];
     getHexahedronTriangles(tris, hexah);
 
-    StaticVector<Point3d>* out = new StaticVector<Point3d>();
+    StaticVector<Vec3>* out = new StaticVector<Vec3>();
     out->reserve(40);
     for (int i = 0; i < 12; i++)
     {
-        Point3d a = tris[i][0];
-        Point3d b = tris[i][1];
-        Point3d c = tris[i][2];
+        Vec3 a = tris[i][0];
+        Vec3 b = tris[i][1];
+        Vec3 c = tris[i][2];
 
         int coplanar;
-        Point3d i1, i2;
+        // not written if the triangles are coplanar
+        Vec3 i1 = Vec3::Zero();
+        Vec3 i2 = Vec3::Zero();
 
-        bool ok = (bool)tri_tri_intersect_with_isectline(A.m, B.m, C.m, a.m, b.m, c.m, &coplanar, i1.m, i2.m);
+        bool ok = (bool)tri_tri_intersect_with_isectline(A.data(), B.data(), C.data(), a.data(), b.data(), c.data(), &coplanar, i1.data(), i2.data());
         if (ok)
         {
             out->push_back(i1);
@@ -368,19 +369,19 @@ StaticVector<Point3d>* triangleHexahedronIntersection(Point3d& A, Point3d& B, Po
     return out;
 }
 
-StaticVector<Point3d>* lineSegmentHexahedronIntersection(const Point3d& linePoint1, const Point3d& linePoint2, const Point3d hexah[8])
+StaticVector<Vec3>* lineSegmentHexahedronIntersection(const Vec3& linePoint1, const Vec3& linePoint2, const Vec3 hexah[8])
 {
-    Point3d tris[12][3];
+    Vec3 tris[12][3];
     getHexahedronTriangles(tris, hexah);
 
-    StaticVector<Point3d>* out = new StaticVector<Point3d>();
+    StaticVector<Vec3>* out = new StaticVector<Vec3>();
     out->reserve(40);
     for (int i = 0; i < 12; i++)
     {
-        Point3d a = tris[i][0];
-        Point3d b = tris[i][1];
-        Point3d c = tris[i][2];
-        Point3d lpi;
+        Vec3 a = tris[i][0];
+        Vec3 b = tris[i][1];
+        Vec3 c = tris[i][2];
+        Vec3 lpi;
 
         if (isLineSegmentInTriangle(lpi, a, b, c, linePoint1, linePoint2))
         {
@@ -391,20 +392,22 @@ StaticVector<Point3d>* lineSegmentHexahedronIntersection(const Point3d& linePoin
     return out;
 }
 
-void triangleRectangleIntersection(Point3d& A, Point3d& B, Point3d& C, const MultiViewParams& mp, int rc, Point2d P[4], StaticVector<Point3d>& out)
+void triangleRectangleIntersection(Vec3& A, Vec3& B, Vec3& C, const MultiViewParams& mp, int rc, Vec2 P[4], StaticVector<Vec3>& out)
 {
-    const double maxd = std::max({(mp.CArr[rc] - A).size(), (mp.CArr[rc] - B).size(), (mp.CArr[rc] - C).size()}) * 1000.0f;
+    const double maxd = std::max({(mp.CArr[rc] - A).norm(), (mp.CArr[rc] - B).norm(), (mp.CArr[rc] - C).norm()}) * 1000.0f;
 
     out.reserve(40);
 
-    Point3d a, b, c;
+    Vec3 a, b, c;
     int coplanar;
-    Point3d i1, i2;
+    // not written if the triangles are coplanar
+    Vec3 i1 = Vec3::Zero();
+    Vec3 i2 = Vec3::Zero();
 
     a = mp.CArr[rc];
-    b = mp.CArr[rc] + (mp.iCamArr[rc] * P[0]).normalize() * maxd;
-    c = mp.CArr[rc] + (mp.iCamArr[rc] * P[1]).normalize() * maxd;
-    bool ok = (bool)tri_tri_intersect_with_isectline(A.m, B.m, C.m, a.m, b.m, c.m, &coplanar, i1.m, i2.m);
+    b = mp.CArr[rc] + (mp.iCamArr[rc] * P[0].homogeneous()).normalized() * maxd;
+    c = mp.CArr[rc] + (mp.iCamArr[rc] * P[1].homogeneous()).normalized() * maxd;
+    bool ok = (bool)tri_tri_intersect_with_isectline(A.data(), B.data(), C.data(), a.data(), b.data(), c.data(), &coplanar, i1.data(), i2.data());
     if (ok)
     {
         out.push_back(i1);
@@ -412,9 +415,9 @@ void triangleRectangleIntersection(Point3d& A, Point3d& B, Point3d& C, const Mul
     }
 
     a = mp.CArr[rc];
-    b = mp.CArr[rc] + (mp.iCamArr[rc] * P[1]).normalize() * maxd;
-    c = mp.CArr[rc] + (mp.iCamArr[rc] * P[2]).normalize() * maxd;
-    ok = (bool)tri_tri_intersect_with_isectline(A.m, B.m, C.m, a.m, b.m, c.m, &coplanar, i1.m, i2.m);
+    b = mp.CArr[rc] + (mp.iCamArr[rc] * P[1].homogeneous()).normalized() * maxd;
+    c = mp.CArr[rc] + (mp.iCamArr[rc] * P[2].homogeneous()).normalized() * maxd;
+    ok = (bool)tri_tri_intersect_with_isectline(A.data(), B.data(), C.data(), a.data(), b.data(), c.data(), &coplanar, i1.data(), i2.data());
     if (ok)
     {
         out.push_back(i1);
@@ -422,9 +425,9 @@ void triangleRectangleIntersection(Point3d& A, Point3d& B, Point3d& C, const Mul
     }
 
     a = mp.CArr[rc];
-    b = mp.CArr[rc] + (mp.iCamArr[rc] * P[2]).normalize() * maxd;
-    c = mp.CArr[rc] + (mp.iCamArr[rc] * P[3]).normalize() * maxd;
-    ok = (bool)tri_tri_intersect_with_isectline(A.m, B.m, C.m, a.m, b.m, c.m, &coplanar, i1.m, i2.m);
+    b = mp.CArr[rc] + (mp.iCamArr[rc] * P[2].homogeneous()).normalized() * maxd;
+    c = mp.CArr[rc] + (mp.iCamArr[rc] * P[3].homogeneous()).normalized() * maxd;
+    ok = (bool)tri_tri_intersect_with_isectline(A.data(), B.data(), C.data(), a.data(), b.data(), c.data(), &coplanar, i1.data(), i2.data());
     if (ok)
     {
         out.push_back(i1);
@@ -432,26 +435,26 @@ void triangleRectangleIntersection(Point3d& A, Point3d& B, Point3d& C, const Mul
     }
 
     a = mp.CArr[rc];
-    b = mp.CArr[rc] + (mp.iCamArr[rc] * P[3]).normalize() * maxd;
-    c = mp.CArr[rc] + (mp.iCamArr[rc] * P[0]).normalize() * maxd;
-    ok = (bool)tri_tri_intersect_with_isectline(A.m, B.m, C.m, a.m, b.m, c.m, &coplanar, i1.m, i2.m);
+    b = mp.CArr[rc] + (mp.iCamArr[rc] * P[3].homogeneous()).normalized() * maxd;
+    c = mp.CArr[rc] + (mp.iCamArr[rc] * P[0].homogeneous()).normalized() * maxd;
+    ok = (bool)tri_tri_intersect_with_isectline(A.data(), B.data(), C.data(), a.data(), b.data(), c.data(), &coplanar, i1.data(), i2.data());
     if (ok)
     {
         out.push_back(i1);
         out.push_back(i2);
     }
 
-    // Point3d lp;
+    // Vec3 lp;
     // if lineSegmentPlaneIntersect(&lp,A,B,mp.CArr[rc],n);
 }
 
-bool isPointInHexahedron(const Point3d& p, const Point3d* hexah)
+bool isPointInHexahedron(const Vec3& p, const Vec3* hexah)
 {
-    Point3d a = hexah[0];
-    Point3d b = hexah[1];
-    Point3d c = hexah[3];
-    Point3d d = hexah[4];
-    Point3d n = cross(a - b, b - c).normalize();
+    Vec3 a = hexah[0];
+    Vec3 b = hexah[1];
+    Vec3 c = hexah[3];
+    Vec3 d = hexah[4];
+    Vec3 n = unitVector((a - b).cross(b - c));
     double d1 = orientedPointPlaneDistance(p, a, n);
     double d2 = orientedPointPlaneDistance(d, a, n);
     if (d1 * d2 < 0.0)
@@ -461,7 +464,7 @@ bool isPointInHexahedron(const Point3d& p, const Point3d* hexah)
     b = hexah[1];
     c = hexah[4];
     d = hexah[3];
-    n = cross(a - b, b - c).normalize();
+    n = unitVector((a - b).cross(b - c));
     d1 = orientedPointPlaneDistance(p, a, n);
     d2 = orientedPointPlaneDistance(d, a, n);
     if (d1 * d2 < 0.0)
@@ -471,7 +474,7 @@ bool isPointInHexahedron(const Point3d& p, const Point3d* hexah)
     b = hexah[2];
     c = hexah[5];
     d = hexah[0];
-    n = cross(a - b, b - c).normalize();
+    n = unitVector((a - b).cross(b - c));
     d1 = orientedPointPlaneDistance(p, a, n);
     d2 = orientedPointPlaneDistance(d, a, n);
     if (d1 * d2 < 0.0)
@@ -481,7 +484,7 @@ bool isPointInHexahedron(const Point3d& p, const Point3d* hexah)
     b = hexah[6];
     c = hexah[3];
     d = hexah[1];
-    n = cross(a - b, b - c).normalize();
+    n = unitVector((a - b).cross(b - c));
     d1 = orientedPointPlaneDistance(p, a, n);
     d2 = orientedPointPlaneDistance(d, a, n);
     if (d1 * d2 < 0.0)
@@ -491,7 +494,7 @@ bool isPointInHexahedron(const Point3d& p, const Point3d* hexah)
     b = hexah[4];
     c = hexah[3];
     d = hexah[1];
-    n = cross(a - b, b - c).normalize();
+    n = unitVector((a - b).cross(b - c));
     d1 = orientedPointPlaneDistance(p, a, n);
     d2 = orientedPointPlaneDistance(d, a, n);
     if (d1 * d2 < 0.0)
@@ -501,24 +504,24 @@ bool isPointInHexahedron(const Point3d& p, const Point3d* hexah)
     b = hexah[5];
     c = hexah[7];
     d = hexah[0];
-    n = cross(a - b, b - c).normalize();
+    n = unitVector((a - b).cross(b - c));
     d1 = orientedPointPlaneDistance(p, a, n);
     d2 = orientedPointPlaneDistance(d, a, n);
     return d1 * d2 >= 0.0;
 }
 
-double computeHexahedronVolume(const Point3d* hexah)
+double computeHexahedronVolume(const Vec3* hexah)
 {
-    const double w = std::abs(hexah[1].x - hexah[0].x);
-    const double h = std::abs(hexah[3].y - hexah[0].y);
-    const double l = std::abs(hexah[4].z - hexah[0].z);
+    const double w = std::abs(hexah[1].x() - hexah[0].x());
+    const double h = std::abs(hexah[3].y() - hexah[0].y());
+    const double l = std::abs(hexah[4].z() - hexah[0].z());
 
     return (l * w * h);
 }
 
-void inflateHexahedron(const Point3d hexahIn[8], Point3d hexahOut[8], float scale)
+void inflateHexahedron(const Vec3 hexahIn[8], Vec3 hexahOut[8], float scale)
 {
-    Point3d cg = Point3d(0.0f, 0.0f, 0.0f);
+    Vec3 cg = Vec3(0.0f, 0.0f, 0.0f);
     for (int i = 0; i < 8; i++)
     {
         cg = cg + hexahIn[i];
@@ -645,25 +648,25 @@ StaticVector<StaticVector<Pixel>*>* convertObjectsCamsToCamsObjects(const MultiV
     return camsPts;
 }
 
-StaticVector<Point3d>* computeVoxels(const Point3d* space, const Voxel& dimensions)
+StaticVector<Vec3>* computeVoxels(const Vec3* space, const Voxel& dimensions)
 {
     float voxelDimX = (float)dimensions.x;
     float voxelDimY = (float)dimensions.y;
     float voxelDimZ = (float)dimensions.z;
 
-    Point3d ox = space[0];
-    Point3d vx = (space[1] - space[0]).normalize();
-    Point3d vy = (space[3] - space[0]).normalize();
-    Point3d vz = (space[4] - space[0]).normalize();
-    float sx = (space[1] - space[0]).size();
-    float sy = (space[3] - space[0]).size();
-    float sz = (space[4] - space[0]).size();
+    Vec3 ox = space[0];
+    Vec3 vx = unitVector(space[1] - space[0]);
+    Vec3 vy = unitVector(space[3] - space[0]);
+    Vec3 vz = unitVector(space[4] - space[0]);
+    float sx = (space[1] - space[0]).norm();
+    float sy = (space[3] - space[0]).norm();
+    float sz = (space[4] - space[0]).norm();
     float stepx = sx / voxelDimX;
     float stepy = sy / voxelDimY;
     float stepz = sz / voxelDimZ;
 
     int nvoxels = dimensions.x * dimensions.y * dimensions.z;
-    StaticVector<Point3d>* voxels = new StaticVector<Point3d>();
+    StaticVector<Vec3>* voxels = new StaticVector<Vec3>();
     voxels->resize(nvoxels * 8);
 
     // printf("%i %i %i %i\n",dimensions.x,dimensions.y,dimensions.z,nvoxels,voxels->size());

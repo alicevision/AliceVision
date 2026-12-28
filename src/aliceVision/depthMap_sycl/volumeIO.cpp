@@ -7,9 +7,7 @@
 #include "volumeIO.hpp"
 
 #include <aliceVision/system/Logger.hpp>
-#include <aliceVision/mvsData/Point3d.hpp>
-#include <aliceVision/mvsData/Matrix3x3.hpp>
-#include <aliceVision/mvsData/Matrix3x4.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/OrientedPoint.hpp>
 #include <aliceVision/mvsData/geometry.hpp>
 #include <aliceVision/image/jetColorMap.hpp>
@@ -39,7 +37,7 @@ void exportSimilaritySamplesCSV(const SyclHostMemoryHeap<TSim, 3>& in_volumeSim_
     const int xOffset = std::floor(downscaledRoi.width() / (sampleSize + 1.0f));
     const int yOffset = std::floor(downscaledRoi.height() / (sampleSize + 1.0f));
 
-    std::vector<Point2d> ptsCoords(sampleSize * sampleSize);
+    std::vector<Vec2> ptsCoords(sampleSize * sampleSize);
     std::vector<std::vector<float>> ptsDepths(sampleSize * sampleSize);
 
     for (int iy = 0; iy < sampleSize; ++iy)
@@ -69,8 +67,8 @@ void exportSimilaritySamplesCSV(const SyclHostMemoryHeap<TSim, 3>& in_volumeSim_
 
     for (int i = 0; i < ptsCoords.size(); ++i)
     {
-        const Point2d& coord = ptsCoords.at(i);
-        ss << "p" << (i + 1) << " (x: " << coord.x << ", y: " << coord.y << ");";
+        const Vec2& coord = ptsCoords.at(i);
+        ss << "p" << (i + 1) << " (x: " << coord.x() << ", y: " << coord.y() << ");";
         for (const float depth : ptsDepths.at(i))
             ss << depth << ";";
         ss << "\n";
@@ -97,7 +95,7 @@ void exportSimilaritySamplesCSV(const SyclHostMemoryHeap<TSimRefine, 3>& in_volu
     const int xOffset = std::floor(downscaledRoi.width() / (sampleSize + 1.0f));
     const int yOffset = std::floor(downscaledRoi.height() / (sampleSize + 1.0f));
 
-    std::vector<Point2d> ptsCoords(sampleSize * sampleSize);
+    std::vector<Vec2> ptsCoords(sampleSize * sampleSize);
     std::vector<std::vector<float>> ptsDepths(sampleSize * sampleSize);
 
     for (int iy = 0; iy < sampleSize; ++iy)
@@ -127,8 +125,8 @@ void exportSimilaritySamplesCSV(const SyclHostMemoryHeap<TSimRefine, 3>& in_volu
 
     for (int i = 0; i < ptsCoords.size(); ++i)
     {
-        const Point2d& coord = ptsCoords.at(i);
-        ss << "p" << (i + 1) << " (x: " << coord.x << ", y: " << coord.y << ");";
+        const Vec2& coord = ptsCoords.at(i);
+        ss << "p" << (i + 1) << " (x: " << coord.x() << ", y: " << coord.y() << ");";
         for (const float depth : ptsDepths.at(i))
             ss << depth << ";";
         ss << "\n";
@@ -165,10 +163,10 @@ void exportSimilarityVolume(const SyclHostMemoryHeap<TSim, 3>& in_volumeSim_hmh,
             for (int vz = 0; vz < in_depths.size(); ++vz)
             {
                 const double planeDepth = in_depths[vz];
-                const Point3d planen = (mp.iRArr[camIndex] * Point3d(0.0f, 0.0f, 1.0f)).normalize();
-                const Point3d planep = mp.CArr[camIndex] + planen * planeDepth;
-                const Point3d v = (mp.iCamArr[camIndex] * Point2d(x, y)).normalize();
-                const Point3d p = linePlaneIntersect(mp.CArr[camIndex], v, planep, planen);
+                const Vec3 planen = (mp.iRArr[camIndex] * Vec3(0.0f, 0.0f, 1.0f)).normalized();
+                const Vec3 planep = mp.CArr[camIndex] + planen * planeDepth;
+                const Vec3 v = (mp.iCamArr[camIndex] * Vec2(x, y).homogeneous()).normalized();
+                const Vec3 p = linePlaneIntersect(mp.CArr[camIndex], v, planep, planen);
 
                 const float maxValue = 80.f;
                 float simValue = float(in_volumeSim_hmh(vx, vy, vz));
@@ -176,7 +174,7 @@ void exportSimilarityVolume(const SyclHostMemoryHeap<TSim, 3>& in_volumeSim_hmh,
                     continue;
                 const rgb c = getRGBFromJetColorMap(simValue / maxValue);
                 pointCloud.getLandmarks()[landmarkId] =
-                  sfmData::Landmark(Vec3(p.x, p.y, p.z), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+                  sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
                 ++landmarkId;
             }
@@ -213,10 +211,10 @@ void exportSimilarityVolumeCross(const SyclHostMemoryHeap<TSim, 3>& in_volumeSim
                 const double x = roi.x.begin + (vx * sgmParams.scale * sgmParams.stepXY);
                 const double y = roi.y.begin + (vy * sgmParams.scale * sgmParams.stepXY);
                 const double planeDepth = in_depths[vz];
-                const Point3d planen = (mp.iRArr[camIndex] * Point3d(0.0f, 0.0f, 1.0f)).normalize();
-                const Point3d planep = mp.CArr[camIndex] + planen * planeDepth;
-                const Point3d v = (mp.iCamArr[camIndex] * Point2d(x, y)).normalize();
-                const Point3d p = linePlaneIntersect(mp.CArr[camIndex], v, planep, planen);
+                const Vec3 planen = (mp.iRArr[camIndex] * Vec3(0.0f, 0.0f, 1.0f)).normalized();
+                const Vec3 planep = mp.CArr[camIndex] + planen * planeDepth;
+                const Vec3 v = (mp.iCamArr[camIndex] * Vec2(x, y).homogeneous()).normalized();
+                const Vec3 p = linePlaneIntersect(mp.CArr[camIndex], v, planep, planen);
 
                 const float maxValue = 80.f;
                 float simValue = float(in_volumeSim_hmh(vx, vy, vz));
@@ -226,7 +224,7 @@ void exportSimilarityVolumeCross(const SyclHostMemoryHeap<TSim, 3>& in_volumeSim
 
                 const rgb c = getRGBFromJetColorMap(simValue / maxValue);
                 pointCloud.getLandmarks()[landmarkId] =
-                  sfmData::Landmark(Vec3(p.x, p.y, p.z), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+                  sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
                 ++landmarkId;
             }
@@ -260,7 +258,7 @@ void exportSimilarityVolumeCross(const SyclHostMemoryHeap<TSimRefine, 3>& in_vol
         {
             const int x = roi.x.begin + (double(vx) * refineParams.scale * refineParams.stepXY);
             const int y = roi.y.begin + (double(vy) * refineParams.scale * refineParams.stepXY);
-            const Point2d pix(x, y);
+            const Vec2 pix(x, y);
 
             const sycl::float2 depthPixSizeMap = in_depthSimMapSgmUpscale_hmh(vx, vy);
 
@@ -278,11 +276,11 @@ void exportSimilarityVolumeCross(const SyclHostMemoryHeap<TSimRefine, 3>& in_vol
                 const int relativeDepthIndexOffset = vz - refineParams.halfNbDepths;
                 const double depth = depthPixSizeMap.x() + (relativeDepthIndexOffset * depthPixSizeMap.y());  // original depth + z based pixSize offset
 
-                const Point3d p = mp.CArr[camIndex] + (mp.iCamArr[camIndex] * pix).normalize() * depth;
+                const Vec3 p = mp.CArr[camIndex] + (mp.iCamArr[camIndex] * pix.homogeneous()).normalized() * depth;
 
                 const rgb c = getRGBFromJetColorMap(simValue / maxValue);
                 pointCloud.getLandmarks()[landmarkId] =
-                  sfmData::Landmark(Vec3(p.x, p.y, p.z), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+                  sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
                 ++landmarkId;
             }
@@ -305,7 +303,7 @@ void exportSimilarityVolumeTopographicCut(const SyclHostMemoryHeap<TSim, 3>& in_
     const auto volDim = in_volumeSim_hmh.getSize();
     const size_t vy = size_t(divideRoundUp(int(volDim.y()), 2));  // center only
 
-    const Point3d planen = (mp.iRArr[camIndex] * Point3d(0.0f, 0.0f, 1.0f)).normalize();
+    const Vec3 planen = (mp.iRArr[camIndex] * Vec3(0.0f, 0.0f, 1.0f)).normalized();
 
     // compute min and max similarity values
     float minSim = std::numeric_limits<float>::max();
@@ -334,7 +332,7 @@ void exportSimilarityVolumeTopographicCut(const SyclHostMemoryHeap<TSim, 3>& in_
     {
         const double x = roi.x.begin + (vx * sgmParams.scale * sgmParams.stepXY);
         const double y = roi.y.begin + (vy * sgmParams.scale * sgmParams.stepXY);
-        const Point2d pix(x, y);
+        const Vec2 pix(x, y);
 
         for (size_t vz = 0; vz < in_depths.size(); ++vz)
         {
@@ -346,13 +344,13 @@ void exportSimilarityVolumeTopographicCut(const SyclHostMemoryHeap<TSim, 3>& in_
             const float simValueNorm = (simValue - minSim) * simNorm;
 
             const double planeDepth = in_depths[vz];
-            const Point3d planep = mp.CArr[camIndex] + planen * planeDepth;
-            const Point3d v = (mp.iCamArr[camIndex] * (pix + Point2d(0.0, simValueNorm * 15.0))).normalize();
-            const Point3d p = linePlaneIntersect(mp.CArr[camIndex], v, planep, planen);
+            const Vec3 planep = mp.CArr[camIndex] + planen * planeDepth;
+            const Vec3 v = (mp.iCamArr[camIndex] * (pix + Vec2(0.0, simValueNorm * 15.0)).homogeneous()).normalized();
+            const Vec3 p = linePlaneIntersect(mp.CArr[camIndex], v, planep, planen);
 
             const rgb c = getRGBFromJetColorMap(simValueNorm);
             pointCloud.getLandmarks()[landmarkId] =
-              sfmData::Landmark(Vec3(p.x, p.y, p.z), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+              sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
             ++landmarkId;
         }
@@ -395,7 +393,7 @@ void exportSimilarityVolumeTopographicCut(const SyclHostMemoryHeap<TSimRefine, 3
     {
         const double x = roi.x.begin + (vx * refineParams.scale * refineParams.stepXY);
         const double y = roi.y.begin + (vy * refineParams.scale * refineParams.stepXY);
-        const Point2d pix(x, y);
+        const Vec2 pix(x, y);
 
         const sycl::float2 depthPixSizeMap = in_depthSimMapSgmUpscale_hmh(vx, vy);
 
@@ -411,11 +409,11 @@ void exportSimilarityVolumeTopographicCut(const SyclHostMemoryHeap<TSimRefine, 3
             const int relativeDepthIndexOffset = vz - refineParams.halfNbDepths;
             const double depth = depthPixSizeMap.x() + (relativeDepthIndexOffset * depthPixSizeMap.y());  // original depth + z based pixSize offset
 
-            const Point3d p = mp.CArr[camIndex] + (mp.iCamArr[camIndex] * (pix + Point2d(0.0, -simValueNorm * 15.0))).normalize() * depth;
+            const Vec3 p = mp.CArr[camIndex] + (mp.iCamArr[camIndex] * (pix + Vec2(0.0, -simValueNorm * 15.0)).homogeneous()).normalized() * depth;
 
             const rgb c = getRGBFromJetColorMap(simValueColor);
             pointCloud.getLandmarks()[landmarkId] =
-              sfmData::Landmark(Vec3(p.x, p.y, p.z), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+              sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
             ++landmarkId;
         }
@@ -466,15 +464,15 @@ void exportColorVolume(const SyclHostMemoryHeap<sycl::float4, 3>& in_volumeSim_h
             for (int vz = 0; vz < nbDepths; ++vz)
             {
                 const double planeDepth = in_depths[startDepth + vz];
-                const Point3d planen = (mp.iRArr[camIndex] * Point3d(0.0f, 0.0f, 1.0f)).normalize();
-                const Point3d planep = mp.CArr[camIndex] + planen * planeDepth;
-                const Point3d v = (mp.iCamArr[camIndex] * Point2d(x, y)).normalize();
-                const Point3d p = linePlaneIntersect(mp.CArr[camIndex], v, planep, planen);
+                const Vec3 planen = (mp.iRArr[camIndex] * Vec3(0.0f, 0.0f, 1.0f)).normalized();
+                const Vec3 planep = mp.CArr[camIndex] + planen * planeDepth;
+                const Vec3 v = (mp.iCamArr[camIndex] * Vec2(x, y).homogeneous()).normalized();
+                const Vec3 p = linePlaneIntersect(mp.CArr[camIndex], v, planep, planen);
 
                 sycl::float4 colorValue = in_volumeSim_hmh(vx, vy, vz);
                 const rgb c = float4_to_rgb(colorValue);  // TODO: convert Lab color into sRGB color
                 pointCloud.getLandmarks()[landmarkId] =
-                  sfmData::Landmark(Vec3(p.x, p.y, p.z), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+                  sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
                 ++landmarkId;
             }

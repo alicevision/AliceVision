@@ -9,7 +9,7 @@
 #include <aliceVision/system/Logger.hpp>
 #include <aliceVision/system/Timer.hpp>
 #include <aliceVision/mvsData/ROI.hpp>
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/OrientedPoint.hpp>
 #include <aliceVision/mvsData/geometry.hpp>
 #include <aliceVision/mvsUtils/common.hpp>
@@ -284,17 +284,17 @@ void SgmDepthList::getMinMaxMidNbDepthFromSfM(float& out_min, float& out_max, fl
 
     OrientedPoint cameraPlane;
     cameraPlane.p = _mp.CArr[_tile.rc];
-    cameraPlane.n = _mp.iRArr[_tile.rc] * Point3d(0.0, 0.0, 1.0);
-    cameraPlane.n = cameraPlane.n.normalize();
+    cameraPlane.n = _mp.iRArr[_tile.rc] * Vec3(0.0, 0.0, 1.0);
+    cameraPlane.n = cameraPlane.n.normalized();
 
-    Point3d midDepthPoint;
+    Vec3 midDepthPoint = Vec3::Zero();
     out_nbDepths = 0;
 
     // for each landmark
     for (const auto& landmarkPair : _mp.getInputSfMData().getLandmarks())
     {
         const sfmData::Landmark& landmark = landmarkPair.second;
-        const Point3d point(landmark.getX()(0), landmark.getX()(1), landmark.getX()(2));
+        const Vec3 point(landmark.getX()(0), landmark.getX()(1), landmark.getX()(2));
 
         // find rc observation
         const auto it = landmark.getObservations().find(viewId);
@@ -355,8 +355,8 @@ void SgmDepthList::getRcTcDepthRangeFromSfM(int tc, double& out_zmin, double& ou
     // build R camera plane
     OrientedPoint cameraPlane;
     cameraPlane.p = _mp.CArr[_tile.rc];
-    cameraPlane.n = _mp.iRArr[_tile.rc] * Point3d(0.0, 0.0, 1.0);
-    cameraPlane.n = cameraPlane.n.normalize();
+    cameraPlane.n = _mp.iRArr[_tile.rc] * Vec3(0.0, 0.0, 1.0);
+    cameraPlane.n = cameraPlane.n.normalized();
 
     // initialize output min/max depth
     out_zmin = std::numeric_limits<double>::max();
@@ -366,7 +366,7 @@ void SgmDepthList::getRcTcDepthRangeFromSfM(int tc, double& out_zmin, double& ou
     for (const auto& landmarkPair : _mp.getInputSfMData().getLandmarks())
     {
         const sfmData::Landmark& landmark = landmarkPair.second;
-        const Point3d point(landmark.getX()(0), landmark.getX()(1), landmark.getX()(2));
+        const Vec3 point(landmark.getX()(0), landmark.getX()(1), landmark.getX()(2));
 
         // no tc observation
         if (landmark.getObservations().find(tcViewId) == landmark.getObservations().end())
@@ -414,60 +414,61 @@ void SgmDepthList::computeRcTcDepths(int tc, float midDepth, std::vector<float>&
 
     OrientedPoint rcplane;
     rcplane.p = _mp.CArr[_tile.rc];
-    rcplane.n = _mp.iRArr[_tile.rc] * Point3d(0.0, 0.0, 1.0);
-    rcplane.n = rcplane.n.normalize();
+    rcplane.n = _mp.iRArr[_tile.rc] * Vec3(0.0, 0.0, 1.0);
+    rcplane.n = rcplane.n.normalized();
 
     // ROI center
-    const Point2d roiCenter((_tile.roi.x.begin + (_tile.roi.width() * 0.5)), _tile.roi.y.begin + (_tile.roi.height() * 0.5));
+    const Vec2 roiCenter((_tile.roi.x.begin + (_tile.roi.width() * 0.5)), _tile.roi.y.begin + (_tile.roi.height() * 0.5));
 
     // principal point of the rc camera
-    const Point2d principalPoint(_mp.getWidth(_tile.rc) * 0.5, _mp.getHeight(_tile.rc) * 0.5);
+    const Vec2 principalPoint(_mp.getWidth(_tile.rc) * 0.5, _mp.getHeight(_tile.rc) * 0.5);
 
     // reference point for the epipolar line
-    const Point2d referencePoint = (!_sgmParams.depthListPerTile) ? principalPoint : roiCenter;
+    const Vec2 referencePoint = (!_sgmParams.depthListPerTile) ? principalPoint : roiCenter;
 
     // input middle depth related point
-    Point2d tcMidDepthPoint;
+    Vec2 tcMidDepthPoint;
 
-    // segment of epipolar line
-    Point2d tcFromPoint, tcToPoint;
+    // segment of epipolar line (empty if it does not intersect the image)
+    Vec2 tcFromPoint = Vec2::Zero();
+    Vec2 tcToPoint = Vec2::Zero();
 
     {
-        const Matrix3x4& rP = _mp.camArr[_tile.rc];
-        const Matrix3x4& tP = _mp.camArr[tc];
+        const Mat34& rP = _mp.camArr[_tile.rc];
+        const Mat34& tP = _mp.camArr[tc];
 
-        Point3d rC;
-        Matrix3x3 rR;
-        Matrix3x3 riR;
-        Matrix3x3 rK;
-        Matrix3x3 riK;
-        Matrix3x3 riP;
+        Vec3 rC;
+        Mat3 rR;
+        Mat3 riR;
+        Mat3 rK;
+        Mat3 riK;
+        Mat3 riP;
         _mp.decomposeProjectionMatrix(rC, rR, riR, rK, riK, riP, rP);
 
-        _mp.getPixelFor3DPoint(&tcMidDepthPoint, ((riP * referencePoint) * midDepth) + rC, tP);
+        _mp.getPixelFor3DPoint(&tcMidDepthPoint, ((riP * referencePoint.homogeneous()) * midDepth) + rC, tP);
 
         double zmin;
         double zmax;
 
         getRcTcDepthRangeFromSfM(tc, zmin, zmax);
 
-        Point2d tarpix1;
-        Point2d tarpix2;
+        Vec2 tarpix1;
+        Vec2 tarpix2;
 
-        _mp.getPixelFor3DPoint(&tarpix1, ((riP * referencePoint) * zmin) + rC, tP);
-        _mp.getPixelFor3DPoint(&tarpix2, ((riP * referencePoint) * zmax) + rC, tP);
+        _mp.getPixelFor3DPoint(&tarpix1, ((riP * referencePoint.homogeneous()) * zmin) + rC, tP);
+        _mp.getPixelFor3DPoint(&tarpix2, ((riP * referencePoint.homogeneous()) * zmax) + rC, tP);
 
         get2dLineImageIntersection(&tcFromPoint, &tcToPoint, tarpix1, tarpix2, _mp, tc);
     }
 
-    const int nbSegmentPoints = static_cast<int>((tcToPoint - tcFromPoint).size());
+    const int nbSegmentPoints = static_cast<int>((tcToPoint - tcFromPoint).norm());
     const int nbSegmentPointsAtSgmScale = nbSegmentPoints / _sgmParams.scale;
-    const Point2d pixelVect = (tcToPoint - tcFromPoint).normalize() * std::max(1.0, double(_sgmParams.scale));
+    const Vec2 pixelVect = unitVector(tcToPoint - tcFromPoint) * std::max(1.0, double(_sgmParams.scale));
 
     // compute the epilolar segment depth direction
     int depthDirection = 1;
     {
-        Point3d p;
+        Vec3 p;
 
         // triangulate middle depth point
         if (!triangulateMatch(p, referencePoint, tcMidDepthPoint, _tile.rc, tc, _mp))
@@ -487,20 +488,20 @@ void SgmDepthList::computeRcTcDepths(int tc, float midDepth, std::vector<float>&
 
     out_depths.reserve(nbSegmentPointsAtSgmScale);
 
-    const Point3d refVect = _mp.iCamArr[_tile.rc] * referencePoint;
+    const Vec3 refVect = _mp.iCamArr[_tile.rc] * referencePoint.homogeneous();
     float previousDepth = -1.0f;
 
     // compute depths for all pixels from one side of the epipolar segment to the other
     for (int i = 0; i < nbSegmentPointsAtSgmScale; ++i)
     {
-        const Point2d tcPoint = ((depthDirection > 0) ? tcFromPoint : tcToPoint) + (pixelVect * double(i) * double(depthDirection));
+        const Vec2 tcPoint = ((depthDirection > 0) ? tcFromPoint : tcToPoint) + (pixelVect * double(i) * double(depthDirection));
 
         // check if the epipolar segment point is in T camera
         // note: get2dLineImageIntersection can give points slightly out of the picture
         if (!_mp.isPixelInImage(tcPoint, tc))
             continue;
 
-        const Point3d tarVect = _mp.iCamArr[tc] * tcPoint;
+        const Vec3 tarVect = _mp.iCamArr[tc] * tcPoint.homogeneous();
         const float refTarVectAngle = angleBetwV1andV2(refVect, tarVect);
 
         // if vects are near parallel then this results to strange angles
@@ -509,7 +510,7 @@ void SgmDepthList::computeRcTcDepths(int tc, float midDepth, std::vector<float>&
             continue;
 
         // epipolar segment point related 3d point
-        Point3d p;
+        Vec3 p;
 
         // triangulate principal point from rc with tcPoint
         if (!triangulateMatch(p, referencePoint, tcPoint, _tile.rc, tc, _mp))
@@ -554,14 +555,14 @@ void SgmDepthList::computePixelSizeDepths(float minObsDepth, float midObsDepth, 
 
     OrientedPoint rcplane;
     rcplane.p = _mp.CArr[_tile.rc];
-    rcplane.n = _mp.iRArr[_tile.rc] * Point3d(0.0, 0.0, 1.0);
-    rcplane.n = rcplane.n.normalize();
+    rcplane.n = _mp.iRArr[_tile.rc] * Vec3(0.0, 0.0, 1.0);
+    rcplane.n = rcplane.n.normalized();
 
     int ndepthsMidMax = 0;
     float maxdepth = midObsDepth;
     while ((maxdepth < maxObsDepth) && (ndepthsMidMax < maxDepthsHalf))
     {
-        Point3d p = rcplane.p + rcplane.n * maxdepth;
+        Vec3 p = rcplane.p + rcplane.n * maxdepth;
         float pixSize = _mp.getCamPixelSize(p, _tile.rc, d);
         maxdepth += pixSize;
         ndepthsMidMax++;
@@ -571,7 +572,7 @@ void SgmDepthList::computePixelSizeDepths(float minObsDepth, float midObsDepth, 
     float mindepth = midObsDepth;
     while ((mindepth > minObsDepth) && (ndepthsMidMin < maxDepthsHalf * 2 - ndepthsMidMax))
     {
-        Point3d p = rcplane.p + rcplane.n * mindepth;
+        Vec3 p = rcplane.p + rcplane.n * mindepth;
         float pixSize = _mp.getCamPixelSize(p, _tile.rc, d);
         mindepth -= pixSize;
         ndepthsMidMin++;
@@ -583,7 +584,7 @@ void SgmDepthList::computePixelSizeDepths(float minObsDepth, float midObsDepth, 
     float pixSize = 1.0f;
     while ((depth < maxdepth) && (pixSize > 0.0f) && (ndepths < 2 * maxDepthsHalf))
     {
-        Point3d p = rcplane.p + rcplane.n * depth;
+        Vec3 p = rcplane.p + rcplane.n * depth;
         pixSize = _mp.getCamPixelSize(p, _tile.rc, d);
         depth += pixSize;
         ndepths++;
@@ -598,7 +599,7 @@ void SgmDepthList::computePixelSizeDepths(float minObsDepth, float midObsDepth, 
     while ((depth < maxdepth) && (pixSize > 0.0f) && (ndepths < 2 * maxDepthsHalf))
     {
         out_depths.push_back(depth);
-        Point3d p = rcplane.p + rcplane.n * depth;
+        Vec3 p = rcplane.p + rcplane.n * depth;
         pixSize = _mp.getCamPixelSize(p, _tile.rc, d);
         depth += pixSize;
         ndepths++;

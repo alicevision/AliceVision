@@ -11,7 +11,7 @@
 #include <aliceVision/sfmData/SfMData.hpp>
 #include <aliceVision/mvsData/geometry.hpp>
 #include <aliceVision/mvsData/Pixel.hpp>
-#include <aliceVision/mvsData/Point2d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/Stat3d.hpp>
 #include <aliceVision/mvsUtils/common.hpp>
 #include <aliceVision/mvsUtils/fileIO.hpp>
@@ -66,7 +66,7 @@ Fuser::~Fuser() {}
 bool Fuser::updateInSurr(float pixToleranceFactor,
                          int pixSizeBall,
                          int pixSizeBallWSP,
-                         Point3d& p,
+                         Vec3& p,
                          int rc,
                          int tc,
                          StaticVector<int>* numOfPtsMap,
@@ -88,7 +88,7 @@ bool Fuser::updateInSurr(float pixToleranceFactor,
     cell.x /= scale;
     cell.y /= scale;
 
-    float pixDepth = (_mp.CArr[rc] - p).size();
+    float pixDepth = (_mp.CArr[rc] - p).norm();
 
     int d = pixSizeBall;
 
@@ -108,8 +108,8 @@ bool Fuser::updateInSurr(float pixToleranceFactor,
         {
             // printf("%i %i %i %i %i %i %i %i\n",ncell.x,ncell.y,w,h,w*h,depthMap->size(),cam,scale);
             const float depth = depthMap(ncell.y, ncell.x);
-            // Point3d p1 = _mp.CArr[rc] +
-            // (_mp.iCamArr[rc]*Point2d((float)ncell.x*(float)scale,(float)ncell.y*(float)scale)).normalize()*depth;
+            // Vec3 p1 = _mp.CArr[rc] +
+            // (_mp.iCamArr[rc]*Vec2((float)ncell.x*(float)scale,(float)ncell.y*(float)scale)).normalize()*depth;
             // if ( (p1-p).size() < pixSize ) {
             if (fabs(pixDepth - depth) < pixSize)
             {
@@ -191,7 +191,7 @@ bool Fuser::filterGroupsRC(int rc, float pixToleranceFactor, int pixSizeBall, in
 
                     if (depth > 0.0f)
                     {
-                        Point3d p = _mp.CArr[tc] + (_mp.iCamArr[tc] * Point2d((float)x, (float)y)).normalize() * depth;
+                        Vec3 p = _mp.CArr[tc] + (_mp.iCamArr[tc] * Vec2((float)x, (float)y).homogeneous()).normalized() * depth;
                         updateInSurr(pixToleranceFactor, pixSizeBall, pixSizeBallWSP, p, rc, tc, numOfPtsMap, depthMap, simMap, 1);
                     }
                 }
@@ -292,7 +292,7 @@ bool Fuser::filterDepthMapsRC(int rc, int minNumOfModals, int minNumOfModalsWSP2
     return true;
 }
 
-float Fuser::computeAveragePixelSizeInHexahedron(Point3d* hexah, int step, int scale)
+float Fuser::computeAveragePixelSizeInHexahedron(Vec3* hexah, int step, int scale)
 {
     const int scaleuse = std::max(1, scale);
 
@@ -323,8 +323,8 @@ float Fuser::computeAveragePixelSizeInHexahedron(Point3d* hexah, int step, int s
                 {
                     if (j % step == 0)
                     {
-                        Point3d p =
-                          _mp.CArr[rc] + (_mp.iCamArr[rc] * Point2d((float)x * (float)scaleuse, (float)y * (float)scaleuse)).normalize() * depth;
+                        Vec3 p = _mp.CArr[rc] +
+                                 (_mp.iCamArr[rc] * Vec2((float)x * (float)scaleuse, (float)y * (float)scaleuse).homogeneous()).normalized() * depth;
                         if (mvsUtils::isPointInHexahedron(p, hexah))
                         {
                             float v = _mp.getCamPixelSize(p, rc);
@@ -351,7 +351,7 @@ float Fuser::computeAveragePixelSizeInHexahedron(Point3d* hexah, int step, int s
     // return minv;
 }
 
-float Fuser::computeAveragePixelSizeInHexahedron(Point3d* hexah, const sfmData::SfMData& sfmData)
+float Fuser::computeAveragePixelSizeInHexahedron(Vec3* hexah, const sfmData::SfMData& sfmData)
 {
     float av = 0.0f;
     float nav = 0.0f;
@@ -360,7 +360,7 @@ float Fuser::computeAveragePixelSizeInHexahedron(Point3d* hexah, const sfmData::
     for (const auto& landmarkPair : sfmData.getLandmarks())
     {
         const sfmData::Landmark& landmark = landmarkPair.second;
-        const Point3d p(landmark.getX()(0), landmark.getX()(1), landmark.getX()(2));
+        const Vec3 p(landmark.getX()(0), landmark.getX()(1), landmark.getX()(2));
 
         for (const auto& observationPair : landmark.getObservations())
         {
@@ -386,7 +386,7 @@ float Fuser::computeAveragePixelSizeInHexahedron(Point3d* hexah, const sfmData::
  *@param[out] hexah: table of 8 values
  *@param[out] minPixSize
  */
-void Fuser::divideSpaceFromDepthMaps(Point3d* hexah, float& minPixSize)
+void Fuser::divideSpaceFromDepthMaps(Vec3* hexah, float& minPixSize)
 {
     ALICEVISION_LOG_INFO("Estimate space from depth maps.");
     int scale = 0;
@@ -411,7 +411,7 @@ void Fuser::divideSpaceFromDepthMaps(Point3d* hexah, float& minPixSize)
             float depth = depthMap(i);
             if (depth > 0.0f)
             {
-                Point3d p = _mp.CArr[rc] + (_mp.iCamArr[rc] * Point2d((float)x, (float)y)).normalize() * depth;
+                Vec3 p = _mp.CArr[rc] + (_mp.iCamArr[rc] * Vec2((float)x, (float)y).homogeneous()).normalized() * depth;
                 float pixSize = _mp.getCamPixelSize(p, rc);
                 minPixSize = std::min(minPixSize, pixSize);
                 s3d.update(&p);
@@ -421,7 +421,7 @@ void Fuser::divideSpaceFromDepthMaps(Point3d* hexah, float& minPixSize)
     }
     // mvsUtils::finishEstimate();
 
-    Point3d v1, v2, v3, cg;
+    Vec3 v1, v2, v3, cg;
     float d1, d2, d3;
     s3d.getEigenVectorsDesc(cg, v1, v2, v3, d1, d2, d3);
 
@@ -449,7 +449,7 @@ void Fuser::divideSpaceFromDepthMaps(Point3d* hexah, float& minPixSize)
             float depth = depthMap(i);
             if (depth > 0.0f)
             {
-                Point3d p = _mp.CArr[rc] + (_mp.iCamArr[rc] * Point2d((float)x, (float)y)).normalize() * depth;
+                Vec3 p = _mp.CArr[rc] + (_mp.iCamArr[rc] * Vec2((float)x, (float)y).homogeneous()).normalized() * depth;
                 float d1 = orientedPointPlaneDistance(p, cg, v1);
                 float d2 = orientedPointPlaneDistance(p, cg, v2);
                 float d3 = orientedPointPlaneDistance(p, cg, v3);
@@ -541,7 +541,7 @@ bool checkLandmarkMinObservationAngle(const sfmData::SfMData& sfmData, const sfm
     return false;
 }
 
-void Fuser::divideSpaceFromSfM(const sfmData::SfMData& sfmData, Point3d* hexah, std::size_t minObservations, float minObservationAngle) const
+void Fuser::divideSpaceFromSfM(const sfmData::SfMData& sfmData, Vec3* hexah, std::size_t minObservations, float minObservationAngle) const
 {
     ALICEVISION_LOG_INFO("Estimate space from SfM.");
 
@@ -602,14 +602,14 @@ void Fuser::divideSpaceFromSfM(const sfmData::SfMData& sfmData, Point3d* hexah, 
     yMax += yMargin;
     zMax += zMargin;
 
-    hexah[0] = Point3d(xMax, yMax, zMax);
-    hexah[1] = Point3d(xMin, yMax, zMax);
-    hexah[2] = Point3d(xMin, yMin, zMax);
-    hexah[3] = Point3d(xMax, yMin, zMax);
-    hexah[4] = Point3d(xMax, yMax, zMin);
-    hexah[5] = Point3d(xMin, yMax, zMin);
-    hexah[6] = Point3d(xMin, yMin, zMin);
-    hexah[7] = Point3d(xMax, yMin, zMin);
+    hexah[0] = Vec3(xMax, yMax, zMax);
+    hexah[1] = Vec3(xMin, yMax, zMax);
+    hexah[2] = Vec3(xMin, yMin, zMax);
+    hexah[3] = Vec3(xMax, yMin, zMax);
+    hexah[4] = Vec3(xMax, yMax, zMin);
+    hexah[5] = Vec3(xMin, yMax, zMin);
+    hexah[6] = Vec3(xMin, yMin, zMin);
+    hexah[7] = Vec3(xMax, yMin, zMin);
 
     const double volume = mvsUtils::computeHexahedronVolume(hexah);
 

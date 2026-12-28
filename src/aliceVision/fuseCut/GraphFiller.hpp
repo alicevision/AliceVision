@@ -47,7 +47,7 @@ private:
 
 private:
     const Tetrahedralization & _tetrahedralization;
-    const std::vector<Point3d> & _verticesCoords;
+    const std::vector<Vec3> & _verticesCoords;
     const std::vector<GC_vertexInfo> & _verticesAttr;
     const std::vector<int> & _camsVertexes;
 

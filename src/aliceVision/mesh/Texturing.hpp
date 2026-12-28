@@ -8,8 +8,7 @@
 
 #include <aliceVision/image/io.hpp>
 #include <aliceVision/image/io.hpp>
-#include <aliceVision/mvsData/Point2d.hpp>
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/StaticVector.hpp>
 #include <aliceVision/mvsData/Voxel.hpp>
 #include <aliceVision/mvsUtils/ImagesCache.hpp>

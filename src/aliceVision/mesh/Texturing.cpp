@@ -140,31 +140,31 @@ std::istream& operator>>(std::istream& in, EBumpMappingType& bumpMappingType)
  *  coordinates of this pixel relative to \p triangle
  * @return
  */
-bool isPixelInTriangle(const Point2d* triangle, const Pixel& pixel, Point2d& barycentricCoords, double margin = 0.5)
+bool isPixelInTriangle(const Vec2* triangle, const Pixel& pixel, Vec2& barycentricCoords, double margin = 0.5)
 {
     // get pixel center
     GEO::vec2 p(pixel.x + 0.5, pixel.y + 0.5);
-    GEO::vec2 V0(triangle[0].x, triangle[0].y);
-    GEO::vec2 V1(triangle[1].x, triangle[1].y);
-    GEO::vec2 V2(triangle[2].x, triangle[2].y);
+    GEO::vec2 V0(triangle[0].x(), triangle[0].y());
+    GEO::vec2 V1(triangle[1].x(), triangle[1].y());
+    GEO::vec2 V2(triangle[2].x(), triangle[2].y());
     GEO::vec2 closestPoint;
     double l1, l2, l3;
     double dist = GEO::Geom::point_triangle_squared_distance<GEO::vec2>(p, V0, V1, V2, closestPoint, l1, l2, l3);
     // fill barycentric coordinates as expected by other internal methods
-    barycentricCoords.x = l3;
-    barycentricCoords.y = l2;
+    barycentricCoords.x() = l3;
+    barycentricCoords.y() = l2;
     // tolerance threshold of 1/2 pixel for pixels on the edges of the triangle
     return dist < margin + std::numeric_limits<double>::epsilon();
 }
 
-Point2d barycentricToCartesian(const Point2d* triangle, const Point2d& coords)
+Vec2 barycentricToCartesian(const Vec2* triangle, const Vec2& coords)
 {
-    return triangle[0] + (triangle[2] - triangle[0]) * coords.x + (triangle[1] - triangle[0]) * coords.y;
+    return triangle[0] + (triangle[2] - triangle[0]) * coords.x() + (triangle[1] - triangle[0]) * coords.y();
 }
 
-Point3d barycentricToCartesian(const Point3d* triangle, const Point2d& coords)
+Vec3 barycentricToCartesian(const Vec3* triangle, const Vec2& coords)
 {
-    return triangle[0] + (triangle[2] - triangle[0]) * coords.x + (triangle[1] - triangle[0]) * coords.y;
+    return triangle[0] + (triangle[2] - triangle[0]) * coords.x() + (triangle[1] - triangle[0]) * coords.y();
 }
 
 inline GEO::vec3 mesh_facet_interpolate_normal_at_point(const GEO::Mesh& mesh, GEO::index_t f, const GEO::vec3& p)
@@ -190,19 +190,19 @@ inline GEO::vec3 mesh_facet_interpolate_normal_at_point(const GEO::Mesh& mesh, G
     return GEO::normalize(n);
 }
 
-inline GEO::vec3 mesh_facet_interpolate_normal_at_point(const StaticVector<Point3d>& ptsNormals, const Mesh& mesh, GEO::index_t f, const GEO::vec3& p)
+inline GEO::vec3 mesh_facet_interpolate_normal_at_point(const StaticVector<Vec3>& ptsNormals, const Mesh& mesh, GEO::index_t f, const GEO::vec3& p)
 {
     const GEO::index_t v0 = (mesh.tris)[f].v[0];
     const GEO::index_t v1 = (mesh.tris)[f].v[1];
     const GEO::index_t v2 = (mesh.tris)[f].v[2];
 
-    const GEO::vec3 p0((mesh.pts)[v0].x, (mesh.pts)[v0].y, (mesh.pts)[v0].z);
-    const GEO::vec3 p1((mesh.pts)[v1].x, (mesh.pts)[v1].y, (mesh.pts)[v1].z);
-    const GEO::vec3 p2((mesh.pts)[v2].x, (mesh.pts)[v2].y, (mesh.pts)[v2].z);
+    const GEO::vec3 p0((mesh.pts)[v0].x(), (mesh.pts)[v0].y(), (mesh.pts)[v0].z());
+    const GEO::vec3 p1((mesh.pts)[v1].x(), (mesh.pts)[v1].y(), (mesh.pts)[v1].z());
+    const GEO::vec3 p2((mesh.pts)[v2].x(), (mesh.pts)[v2].y(), (mesh.pts)[v2].z());
 
-    const GEO::vec3 n0(ptsNormals[v0].x, ptsNormals[v0].y, ptsNormals[v0].z);
-    const GEO::vec3 n1(ptsNormals[v1].x, ptsNormals[v1].y, ptsNormals[v1].z);
-    const GEO::vec3 n2(ptsNormals[v2].x, ptsNormals[v2].y, ptsNormals[v2].z);
+    const GEO::vec3 n0(ptsNormals[v0].x(), ptsNormals[v0].y(), ptsNormals[v0].z());
+    const GEO::vec3 n1(ptsNormals[v1].x(), ptsNormals[v1].y(), ptsNormals[v1].z());
+    const GEO::vec3 n2(ptsNormals[v2].x(), ptsNormals[v2].y(), ptsNormals[v2].z());
 
     GEO::vec3 barycCoords;
     GEO::vec3 closestPoint;
@@ -229,18 +229,18 @@ inline Eigen::Matrix<T, DIM, 1> toEigen(const GEO::vecng<DIM, T>& v)
  * @param[in] triPts: UV Coordinates
  * @return Rotation matrix to convert from world space coordinates in the triangle space
  */
-inline Eigen::Matrix3d computeTriangleTransform(const Mesh& mesh, int f, const Point2d* triPts)
+inline Eigen::Matrix3d computeTriangleTransform(const Mesh& mesh, int f, const Vec2* triPts)
 {
-    const Eigen::Vector3d p0 = toEigen((mesh.pts)[(mesh.tris)[f].v[0]]);
-    const Eigen::Vector3d p1 = toEigen((mesh.pts)[(mesh.tris)[f].v[1]]);
-    const Eigen::Vector3d p2 = toEigen((mesh.pts)[(mesh.tris)[f].v[2]]);
+    const Eigen::Vector3d p0 = mesh.pts[mesh.tris[f].v[0]];
+    const Eigen::Vector3d p1 = mesh.pts[mesh.tris[f].v[1]];
+    const Eigen::Vector3d p2 = mesh.pts[mesh.tris[f].v[2]];
 
     const Eigen::Vector3d tX = (p1 - p0).normalized();                        // edge0 => local triangle X-axis
     const Eigen::Vector3d N = tX.cross((p2 - p0).normalized()).normalized();  // cross(edge0, edge1) => Z-axis
 
     // Correct triangle X-axis to be align with X-axis in the texture
-    const GEO::vec2 t0 = GEO::vec2(triPts[0].m);
-    const GEO::vec2 t1 = GEO::vec2(triPts[1].m);
+    const GEO::vec2 t0 = GEO::vec2(triPts[0].data());
+    const GEO::vec2 t1 = GEO::vec2(triPts[1].data());
     const GEO::vec2 tV = GEO::normalize(t1 - t0);
     const GEO::vec2 origNormal(1.0, 0.0);  // X-axis in the texture
     const double tAngle = GEO::Geom::angle(tV, origNormal);
@@ -317,8 +317,8 @@ void Texturing::generateUVsBasicMethod(mvsUtils::MultiViewParams& mp)
 
             std::map<int, int> uvCache;
 
-            Point2d sourceLU(chart.sourceLU.x, chart.sourceLU.y);
-            Point2d targetLU(chart.targetLU.x, chart.targetLU.y);
+            Vec2 sourceLU(chart.sourceLU.x, chart.sourceLU.y);
+            Vec2 targetLU(chart.targetLU.x, chart.targetLU.y);
 
             // for each triangle in this chart
             for (size_t i = 0; i < chart.triangleIDs.size(); ++i)
@@ -339,31 +339,31 @@ void Texturing::generateUVsBasicMethod(mvsUtils::MultiViewParams& mp)
                     // if uv coords for this point had not been computed in this chart yet
                     if (uvCacheIt == uvCache.end())
                     {
-                        const Point3d& p = mesh->pts[pointId];
-                        Point2d uvPix;
+                        const Vec3& p = mesh->pts[pointId];
+                        Vec2 uvPix = Vec2::Zero();
 
-                        Point2d pix;
+                        Vec2 pix;
                         mp.getPixelFor3DPoint(&pix, p, chart.refCameraID);
                         if (mp.isPixelInImage(pix, chart.refCameraID))
                         {
                             // compute the final pixel coordinates
                             // get pixel offset in reference camera space with applied downscale
-                            Point2d dp = (pix - sourceLU) * chart.downscale;
+                            Vec2 dp = (pix - sourceLU) * chart.downscale;
                             // add this offset to targetLU to get final pixel coordinates + normalize
                             uvPix = (targetLU + dp) / (float)mua.textureSide();
-                            uvPix.y = 1.0 - uvPix.y;
+                            uvPix.y() = 1.0 - uvPix.y();
 
                             // sanity check: discard invalid UVs
-                            if (uvPix.x < 0 || uvPix.x > 1.0 || uvPix.y < 0 || uvPix.y > 1.0)
+                            if (uvPix.x() < 0 || uvPix.x() > 1.0 || uvPix.y() < 0 || uvPix.y() > 1.0)
                             {
-                                ALICEVISION_LOG_WARNING("Discarding invalid UV: " + std::to_string(uvPix.x) + ", " + std::to_string(uvPix.y));
-                                uvPix = Point2d();
+                                ALICEVISION_LOG_WARNING("Discarding invalid UV: " + std::to_string(uvPix.x()) + ", " + std::to_string(uvPix.y()));
+                                uvPix = Vec2::Zero();
                             }
 
                             if (texParams.useUDIM)
                             {
-                                uvPix.x += atlasId % 10;
-                                uvPix.y += atlasId / 10;
+                                uvPix.x() += atlasId % 10;
+                                uvPix.y() += atlasId / 10;
                             }
                         }
                         mesh->uvCoords.push_back(uvPix);
@@ -555,8 +555,8 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
             assert(!selectedTriCams.empty());
 
             // Select the N best views for texturing
-            Point3d triangleNormal;
-            Point3d triangleCenter;
+            Vec3 triangleNormal = Vec3::Zero();
+            Vec3 triangleCenter = Vec3::Zero();
             if (texParams.angleHardThreshold != 0.0)
             {
                 triangleNormal = mesh->computeTriangleNormal(triangleID);
@@ -573,7 +573,7 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
 
                 if (texParams.angleHardThreshold != 0.0)
                 {
-                    const Point3d vecPointToCam = (mp.CArr[camId] - triangleCenter).normalize();
+                    const Vec3 vecPointToCam = unitVector(mp.CArr[camId] - triangleCenter);
                     const double angle = angleBetwV1andV2(triangleNormal, vecPointToCam);
                     if (angle > texParams.angleHardThreshold)
                         continue;
@@ -680,21 +680,23 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
                     const unsigned int triangleId = std::get<0>(trianglesId[ti]);
                     const float triangleScore = texParams.useScore ? std::get<1>(trianglesId[ti]) : 1.0f;
                     // retrieve triangle 3D and UV coordinates
-                    Point2d triPixs[3];
-                    Point3d triPts[3];
+                    Vec2 triPixs[3];
+                    Vec3 triPts[3];
                     auto& triangleUvIds = mesh->trisUvIds[triangleId];
                     // compute the Bottom-Left minima of the current UDIM for [0,1] range remapping
-                    Point2d udimBL;
-                    StaticVector<Point2d>& uvCoords = mesh->uvCoords;
-                    udimBL.x = std::floor(std::min({uvCoords[triangleUvIds[0]].x, uvCoords[triangleUvIds[1]].x, uvCoords[triangleUvIds[2]].x}));
-                    udimBL.y = std::floor(std::min({uvCoords[triangleUvIds[0]].y, uvCoords[triangleUvIds[1]].y, uvCoords[triangleUvIds[2]].y}));
+                    Vec2 udimBL;
+                    StaticVector<Vec2>& uvCoords = mesh->uvCoords;
+                    udimBL.x() =
+                      std::floor(std::min({uvCoords[triangleUvIds[0]].x(), uvCoords[triangleUvIds[1]].x(), uvCoords[triangleUvIds[2]].x()}));
+                    udimBL.y() =
+                      std::floor(std::min({uvCoords[triangleUvIds[0]].y(), uvCoords[triangleUvIds[1]].y(), uvCoords[triangleUvIds[2]].y()}));
 
                     for (int k = 0; k < 3; ++k)
                     {
                         const int pointIndex = mesh->tris[triangleId].v[k];
                         triPts[k] = mesh->pts[pointIndex];  // 3D coordinates
                         const int uvPointIndex = triangleUvIds.m[k];
-                        Point2d uv = uvCoords[uvPointIndex];
+                        Vec2 uv = uvCoords[uvPointIndex];
                         // UDIM: remap coordinates between [0,1]
                         uv = uv - udimBL;
 
@@ -705,10 +707,10 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
                     // min values: floor(value)
                     // max values: ceil(value)
                     Pixel LU, RD;
-                    LU.x = static_cast<int>(std::floor(std::min({triPixs[0].x, triPixs[1].x, triPixs[2].x})));
-                    LU.y = static_cast<int>(std::floor(std::min({triPixs[0].y, triPixs[1].y, triPixs[2].y})));
-                    RD.x = static_cast<int>(std::ceil(std::max({triPixs[0].x, triPixs[1].x, triPixs[2].x})));
-                    RD.y = static_cast<int>(std::ceil(std::max({triPixs[0].y, triPixs[1].y, triPixs[2].y})));
+                    LU.x = static_cast<int>(std::floor(std::min({triPixs[0].x(), triPixs[1].x(), triPixs[2].x()})));
+                    LU.y = static_cast<int>(std::floor(std::min({triPixs[0].y(), triPixs[1].y(), triPixs[2].y()})));
+                    RD.x = static_cast<int>(std::ceil(std::max({triPixs[0].x(), triPixs[1].x(), triPixs[2].x()})));
+                    RD.y = static_cast<int>(std::ceil(std::max({triPixs[0].y(), triPixs[1].y(), triPixs[2].y()})));
 
                     // sanity check: clamp values to [0; textureSide]
                     int texSide = static_cast<int>(texParams.textureSide);
@@ -723,7 +725,7 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
                         for (int x = LU.x; x < RD.x; ++x)
                         {
                             Pixel pix(x, y);  // top-left corner of the pixel
-                            Point2d barycCoords;
+                            Vec2 barycCoords;
 
                             // test if the pixel is inside triangle
                             // and retrieve its barycentric coordinates
@@ -737,16 +739,16 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
                             // 1D pixel index
                             unsigned int xyoffset = y_ * texParams.textureSide + x;
                             // get 3D coordinates
-                            Point3d pt3d = barycentricToCartesian(triPts, barycCoords);
+                            Vec3 pt3d = barycentricToCartesian(triPts, barycCoords);
                             // get 2D coordinates in source image
-                            Point2d pixRC;
+                            Vec2 pixRC;
                             mp.getPixelFor3DPoint(&pixRC, pt3d, camId);
                             // exclude out of bounds pixels
                             if (!mp.isPixelInImage(pixRC, camId))
                                 continue;
 
                             // If the color is pure zero (ie. no contributions), we consider it as an invalid pixel.
-                            if (getInterpolateColor(camImg, pixRC.y, pixRC.x) == image::RGBfColor(0.f, 0.f, 0.f))
+                            if (getInterpolateColor(camImg, pixRC.y(), pixRC.x()) == image::RGBfColor(0.f, 0.f, 0.f))
                                 continue;
 
                             // Fill the accumulated pyramid for this pixel
@@ -758,9 +760,9 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
                                 AccuImage& accuImage = accuPyramid.pyramid[bandContrib];
 
                                 // fill the accumulated color map for this pixel
-                                const auto pixDownscaled = pixRC / downscaleCoef;
+                                const Vec2 pixDownscaled = pixRC / downscaleCoef;
                                 accuImage.img(xyoffset) +=
-                                  getInterpolateColor(pyramidL[bandContrib], pixDownscaled.y, pixDownscaled.x) * triangleScore;
+                                  getInterpolateColor(pyramidL[bandContrib], pixDownscaled.y(), pixDownscaled.x()) * triangleScore;
                                 accuImage.imgCount[xyoffset] += triangleScore;
                             }
                         }
@@ -877,17 +879,17 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
                 int triangleId = _atlases[atlasID][i];
 
                 // Retrieve triangle 3D and UV coordinates
-                Point2d triPixs[3];
-                Point3d triPts[3];
+                Vec2 triPixs[3];
+                Vec3 triPts[3];
                 auto& triangleUvIds = mesh->trisUvIds[triangleId];
 
                 // Retrieve triangle normal
 
                 // Compute the Bottom-Left minima of the current UDIM for [0,1] range remapping
-                Point2d udimBL;
-                StaticVector<Point2d>& uvCoords = mesh->uvCoords;
-                udimBL.x = std::floor(std::min({uvCoords[triangleUvIds[0]].x, uvCoords[triangleUvIds[1]].x, uvCoords[triangleUvIds[2]].x}));
-                udimBL.y = std::floor(std::min({uvCoords[triangleUvIds[0]].y, uvCoords[triangleUvIds[1]].y, uvCoords[triangleUvIds[2]].y}));
+                Vec2 udimBL;
+                StaticVector<Vec2>& uvCoords = mesh->uvCoords;
+                udimBL.x() = std::floor(std::min({uvCoords[triangleUvIds[0]].x(), uvCoords[triangleUvIds[1]].x(), uvCoords[triangleUvIds[2]].x()}));
+                udimBL.y() = std::floor(std::min({uvCoords[triangleUvIds[0]].y(), uvCoords[triangleUvIds[1]].y(), uvCoords[triangleUvIds[2]].y()}));
 
                 for (int k = 0; k < 3; k++)
                 {
@@ -895,7 +897,7 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
                     triPts[k] = (mesh->pts)[pointIndex];  // 3D coordinates
                     const int uvPointIndex = triangleUvIds.m[k];
 
-                    Point2d uv = uvCoords[uvPointIndex];
+                    Vec2 uv = uvCoords[uvPointIndex];
                     // UDIM: remap coordinates between [0,1]
                     uv = uv - udimBL;
 
@@ -906,10 +908,10 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
                 // min values: floor(value)
                 // max values: ceil(value)
                 Pixel LU, RD;
-                LU.x = static_cast<int>(std::floor(std::min({triPixs[0].x, triPixs[1].x, triPixs[2].x})));
-                LU.y = static_cast<int>(std::floor(std::min({triPixs[0].y, triPixs[1].y, triPixs[2].y})));
-                RD.x = static_cast<int>(std::ceil(std::max({triPixs[0].x, triPixs[1].x, triPixs[2].x})));
-                RD.y = static_cast<int>(std::ceil(std::max({triPixs[0].y, triPixs[1].y, triPixs[2].y})));
+                LU.x = static_cast<int>(std::floor(std::min({triPixs[0].x(), triPixs[1].x(), triPixs[2].x()})));
+                LU.y = static_cast<int>(std::floor(std::min({triPixs[0].y(), triPixs[1].y(), triPixs[2].y()})));
+                RD.x = static_cast<int>(std::ceil(std::max({triPixs[0].x(), triPixs[1].x(), triPixs[2].x()})));
+                RD.y = static_cast<int>(std::ceil(std::max({triPixs[0].y(), triPixs[1].y(), triPixs[2].y()})));
 
                 // sanity check: clamp values to [0; textureSide]
                 int texSide = static_cast<int>(texParams.textureSide);
@@ -926,7 +928,7 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
                     for (int x = LU.x; x < RD.x; ++x)
                     {
                         Pixel pix(x, y);  // top-left corner of the pixel
-                        Point2d barycCoords;
+                        Vec2 barycCoords;
 
                         // test if the pixel is inside triangle
                         // and retrieve its barycentric coordinates
@@ -943,7 +945,7 @@ void Texturing::generateTexturesSubSet(const mvsUtils::MultiViewParams& mp,
 
                         /*
                         // get 3D coordinates
-                        const Point3d pt3d = barycentricToCartesian(triPts, barycCoords);
+                        const Vec3 pt3d = barycentricToCartesian(triPts, barycCoords);
                         const GEO::vec3 q(pt3d.x, pt3d.y, pt3d.z);
 
                         // Texel normal (weighted normal from the 3 vertices normals), instead of face normal for better
@@ -1423,16 +1425,16 @@ void Texturing::saveAs(const fs::path& dir, const std::string& basename, EFileTy
         {
             const int vertexId = p.first.first;
 
-            aimesh->mVertices[index].x = mesh->pts[vertexId].x;
-            aimesh->mVertices[index].y = -mesh->pts[vertexId].y;
-            aimesh->mVertices[index].z = -mesh->pts[vertexId].z;
+            aimesh->mVertices[index].x = mesh->pts[vertexId].x();
+            aimesh->mVertices[index].y = -mesh->pts[vertexId].y();
+            aimesh->mVertices[index].z = -mesh->pts[vertexId].z();
 
             if (hasUVs())
             {
                 const int uvId = p.first.second;
 
-                aimesh->mTextureCoords[0][index].x = mesh->uvCoords[uvId].x;
-                aimesh->mTextureCoords[0][index].y = mesh->uvCoords[uvId].y;
+                aimesh->mTextureCoords[0][index].x = mesh->uvCoords[uvId].x();
+                aimesh->mTextureCoords[0][index].y = mesh->uvCoords[uvId].y();
                 aimesh->mTextureCoords[0][index].z = 0.0;
             }
 
@@ -1526,21 +1528,21 @@ void Texturing::_generateNormalAndHeightMaps(const mvsUtils::MultiViewParams& mp
     for (int ti = 0; ti < triangles.size(); ++ti)
     {
         const unsigned int triangleId = triangles[ti];
-        //  const Point3d __triangleNormal_ = me->computeTriangleNormal(triangleId).normalize();
+        //  const Vec3 __triangleNormal_ = me->computeTriangleNormal(triangleId).normalize();
         //  const GEO::vec3 __triangleNormal(__triangleNormal_.x, __triangleNormal_.y, __triangleNormal_.z);
         const double minEdgeLength = mesh->computeTriangleMinEdgeLength(triangleId);
         // const GEO::vec3 scaledTriangleNormal = triangleNormal * minEdgeLength;
 
         // retrieve triangle 3D and UV coordinates
-        Point2d triPixs[3];
-        Point3d triPts[3];
+        Vec2 triPixs[3];
+        Vec3 triPts[3];
         auto& triangleUvIds = mesh->trisUvIds[triangleId];
 
         // compute the Bottom-Left minima of the current UDIM for [0,1] range remapping
-        Point2d udimBL;
-        StaticVector<Point2d>& uvCoords = mesh->uvCoords;
-        udimBL.x = std::floor(std::min({uvCoords[triangleUvIds[0]].x, uvCoords[triangleUvIds[1]].x, uvCoords[triangleUvIds[2]].x}));
-        udimBL.y = std::floor(std::min({uvCoords[triangleUvIds[0]].y, uvCoords[triangleUvIds[1]].y, uvCoords[triangleUvIds[2]].y}));
+        Vec2 udimBL;
+        StaticVector<Vec2>& uvCoords = mesh->uvCoords;
+        udimBL.x() = std::floor(std::min({uvCoords[triangleUvIds[0]].x(), uvCoords[triangleUvIds[1]].x(), uvCoords[triangleUvIds[2]].x()}));
+        udimBL.y() = std::floor(std::min({uvCoords[triangleUvIds[0]].y(), uvCoords[triangleUvIds[1]].y(), uvCoords[triangleUvIds[2]].y()}));
 
         for (int k = 0; k < 3; k++)
         {
@@ -1548,7 +1550,7 @@ void Texturing::_generateNormalAndHeightMaps(const mvsUtils::MultiViewParams& mp
             triPts[k] = (mesh->pts)[pointIndex];  // 3D coordinates
             const int uvPointIndex = triangleUvIds.m[k];
 
-            Point2d uv = uvCoords[uvPointIndex];
+            Vec2 uv = uvCoords[uvPointIndex];
             // UDIM: remap coordinates between [0,1]
             uv = uv - udimBL;
 
@@ -1559,10 +1561,10 @@ void Texturing::_generateNormalAndHeightMaps(const mvsUtils::MultiViewParams& mp
         // min values: floor(value)
         // max values: ceil(value)
         Pixel LU, RD;
-        LU.x = static_cast<int>(std::floor(std::min({triPixs[0].x, triPixs[1].x, triPixs[2].x})));
-        LU.y = static_cast<int>(std::floor(std::min({triPixs[0].y, triPixs[1].y, triPixs[2].y})));
-        RD.x = static_cast<int>(std::ceil(std::max({triPixs[0].x, triPixs[1].x, triPixs[2].x})));
-        RD.y = static_cast<int>(std::ceil(std::max({triPixs[0].y, triPixs[1].y, triPixs[2].y})));
+        LU.x = static_cast<int>(std::floor(std::min({triPixs[0].x(), triPixs[1].x(), triPixs[2].x()})));
+        LU.y = static_cast<int>(std::floor(std::min({triPixs[0].y(), triPixs[1].y(), triPixs[2].y()})));
+        RD.x = static_cast<int>(std::ceil(std::max({triPixs[0].x(), triPixs[1].x(), triPixs[2].x()})));
+        RD.y = static_cast<int>(std::ceil(std::max({triPixs[0].y(), triPixs[1].y(), triPixs[2].y()})));
 
         // sanity check: clamp values to [0; textureSide]
         int texSide = static_cast<int>(texParams.textureSide);
@@ -1572,7 +1574,7 @@ void Texturing::_generateNormalAndHeightMaps(const mvsUtils::MultiViewParams& mp
         RD.y = clamp(RD.y, 0, texSide);
 
         const Eigen::Matrix3d worldToTriangleMatrix = computeTriangleTransform(*mesh, triangleId, triPixs);
-        // const Point3d triangleNormal = me->computeTriangleNormal(triangleId);
+        // const Vec3 triangleNormal = me->computeTriangleNormal(triangleId);
 
         // iterate over bounding box's pixels
         for (int y = LU.y; y < RD.y; ++y)
@@ -1580,7 +1582,7 @@ void Texturing::_generateNormalAndHeightMaps(const mvsUtils::MultiViewParams& mp
             for (int x = LU.x; x < RD.x; ++x)
             {
                 Pixel pix(x, y);  // top-left corner of the pixel
-                Point2d barycCoords;
+                Vec2 barycCoords;
 
                 // test if the pixel is inside triangle
                 // and retrieve its barycentric coordinates
@@ -1594,9 +1596,9 @@ void Texturing::_generateNormalAndHeightMaps(const mvsUtils::MultiViewParams& mp
                 // 1D pixel index
                 unsigned int xyoffset = y_ * texParams.textureSide + x;
                 // get 3D coordinates
-                // Point3d pt3d = barycentricToCartesian(triPts, Point2d(barycCoords.z, barycCoords.y));
-                Point3d pt3d = barycentricToCartesian(triPts, barycCoords);
-                GEO::vec3 q(pt3d.x, pt3d.y, pt3d.z);
+                // Vec3 pt3d = barycentricToCartesian(triPts, Vec2(barycCoords.z, barycCoords.y));
+                Vec3 pt3d = barycentricToCartesian(triPts, barycCoords);
+                GEO::vec3 q(pt3d.x(), pt3d.y(), pt3d.z());
 
                 // Texel normal (weighted normal from the 3 vertices normals), instead of face normal for better
                 // transitions (reduce seams)

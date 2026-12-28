@@ -8,7 +8,7 @@
 
 #include <aliceVision/image/Image.hpp>
 #include <aliceVision/mvsUtils/MultiViewParams.hpp>
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/StaticVector.hpp>
 #include <aliceVision/sfmData/SfMData.hpp>
 
@@ -31,18 +31,18 @@ class Fuser
     void filterDepthMaps(const std::vector<int>& cams, int minNumOfModals, int minNumOfModalsWSP2SSP);
     bool filterDepthMapsRC(int rc, int minNumOfModals, int minNumOfModalsWSP2SSP);
 
-    void divideSpaceFromDepthMaps(Point3d* hexah, float& minPixSize);
-    void divideSpaceFromSfM(const sfmData::SfMData& sfmData, Point3d* hexah, std::size_t minObservations = 0, float minObservationAngle = 0.0f) const;
+    void divideSpaceFromDepthMaps(Vec3* hexah, float& minPixSize);
+    void divideSpaceFromSfM(const sfmData::SfMData& sfmData, Vec3* hexah, std::size_t minObservations = 0, float minObservationAngle = 0.0f) const;
 
     /// @brief Compute average pixel size in the given hexahedron
-    float computeAveragePixelSizeInHexahedron(Point3d* hexah, int step, int scale);
-    float computeAveragePixelSizeInHexahedron(Point3d* hexah, const sfmData::SfMData& sfmData);
+    float computeAveragePixelSizeInHexahedron(Vec3* hexah, int step, int scale);
+    float computeAveragePixelSizeInHexahedron(Vec3* hexah, const sfmData::SfMData& sfmData);
 
   private:
     bool updateInSurr(float pixToleranceFactor,
                       int pixSizeBall,
                       int pixSizeBallWSP,
-                      Point3d& p,
+                      Vec3& p,
                       int rc,
                       int tc,
                       StaticVector<int>* numOfPtsMap,

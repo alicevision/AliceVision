@@ -27,7 +27,7 @@ namespace fuseCut {
 namespace fs = std::filesystem;
 
 /// Filter by pixSize
-void filterByPixSize(const std::vector<Point3d>& verticesCoordsPrepare,
+void filterByPixSize(const std::vector<Vec3>& verticesCoordsPrepare,
                      std::vector<double>& pixSizePrepare,
                      double pixSizeMarginCoef,
                      std::vector<float>& simScorePrepare)
@@ -57,7 +57,7 @@ void filterByPixSize(const std::vector<Point3d>& verticesCoordsPrepare,
 
         static const nanoflann::SearchParameters searchParams(0.f, false);  // false: dont need to sort
         SmallerPixSizeInRadius<double, std::size_t> resultSet(pixSizeScore, pixSizePrepare, simScorePrepare, vIndex);
-        kdTree.findNeighbors(resultSet, verticesCoordsPrepare[vIndex].m, searchParams);
+        kdTree.findNeighbors(resultSet, verticesCoordsPrepare[vIndex].data(), searchParams);
         if (resultSet.found)
             pixSizePrepare[vIndex] = -1.0;
 
@@ -66,9 +66,9 @@ void filterByPixSize(const std::vector<Point3d>& verticesCoordsPrepare,
 }
 
 /// Remove invalid points based on invalid pixSize
-void removeInvalidPoints(std::vector<Point3d>& verticesCoordsPrepare, std::vector<double>& pixSizePrepare, std::vector<float>& simScorePrepare)
+void removeInvalidPoints(std::vector<Vec3>& verticesCoordsPrepare, std::vector<double>& pixSizePrepare, std::vector<float>& simScorePrepare)
 {
-    std::vector<Point3d> verticesCoordsTmp;
+    std::vector<Vec3> verticesCoordsTmp;
     verticesCoordsTmp.reserve(verticesCoordsPrepare.size());
     std::vector<double> pixSizeTmp;
     pixSizeTmp.reserve(pixSizePrepare.size());
@@ -89,12 +89,12 @@ void removeInvalidPoints(std::vector<Point3d>& verticesCoordsPrepare, std::vecto
     simScorePrepare.swap(simScoreTmp);
 }
 
-void removeInvalidPoints(std::vector<Point3d>& verticesCoordsPrepare,
+void removeInvalidPoints(std::vector<Vec3>& verticesCoordsPrepare,
                          std::vector<double>& pixSizePrepare,
                          std::vector<float>& simScorePrepare,
                          std::vector<GC_vertexInfo>& verticesAttrPrepare)
 {
-    std::vector<Point3d> verticesCoordsTmp;
+    std::vector<Vec3> verticesCoordsTmp;
     verticesCoordsTmp.reserve(verticesCoordsPrepare.size());
     std::vector<double> pixSizeTmp;
     pixSizeTmp.reserve(pixSizePrepare.size());
@@ -120,7 +120,7 @@ void removeInvalidPoints(std::vector<Point3d>& verticesCoordsPrepare,
 }
 
 void createVerticesWithVisibilities(const StaticVector<int>& cams,
-                                    std::vector<Point3d>& verticesCoordsPrepare,
+                                    std::vector<Vec3>& verticesCoordsPrepare,
                                     std::vector<double>& pixSizePrepare,
                                     std::vector<float>& simScorePrepare,
                                     std::vector<GC_vertexInfo>& verticesAttrPrepare,
@@ -185,14 +185,14 @@ void createVerticesWithVisibilities(const StaticVector<int>& cams,
                 if (depth <= 0.0f)
                     continue;
 
-                const Point3d p = mp.backproject(c, Point2d(x, y), depth);
+                const Vec3 p = mp.backproject(c, Vec2(x, y), depth);
                 const double pixSize = mp.getCamPixelSize(p, c);
 
                 nanoflann::KNNResultSet<double, std::size_t> resultSet(1);
                 std::size_t nearestVertexIndex = std::numeric_limits<std::size_t>::max();
                 double dist = std::numeric_limits<double>::max();
                 resultSet.init(&nearestVertexIndex, &dist);
-                if (!kdTree.findNeighbors(resultSet, p.m, nanoflann::SearchParameters()))
+                if (!kdTree.findNeighbors(resultSet, p.data(), nanoflann::SearchParameters()))
                 {
                     ALICEVISION_LOG_TRACE("Failed to find Neighbors.");
                     continue;
@@ -205,7 +205,7 @@ void createVerticesWithVisibilities(const StaticVector<int>& cams,
                 if (dist < voteMarginFactor * std::max(pixSizeScoreI, pixSizeScoreV))
                 {
                     GC_vertexInfo& va = verticesAttrPrepare[nearestVertexIndex];
-                    Point3d& vc = verticesCoordsPrepare[nearestVertexIndex];
+                    Vec3& vc = verticesCoordsPrepare[nearestVertexIndex];
                     const float simValue = simMap(index);
                     // remap similarity values from [-1;+1] to [+1;+simFactor]
                     // interpretation is [goodSimilarity;badSimilarity]
@@ -251,7 +251,7 @@ PointCloud::PointCloud(mvsUtils::MultiViewParams& mp) : _mp(mp)
     _camsVertexes.resize(_mp.ncams, -1);
 }
 
-void PointCloud::fuseFromDepthMaps(const StaticVector<int>& cams, const Point3d voxel[8], const PointCloudFuseParams& params)
+void PointCloud::fuseFromDepthMaps(const StaticVector<int>& cams, const Vec3 voxel[8], const PointCloudFuseParams& params)
 {
      ALICEVISION_LOG_INFO("fuseFromDepthMaps, maxVertices: " << params.maxPoints);
 
@@ -278,7 +278,8 @@ void PointCloud::fuseFromDepthMaps(const StaticVector<int>& cams, const Point3d 
         startIndex[i] = realMaxVertices;
         realMaxVertices += divideRoundUp(imgParams.width, step) * divideRoundUp(imgParams.height, step);
     }
-    std::vector<Point3d> verticesCoordsPrepare(realMaxVertices);
+    // the points discarded below keep this value, and are part of the first kd-tree
+    std::vector<Vec3> verticesCoordsPrepare(realMaxVertices, Vec3::Zero());
     std::vector<double> pixSizePrepare(realMaxVertices);
     std::vector<float> simScorePrepare(realMaxVertices);
 
@@ -405,7 +406,7 @@ void PointCloud::fuseFromDepthMaps(const StaticVector<int>& cams, const Point3d 
                     }
                     else
                     {
-                        const Point3d p = _mp.CArr[c] + (_mp.iCamArr[c] * Point2d((float)bestX, (float)bestY)).normalize() * bestDepth;
+                        const Vec3 p = _mp.CArr[c] + (_mp.iCamArr[c] * Vec2((float)bestX, (float)bestY).homogeneous()).normalized() * bestDepth;
 
                         // TODO: isPointInHexahedron: here or in the previous loop per pixel to not loose point?
                         if (voxel == nullptr || mvsUtils::isPointInHexahedron(p, voxel))
@@ -590,7 +591,7 @@ void PointCloud::fuseFromDepthMaps(const StaticVector<int>& cams, const Point3d 
     }
 }
 
-void PointCloud::addPointsFromSfM(const Point3d hexah[8], const StaticVector<int>& cams, const sfmData::SfMData& sfmData)
+void PointCloud::addPointsFromSfM(const Vec3 hexah[8], const StaticVector<int>& cams, const sfmData::SfMData& sfmData)
 {
     const std::size_t nbPoints = sfmData.getLandmarks().size();
     const std::size_t verticesOffset = _verticesCoords.size();
@@ -600,7 +601,7 @@ void PointCloud::addPointsFromSfM(const Point3d hexah[8], const StaticVector<int
     _verticesAttr.resize(verticesOffset + nbPoints);
 
     sfmData::Landmarks::const_iterator landmarkIt = sfmData.getLandmarks().begin();
-    std::vector<Point3d>::iterator vCoordsIt = _verticesCoords.begin();
+    std::vector<Vec3>::iterator vCoordsIt = _verticesCoords.begin();
     std::vector<GC_vertexInfo>::iterator vAttrIt = _verticesAttr.begin();
 
     std::advance(vCoordsIt, verticesOffset);
@@ -610,7 +611,7 @@ void PointCloud::addPointsFromSfM(const Point3d hexah[8], const StaticVector<int
     for (std::size_t i = 0; i < nbPoints; ++i)
     {
         const sfmData::Landmark& landmark = landmarkIt->second;
-        const Point3d p(landmark.getX()(0), landmark.getX()(1), landmark.getX()(2));
+        const Vec3 p(landmark.getX()(0), landmark.getX()(1), landmark.getX()(2));
 
         if (mvsUtils::isPointInHexahedron(p, hexah))
         {
@@ -652,8 +653,8 @@ void PointCloud::addPointsFromCameraCenters(const StaticVector<int>& cams, float
     {
         int rc = cams[camid];
         {
-            const Point3d p(_mp.CArr[rc].x, _mp.CArr[rc].y, _mp.CArr[rc].z);
-            
+            const Vec3 p(_mp.CArr[rc].x(), _mp.CArr[rc].y(), _mp.CArr[rc].z());
+
             const GEO::index_t nvi = _verticesCoords.size();
             _verticesCoords.push_back(p);
 
@@ -669,11 +670,11 @@ void PointCloud::addPointsFromCameraCenters(const StaticVector<int>& cams, float
     ALICEVISION_LOG_WARNING("Add " << addedPoints << " new points for the " << cams.size() << " cameras centers.");
 }
 
-void PointCloud::addPointsToPreventSingularities(const Point3d voxel[8], float minDist)
+void PointCloud::addPointsToPreventSingularities(const Vec3 voxel[8], float minDist)
 {
-    Point3d vcg = (voxel[0] + voxel[1] + voxel[2] + voxel[3] + voxel[4] + voxel[5] + voxel[6] + voxel[7]) / 8.0;
-    Point3d extrPts[6];
-    Point3d fcg;
+    Vec3 vcg = (voxel[0] + voxel[1] + voxel[2] + voxel[3] + voxel[4] + voxel[5] + voxel[6] + voxel[7]) / 8.0;
+    Vec3 extrPts[6];
+    Vec3 fcg;
     const double s = 0.25;
     fcg = (voxel[0] + voxel[1] + voxel[2] + voxel[3]) * 0.25;  // facet center
     extrPts[0] = fcg + (fcg - vcg) * s;                        // extra point beyond the bbox facet
@@ -691,7 +692,7 @@ void PointCloud::addPointsToPreventSingularities(const Point3d voxel[8], float m
     int addedPoints = 0;
     for (int i = 0; i < 6; ++i)
     {
-        const Point3d p(extrPts[i].x, extrPts[i].y, extrPts[i].z);
+        const Vec3 p(extrPts[i].x(), extrPts[i].y(), extrPts[i].z());
 
         // Note: As we create points outside of the bbox, we do not check collisions with data points.
         {
@@ -713,26 +714,26 @@ void PointCloud::densifyWithHelperPoints(int nbFront, int nbBack, double scale)
 
     const std::size_t nbInputVertices = _verticesCoords.size();
 
-    std::vector<Point3d> newHelperPoints;
+    std::vector<Vec3> newHelperPoints;
     newHelperPoints.reserve((nbFront + nbBack) * nbInputVertices);
 
     for (std::size_t vi = 0; vi < nbInputVertices; ++vi)
     {
-        const Point3d& v = _verticesCoords[vi];
+        const Vec3& v = _verticesCoords[vi];
         const GC_vertexInfo& vAttr = _verticesAttr[vi];
 
         if (vAttr.cams.empty() || vAttr.pixSize <= std::numeric_limits<float>::epsilon())
             continue;
 
-        Point3d mainCamDir;
+        Vec3 mainCamDir = Vec3::Zero();
         for (int camId : vAttr.cams)
         {
-            const Point3d& cam = _mp.CArr[camId];
-            const Point3d d = (cam - v).normalize();
+            const Vec3& cam = _mp.CArr[camId];
+            const Vec3 d = unitVector(cam - v);
             mainCamDir += d;
         }
         mainCamDir /= double(vAttr.cams.size());
-        mainCamDir = mainCamDir.normalize() * vAttr.pixSize;
+        mainCamDir = unitVector(mainCamDir) * vAttr.pixSize;
 
         for (int iFront = 1; iFront < nbFront + 1; ++iFront)
             newHelperPoints.push_back(v + mainCamDir * iFront * scale);
@@ -752,21 +753,21 @@ void PointCloud::densifyWithHelperPoints(int nbFront, int nbBack, double scale)
     ALICEVISION_LOG_WARNING("Densify the " << nbInputVertices << " vertices with " << newHelperPoints.size() << " new helper points.");
 }
 
-void PointCloud::addGridHelperPoints(int helperPointsGridSize, const Point3d voxel[8], float minDist)
+void PointCloud::addGridHelperPoints(int helperPointsGridSize, const Vec3 voxel[8], float minDist)
 {
     if (helperPointsGridSize <= 0)
         return;
 
     ALICEVISION_LOG_INFO("Add grid helper points.");
     const int ns = helperPointsGridSize;
-    const Point3d vx = (voxel[1] - voxel[0]);
-    const Point3d vy = (voxel[3] - voxel[0]);
-    const Point3d vz = (voxel[4] - voxel[0]);
+    const Vec3 vx = (voxel[1] - voxel[0]);
+    const Vec3 vy = (voxel[3] - voxel[0]);
+    const Vec3 vz = (voxel[4] - voxel[0]);
 
     // Add uniform noise on helper points, with 1/8 margin around the vertex.
     const double md = 1.0 / (helperPointsGridSize * 8.0);
-    const Point3d maxNoiseSize(md * (voxel[1] - voxel[0]).size(), md * (voxel[3] - voxel[0]).size(), md * (voxel[4] - voxel[0]).size());
-    Point3d center = (voxel[0] + voxel[1] + voxel[2] + voxel[3] + voxel[4] + voxel[5] + voxel[6] + voxel[7]) / 8.0;
+    const Vec3 maxNoiseSize(md * (voxel[1] - voxel[0]).norm(), md * (voxel[3] - voxel[0]).norm(), md * (voxel[4] - voxel[0]).norm());
+    Vec3 center = (voxel[0] + voxel[1] + voxel[2] + voxel[3] + voxel[4] + voxel[5] + voxel[6] + voxel[7]) / 8.0;
 
     const int seed = _mp.userParams.get<int>("delaunaycut.seed", -1);
     std::mt19937 generator(seed == -1 ? std::random_device{}() : seed);
@@ -777,7 +778,7 @@ void PointCloud::addGridHelperPoints(int helperPointsGridSize, const Point3d vox
     Tree kdTree(_verticesCoords);
 
     ALICEVISION_LOG_TRACE("GRID: Allocate vertices");
-    std::vector<Point3d> gridVerticesCoords(std::pow(float(ns + 1), 3.f));
+    std::vector<Vec3> gridVerticesCoords(std::pow(float(ns + 1), 3.f));
     std::vector<bool> valid(gridVerticesCoords.size());
 
     ALICEVISION_LOG_TRACE("Create helper points.");
@@ -789,9 +790,9 @@ void PointCloud::addGridHelperPoints(int helperPointsGridSize, const Point3d vox
             for (int z = 0; z <= ns; ++z)
             {
                 int i = x * (ns + 1) * (ns + 1) + y * (ns + 1) + z;
-                const Point3d pt = voxel[0] + vx * ((double)x / double(ns)) + vy * ((double)y / double(ns)) + vz * ((double)z / double(ns));
-                const Point3d noise(maxNoiseSize.x * rand(), maxNoiseSize.y * rand(), maxNoiseSize.z * rand());
-                const Point3d p = pt + noise;
+                const Vec3 pt = voxel[0] + vx * ((double)x / double(ns)) + vy * ((double)y / double(ns)) + vz * ((double)z / double(ns));
+                const Vec3 noise(maxNoiseSize.x() * rand(), maxNoiseSize.y() * rand(), maxNoiseSize.z() * rand());
+                const Vec3 p = pt + noise;
                 std::size_t vi{};
                 double sq_dist{};
 
@@ -827,14 +828,14 @@ void PointCloud::addGridHelperPoints(int helperPointsGridSize, const Point3d vox
                                    << std::pow(float(ns + 1), 3.f) << " points).");
 }
 
-void PointCloud::addMaskHelperPoints(const Point3d voxel[8], const StaticVector<int>& cams, const PointCloudFuseParams& params)
+void PointCloud::addMaskHelperPoints(const Vec3 voxel[8], const StaticVector<int>& cams, const PointCloudFuseParams& params)
 {
     if (params.maskHelperPointsWeight <= 0.0)
         return;
 
     ALICEVISION_LOG_INFO("Add Mask Helper Points.");
 
-    Point3d inflatedVoxel[8];
+    Vec3 inflatedVoxel[8];
     mvsUtils::inflateHexahedron(voxel, inflatedVoxel, 1.01f);
 
     std::size_t nbPixels = 0;
@@ -906,18 +907,18 @@ void PointCloud::addMaskHelperPoints(const Point3d voxel[8], const StaticVector<
                     }
                     if (bestScore > 0.0f)
                     {
-                        const Point3d& cam = _mp.CArr[c];
-                        Point3d maxP = cam + (_mp.iCamArr[c] * Point2d((float)bestX, (float)bestY)).normalize() * 10000000.0;
-                        StaticVector<Point3d>* intersectionsPtr = mvsUtils::lineSegmentHexahedronIntersection(cam, maxP, inflatedVoxel);
+                        const Vec3& cam = _mp.CArr[c];
+                        Vec3 maxP = cam + (_mp.iCamArr[c] * Vec2((float)bestX, (float)bestY).homogeneous()).normalized() * 10000000.0;
+                        StaticVector<Vec3>* intersectionsPtr = mvsUtils::lineSegmentHexahedronIntersection(cam, maxP, inflatedVoxel);
 
                         if (intersectionsPtr->size() <= 0)
                             continue;
 
-                        Point3d p;
+                        Vec3 p = Vec3::Zero();
                         double maxDepth = std::numeric_limits<double>::min();
-                        for (Point3d& i : *intersectionsPtr)
+                        for (Vec3& i : *intersectionsPtr)
                         {
-                            const double depth = dist(cam, i);
+                            const double depth = (cam - i).norm();
                             if (depth > maxDepth)
                             {
                                 p = i;
@@ -941,10 +942,10 @@ void PointCloud::addMaskHelperPoints(const Point3d voxel[8], const StaticVector<
     ALICEVISION_LOG_INFO("Add Mask Helper Points done.");
 }
 
-void PointCloud::createDensePointCloud(const Point3d hexah[8],
-                                             const StaticVector<int>& cams,
-                                             const sfmData::SfMData* sfmData,
-                                             const PointCloudFuseParams* depthMapsFuseParams)
+void PointCloud::createDensePointCloud(const Vec3 hexah[8],
+                                       const StaticVector<int>& cams,
+                                       const sfmData::SfMData* sfmData,
+                                       const PointCloudFuseParams* depthMapsFuseParams)
 {
     assert(sfmData != nullptr || depthMapsFuseParams != nullptr);
 
@@ -957,7 +958,7 @@ void PointCloud::createDensePointCloud(const Point3d hexah[8],
 
     const float minDist =
       hexah && (helperPointsGridSize > 0)
-        ? ((hexah[0] - hexah[1]).size() + (hexah[0] - hexah[3]).size() + (hexah[0] - hexah[4]).size()) / (3. * helperPointsGridSize)
+        ? ((hexah[0] - hexah[1]).norm() + (hexah[0] - hexah[3]).norm() + (hexah[0] - hexah[4]).norm()) / (3. * helperPointsGridSize)
         : 0.00001f;
 
     // add points from depth maps
@@ -975,7 +976,7 @@ void PointCloud::createDensePointCloud(const Point3d hexah[8],
 
     // add volume points to prevent singularities
     {
-        Point3d hexahExt[8];
+        Vec3 hexahExt[8];
         mvsUtils::inflateHexahedron(hexah, hexahExt, 1.3);
         addGridHelperPoints(helperPointsGridSize, hexahExt, minDist);
 

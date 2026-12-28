@@ -2,12 +2,7 @@
 set(mvsData_files_headers
     geometry.hpp
     geometryTriTri.hpp
-    Matrix3x3.hpp
-    Matrix3x4.hpp
     OrientedPoint.hpp
-    Point2d.hpp
-    Point3d.hpp
-    Point4d.hpp
     Pixel.hpp
     ROI.hpp
     Stat3d.hpp
@@ -34,4 +29,10 @@ alicevision_add_library(aliceVision_mvsData
         aliceVision_numeric
         ZLIB::ZLIB
         Boost::boost
+)
+
+# Unit tests
+alicevision_add_test(geometry_test.cpp
+    NAME "mvsData_geometry"
+    LINKS aliceVision_mvsData
 )

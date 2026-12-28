@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/fuseCut/Octree.hpp>
 
 #include <geogram/basic/numeric.h>
@@ -91,7 +91,7 @@ public:
     };
 
 public:
-    Tetrahedralization(const std::vector<Point3d> & vertices);
+    Tetrahedralization(const std::vector<Vec3> & vertices);
 
     //Find local index for given global index 
     VertexIndex index(CellIndex ci, VertexIndex vi) const
@@ -190,7 +190,7 @@ public:
      * Return the vertices (reference) used 
      * @return a reference to an external point cloud
     */
-    const std::vector<Point3d> & getVertices() const
+    const std::vector<Vec3> & getVertices() const
     {
         return _vertices;
     }
@@ -225,7 +225,7 @@ public:
 
     double getFaceWeight(const Facet& f1) const;
 
-    Point3d cellCircumScribedSphereCentre(CellIndex ci) const;
+    Vec3 cellCircumScribedSphereCentre(CellIndex ci) const;
 
 private:
     void updateVertexToCellsCache(size_t verticesCount);
@@ -233,7 +233,7 @@ private:
 private:
     std::vector<Cell> _mesh;
     std::vector<std::vector<CellIndex>> _neighboringCellsPerVertex;
-    const std::vector<Point3d> & _vertices;
+    const std::vector<Vec3> & _vertices;
 };
 
 }

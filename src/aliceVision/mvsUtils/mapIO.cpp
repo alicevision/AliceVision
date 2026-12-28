@@ -6,7 +6,7 @@
 
 #include "mapIO.hpp"
 
-#include <aliceVision/mvsData/Point2d.hpp>
+#include <aliceVision/mvsData/geometry.hpp>
 #include <aliceVision/mvsUtils/fileIO.hpp>
 #include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/image/io.hpp>
@@ -168,29 +168,29 @@ void getTilePathList(int rc,
  * @param in_tileMap image of the tile
  */
 template<typename T>
-void weightTileBorder(int a, int b, int c, int d, int borderWidth, int borderHeight, const Point2d& lu, image::Image<T>& in_tileMap)
+void weightTileBorder(int a, int b, int c, int d, int borderWidth, int borderHeight, const Vec2& lu, image::Image<T>& in_tileMap)
 {
-    const Point2d rd = lu + Point2d(borderWidth, borderHeight);
+    const Vec2 rd = lu + Vec2(borderWidth, borderHeight);
 
-    const int endX = std::min(int(rd.x), in_tileMap.width());
-    const int endY = std::min(int(rd.y), in_tileMap.height());
+    const int endX = std::min(int(rd.x()), in_tileMap.width());
+    const int endY = std::min(int(rd.y()), in_tileMap.height());
 
     // Add small margin where alpha is 0 for corners (lu and rd)
     static const double margin = 2.0;
-    const Point2d lu_m(lu.x + margin, lu.y + margin);
-    const Point2d rd_m(rd.x - margin, rd.y - margin);
+    const Vec2 lu_m(lu.x() + margin, lu.y() + margin);
+    const Vec2 rd_m(rd.x() - margin, rd.y() - margin);
     const double borderWidth_m = borderWidth - 2.0 * margin;
     const double borderHeight_m = borderHeight - 2.0 * margin;
 
-    for (int x = lu.x; x < endX; ++x)
+    for (int x = lu.x(); x < endX; ++x)
     {
-        for (int y = lu.y; y < endY; ++y)
+        for (int y = lu.y(); y < endY; ++y)
         {
             // bilinear interpolation
-            const float r_x = clamp((rd_m.x - x) / borderWidth_m, 0.0, 1.0);
-            const float r_y = clamp((rd_m.y - y) / borderHeight_m, 0.0, 1.0);
-            const float l_x = clamp((x - lu_m.x) / borderWidth_m, 0.0, 1.0);
-            const float l_y = clamp((y - lu_m.y) / borderHeight_m, 0.0, 1.0);
+            const float r_x = clamp((rd_m.x() - x) / borderWidth_m, 0.0, 1.0);
+            const float r_y = clamp((rd_m.y() - y) / borderHeight_m, 0.0, 1.0);
+            const float l_x = clamp((x - lu_m.x()) / borderWidth_m, 0.0, 1.0);
+            const float l_y = clamp((y - lu_m.y()) / borderHeight_m, 0.0, 1.0);
 
             const float weight = r_y * (r_x * a + l_x * b) + l_y * (r_x * d + l_x * c);
 
@@ -236,7 +236,7 @@ void addSingleTileMapWeighted(int rc,
     // weight the top left corner
     if (!firstColumn || !firstRow)
     {
-        const Point2d lu(0, 0);
+        const Vec2 lu(0, 0);
         const int b = (firstRow) ? 1 : 0;
         const int d = (firstColumn) ? 1 : 0;
         weightTileBorder(0, b, 1, d, tilePadding, tilePadding, lu, in_tileMap);
@@ -245,7 +245,7 @@ void addSingleTileMapWeighted(int rc,
     // weight the bottom left corner
     if (!firstColumn || !lastRow)
     {
-        const Point2d lu(0, tileHeight - tilePadding);
+        const Vec2 lu(0, tileHeight - tilePadding);
         const int a = (firstColumn) ? 1 : 0;
         const int c = (lastRow) ? 1 : 0;
         weightTileBorder(a, 1, c, 0, tilePadding, tilePadding, lu, in_tileMap);
@@ -254,7 +254,7 @@ void addSingleTileMapWeighted(int rc,
     // weight the top right corner
     if (!lastColumn || !firstRow)
     {
-        const Point2d lu(tileWidth - tilePadding, 0);
+        const Vec2 lu(tileWidth - tilePadding, 0);
         const int a = (firstRow) ? 1 : 0;
         const int c = (lastColumn) ? 1 : 0;
         weightTileBorder(a, 0, c, 1, tilePadding, tilePadding, lu, in_tileMap);
@@ -263,7 +263,7 @@ void addSingleTileMapWeighted(int rc,
     // weight the bottom right corner
     if (!lastColumn || !lastRow)
     {
-        const Point2d lu(tileWidth - tilePadding, tileHeight - tilePadding);
+        const Vec2 lu(tileWidth - tilePadding, tileHeight - tilePadding);
         const int b = (lastColumn) ? 1 : 0;
         const int d = (lastRow) ? 1 : 0;
         weightTileBorder(1, b, 0, d, tilePadding, tilePadding, lu, in_tileMap);
@@ -272,28 +272,28 @@ void addSingleTileMapWeighted(int rc,
     // weight the top border
     if (!firstRow)
     {
-        const Point2d lu(tilePadding, 0);
+        const Vec2 lu(tilePadding, 0);
         weightTileBorder(0, 0, 1, 1, tileWidth - 2 * tilePadding, tilePadding, lu, in_tileMap);
     }
 
     // weight the bottom border
     if (!lastRow)
     {
-        const Point2d lu(tilePadding, tileHeight - tilePadding);
+        const Vec2 lu(tilePadding, tileHeight - tilePadding);
         weightTileBorder(1, 1, 0, 0, tileWidth - 2 * tilePadding, tilePadding, lu, in_tileMap);
     }
 
     // weight the left border
     if (!firstColumn)
     {
-        const Point2d lu(0, tilePadding);
+        const Vec2 lu(0, tilePadding);
         weightTileBorder(0, 1, 1, 0, tilePadding, tileHeight - 2 * tilePadding, lu, in_tileMap);
     }
 
     // weight the right border
     if (!lastColumn)
     {
-        const Point2d lu(tileWidth - tilePadding, tilePadding);
+        const Vec2 lu(tileWidth - tilePadding, tilePadding);
         weightTileBorder(1, 0, 0, 1, tilePadding, tileHeight - 2 * tilePadding, lu, in_tileMap);
     }
 
@@ -477,25 +477,24 @@ void writeMapToFileOrTile(int rc,
 
     // CArr & iCamArr metadata
     {
-        Point3d C = mp.CArr[rc];
-        Matrix3x3 iP = mp.iCamArr[rc];
+        Vec3 C = mp.CArr[rc];
+        RMat3 iP = mp.iCamArr[rc];  // stored row by row in the metadata
 
         if (scaleStep > 1)
         {
-            Matrix3x4 P = mp.camArr[rc];
-            for (int i = 0; i < 8; ++i)
-                P.m[i] /= double(scaleStep);
-            Matrix3x3 K, iK;
-            Matrix3x3 R, iR;
+            Mat34 P = mp.camArr[rc];
+            P.topRows<2>() /= double(scaleStep);
+            Mat3 K, iK;
+            Mat3 R, iR;
 
-            P.decomposeProjectionMatrix(K, R, C);  // replace C
-            iK = K.inverse();
-            iR = R.inverse();
+            decomposeProjectionMatrix(P, K, R, C);  // replace C
+            iK = inverseOrZero(K);
+            iR = inverseOrZero(R);
             iP = iR * iK;  // replace iP
         }
 
-        metadata.push_back(oiio::ParamValue("AliceVision:CArr", oiio::TypeDesc(oiio::TypeDesc::DOUBLE, oiio::TypeDesc::VEC3), 1, C.m));
-        metadata.push_back(oiio::ParamValue("AliceVision:iCamArr", oiio::TypeDesc(oiio::TypeDesc::DOUBLE, oiio::TypeDesc::MATRIX33), 1, iP.m));
+        metadata.push_back(oiio::ParamValue("AliceVision:CArr", oiio::TypeDesc(oiio::TypeDesc::DOUBLE, oiio::TypeDesc::VEC3), 1, C.data()));
+        metadata.push_back(oiio::ParamValue("AliceVision:iCamArr", oiio::TypeDesc(oiio::TypeDesc::DOUBLE, oiio::TypeDesc::MATRIX33), 1, iP.data()));
     }
 
     // min/max/nb depth metadata (for depth map only)

@@ -7,6 +7,7 @@
 #include <aliceVision/sfm/sfm.hpp>
 #include <aliceVision/multiview/NViewDataSet.hpp>
 #include <aliceVision/fuseCut/Fuser.hpp>
+#include <aliceVision/mvsData/geometry.hpp>
 #include <aliceVision/fuseCut/PointCloud.hpp>
 #include <aliceVision/fuseCut/GraphFiller.hpp>
 #include <aliceVision/numeric/projection.hpp>
@@ -29,10 +30,10 @@ BOOST_AUTO_TEST_CASE(fuseCut_solidAngle)
 {
     using namespace boost::math;
 
-    const Point3d O = {0.0, 0.0, 0.0};
-    const Point3d A = {5.0, 0.0, 0.0};
-    const Point3d B = {0.0, 1.8, 0.0};
-    const Point3d C = {0.0, 0.0, 2.1};
+    const Vec3 O = {0.0, 0.0, 0.0};
+    const Vec3 A = {5.0, 0.0, 0.0};
+    const Vec3 B = {0.0, 1.8, 0.0};
+    const Vec3 C = {0.0, 0.0, 2.1};
 
     {
         const double s = tetrahedronSolidAngle(A - O, B - O, C - O);
@@ -72,7 +73,7 @@ BOOST_AUTO_TEST_CASE(fuseCut_delaunayGraphCut)
     mp.userParams.put("LargeScale.universePercentile", 0.999);
     mp.userParams.put("delaunaycut.seed", 1);
 
-    std::array<Point3d, 8> hexah;
+    std::array<Vec3, 8> hexah;
 
     Fuser fs(mp);
     const size_t minObservations = 2;
@@ -90,7 +91,7 @@ BOOST_AUTO_TEST_CASE(fuseCut_delaunayGraphCut)
     ALICEVISION_LOG_TRACE("Creating dense point cloud without support pts.");
 
     // delaunayGC.createDensePointCloud(&hexah[0], cams, &sfmData, nullptr);
-    const float minDist = (hexah[0] - hexah[1]).size() / 1000.0f;
+    const float minDist = (hexah[0] - hexah[1]).norm() / 1000.0f;
     // add points for cam centers
     
     fuseCut::PointCloud pointcloud(mp);
@@ -107,9 +108,9 @@ BOOST_AUTO_TEST_CASE(fuseCut_delaunayGraphCut)
     for (size_t i = 0; i < pointcloud.getVertices().size(); i++)
     {
         ALICEVISION_LOG_TRACE("[" << i << "]: " 
-                << pointcloud.getVertices()[i].x << ", " 
-                << pointcloud.getVertices()[i].y << ", "
-                << pointcloud.getVertices()[i].z);
+                << pointcloud.getVertices()[i].x() << ", "
+                << pointcloud.getVertices()[i].y() << ", "
+                << pointcloud.getVertices()[i].z());
     }
 
     ALICEVISION_LOG_TRACE("CreateGraphCut Done.");

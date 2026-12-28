@@ -6,10 +6,7 @@
 
 #pragma once
 
-#include <aliceVision/mvsData/Point2d.hpp>
-#include <aliceVision/mvsData/Point3d.hpp>
-#include <aliceVision/mvsData/Matrix3x3.hpp>
-#include <aliceVision/mvsData/Matrix3x4.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/StaticVector.hpp>
 
 namespace aliceVision {
@@ -108,7 +105,7 @@ struct IdValue
 struct mv2DTriangle
 {
     int cam;
-    Point2d pts[3];
+    Vec2 pts[3];
 
     mv2DTriangle& operator=(const mv2DTriangle& m)
     {
@@ -122,9 +119,9 @@ struct mv2DTriangle
 
 struct CameraMatrices
 {
-    Matrix3x4 P;
-    Matrix3x3 R, K, iR, iK, iCam;
-    Point3d C;
+    Mat34 P;
+    Mat3 R, K, iR, iK, iCam;
+    Vec3 C;
     float f, k1, k2;
 };
 

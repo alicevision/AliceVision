@@ -6,7 +6,8 @@
 
 #pragma once
 
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/mvsData/geometry.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 
 namespace aliceVision {
 
@@ -27,17 +28,17 @@ struct Stat3d
 
     Stat3d() {}
 
-    void update(Point3d* p)
+    void update(Vec3* p)
     {
-        xxsum += (double)p->x * (double)p->x;
-        yysum += (double)p->y * (double)p->y;
-        zzsum += (double)p->z * (double)p->z;
-        xysum += (double)p->x * (double)p->y;
-        xzsum += (double)p->x * (double)p->z;
-        yzsum += (double)p->y * (double)p->z;
-        xsum += (double)p->x;
-        ysum += (double)p->y;
-        zsum += (double)p->z;
+        xxsum += (double)p->x() * (double)p->x();
+        yysum += (double)p->y() * (double)p->y();
+        zzsum += (double)p->z() * (double)p->z();
+        xysum += (double)p->x() * (double)p->y();
+        xzsum += (double)p->x() * (double)p->z();
+        yzsum += (double)p->y() * (double)p->z();
+        xsum += (double)p->x();
+        ysum += (double)p->y();
+        zsum += (double)p->z();
         count += 1;
     }
 
@@ -55,7 +56,7 @@ struct Stat3d
         count += p->count;
     }
 
-    void getEigenVectorsDesc(Point3d& cg, Point3d& v1, Point3d& v2, Point3d& v3, float& d1, float& d2, float& d3)
+    void getEigenVectorsDesc(Vec3& cg, Vec3& v1, Vec3& v2, Vec3& v3, float& d1, float& d2, float& d3)
     {
         float xmean = xsum / (double)count;
         float ymean = ysum / (double)count;
@@ -86,13 +87,13 @@ struct Stat3d
         // should be sorted
         eigen_decomposition(A, V[0], V[1], V[2], d);
 
-        v1 = Point3d((float)V[0][2], (float)V[1][2], (float)V[2][2]).normalize();
-        v2 = Point3d((float)V[0][1], (float)V[1][1], (float)V[2][1]).normalize();
-        v3 = Point3d((float)V[0][0], (float)V[1][0], (float)V[2][0]).normalize();
+        v1 = unitVector(Vec3((float)V[0][2], (float)V[1][2], (float)V[2][2]));
+        v2 = unitVector(Vec3((float)V[0][1], (float)V[1][1], (float)V[2][1]));
+        v3 = unitVector(Vec3((float)V[0][0], (float)V[1][0], (float)V[2][0]));
 
-        cg.x = (float)(xsum / count);
-        cg.y = (float)(ysum / count);
-        cg.z = (float)(zsum / count);
+        cg.x() = (float)(xsum / count);
+        cg.y() = (float)(ysum / count);
+        cg.z() = (float)(zsum / count);
 
         d1 = (float)d[2];
         d2 = (float)d[1];

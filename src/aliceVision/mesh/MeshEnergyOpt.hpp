@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/StaticVector.hpp>
 #include <aliceVision/mesh/MeshAnalyze.hpp>
 
@@ -22,8 +22,8 @@ class MeshEnergyOpt : public MeshAnalyze
     bool optimizeSmooth(float lambda, int niter, StaticVectorBool& ptsCanMove);
 
   private:
-    void computeLaplacianPtsParallel(StaticVector<Point3d>& out_lapPts);
-    void updateGradientParallel(float lambda, const Point3d& LU, const Point3d& RD, StaticVectorBool& ptsCanMove);
+    void computeLaplacianPtsParallel(StaticVector<Vec3>& out_lapPts);
+    void updateGradientParallel(float lambda, const Vec3& LU, const Vec3& RD, StaticVectorBool& ptsCanMove);
 };
 
 }  // namespace mesh

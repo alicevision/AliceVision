@@ -24,7 +24,7 @@ inline void toGeoMesh(const Mesh& src, GEO::Mesh& dst)
     for (unsigned int i = 0; i < src.pts.size(); ++i)
     {
         const auto& point = src.pts[i];
-        vertices.insert(vertices.end(), std::begin(point.m), std::end(point.m));
+        vertices.insert(vertices.end(), point.data(), point.data() + 3);
     }
 
     for (unsigned int i = 0; i < src.tris.size(); ++i)

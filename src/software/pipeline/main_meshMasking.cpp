@@ -165,13 +165,13 @@ StaticVector<int> computeDiffVisibilities(const StaticVector<int>& A, const Stat
     return diff;
 }
 
-Point3d findBoundaryVertex(const mesh::Mesh& mesh,
-                           int visibleVertexId,
-                           int hiddenVertexId,
-                           const mvsUtils::MultiViewParams& mp,
-                           MaskCache& maskCache,
-                           int threshold,
-                           bool invert)
+Vec3 findBoundaryVertex(const mesh::Mesh& mesh,
+                        int visibleVertexId,
+                        int hiddenVertexId,
+                        const mvsUtils::MultiViewParams& mp,
+                        MaskCache& maskCache,
+                        int threshold,
+                        bool invert)
 {
     // find the cameras that make a difference, we only need to sample those
     const auto& visibleVertexVisibilities = mesh.pointsVisibilities[visibleVertexId];
@@ -198,8 +198,8 @@ Point3d findBoundaryVertex(const mesh::Mesh& mesh,
     }
 
     // compute the minimal distance according to the mask resolution (it is our search stop condition)
-    const Point3d leftPoint = mesh.pts[visibleVertexId];
-    const Point3d rightPoint = mesh.pts[hiddenVertexId];
+    const Vec3 leftPoint = mesh.pts[visibleVertexId];
+    const Vec3 rightPoint = mesh.pts[hiddenVertexId];
     const float minDistance = [&] {
         const int camId = diffVisibilities[0];  // use a single mask, supposing they are all equivalent
         Pixel leftPixel, rightPixel;
@@ -210,13 +210,13 @@ Point3d findBoundaryVertex(const mesh::Mesh& mesh,
     }();
 
     // binary search in continuous space along the edge
-    Point3d result;
+    Vec3 result;
     float left = 0.f;   // is the visible area
     float right = 1.f;  // is the hidden area
     while (true)
     {
         const float mid = (left + right) * 0.5f;
-        const Point3d midPoint = leftPoint + (rightPoint - leftPoint) * mid;
+        const Vec3 midPoint = leftPoint + (rightPoint - leftPoint) * mid;
 
         if (mid - left < minDistance)
         {
@@ -290,10 +290,10 @@ void smoothenBoundary(mesh::Mesh& filteredMesh,
             // move along the longest edge to avoid degenerate triangles
             const auto visibleVertexId = [&] {
                 const auto visibleVertexId1 = triangle.v[(hiddenIdx + 1) % 3];
-                const double length1 = (filteredMesh.pts[visibleVertexId1] - filteredMesh.pts[hiddenVertexId]).size();
+                const double length1 = (filteredMesh.pts[visibleVertexId1] - filteredMesh.pts[hiddenVertexId]).norm();
 
                 const auto visibleVertexId2 = triangle.v[(hiddenIdx + 2) % 3];
-                const double length2 = (filteredMesh.pts[visibleVertexId2] - filteredMesh.pts[hiddenVertexId]).size();
+                const double length2 = (filteredMesh.pts[visibleVertexId2] - filteredMesh.pts[hiddenVertexId]).norm();
 
                 return length1 > length2 ? visibleVertexId1 : visibleVertexId2;
             }();

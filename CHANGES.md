@@ -1,5 +1,11 @@
 # AliceVision Changelog
 
+## Unreleased
+
+### API Changes
+
+- [mvsData] Use Eigen types in the MVS modules: `Point2d`, `Point3d`, `Matrix3x3` and `Matrix3x4` are replaced by `Vec2`, `Vec3`, `Mat3` and `Mat34` from `aliceVision/numeric/numeric.hpp`, and their headers are removed, as well as `Point4d.hpp`. Unlike the previous types, the Eigen ones are not initialized to zero and the matrices are stored in column-major order
+
 ## Release 3.4.0 (2026/12/24)
 
 AliceVision 3.4.0 adopts USD as its scene format: by default, SfMData is now read and written as USD. The release also improves the accuracy and robustness of Structure-from-Motion and camera tracking. LiDAR joins the official pipelines, results are now repeatable, and macOS is supported again.

@@ -30,3 +30,12 @@ alicevision_add_library(aliceVision_mvsUtils
         aliceVision_system
         Boost::boost
 )
+
+# Unit tests
+alicevision_add_test(multiViewParams_test.cpp
+    NAME "mvsUtils_multiViewParams"
+    LINKS aliceVision_mvsUtils
+        aliceVision_camera
+        aliceVision_image
+        aliceVision_sfmData
+)

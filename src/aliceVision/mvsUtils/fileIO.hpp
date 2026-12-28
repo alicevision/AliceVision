@@ -7,7 +7,7 @@
 #pragma once
 
 #include <aliceVision/image/Image.hpp>
-#include <aliceVision/mvsData/Matrix3x4.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsUtils/MultiViewParams.hpp>
 #include <aliceVision/mvsUtils/ImagesCache.hpp>
 
@@ -56,7 +56,7 @@ std::string getFileNameFromIndex(const MultiViewParams& mp,
  * @param[in] in the file stream
  * @return 3x4 matrix
  */
-Matrix3x4 load3x4MatrixFromFile(std::istream& in);
+Mat34 load3x4MatrixFromFile(std::istream& in);
 
 template<class Image>
 void loadImage(const std::string& path, const MultiViewParams& mp, int camId, Image& img, image::EImageColorSpace colorspace, ECorrectEV correctEV);

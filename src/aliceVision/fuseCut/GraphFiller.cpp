@@ -117,7 +117,7 @@ void GraphFiller::rayMarchingGraphEmpty(int vertexIndex,
 {
     const int maxint = std::numeric_limits<int>::max();
 
-    const Point3d& originPt = _verticesCoords[vertexIndex];
+    const Vec3& originPt = _verticesCoords[vertexIndex];
 
     assert(cam >= 0);
     assert(cam < _mp.ncams);
@@ -129,28 +129,27 @@ void GraphFiller::rayMarchingGraphEmpty(int vertexIndex,
 
     // Initialisation
     GeometryIntersection geometry(vertexIndex);  // Starting on global vertex index
-    Point3d intersectPt = originPt;
+    Vec3 intersectPt = originPt;
     // toTheCam
-    const double pointCamDistance = (_mp.CArr[cam] - originPt).size();
+    const double pointCamDistance = (_mp.CArr[cam] - originPt).norm();
 
     TetrahedronsRayMarching marching(_tetrahedralization, vertexIndex, _camsVertexes[cam], false);
 
     Facet lastIntersectedFacet;
     bool lastGeoIsVertex = false;
     // Break only when we reach our camera vertex (as long as we find a next geometry)
-    while (geometry.type != EGeometryType::Vertex || (_mp.CArr[cam] - intersectPt).size() >= 1.0e-3)
+    while (geometry.type != EGeometryType::Vertex || (_mp.CArr[cam] - intersectPt).norm() >= 1.0e-3)
     {
         lastGeoIsVertex = false;
         // Keep previous information
         const GeometryIntersection previousGeometry = geometry;
-        const Point3d lastIntersectPt = intersectPt;
+        const Vec3 lastIntersectPt = intersectPt;
 
-        
         geometry = marching.intersectNextGeom();
         Eigen::Vector3d eintersectPt = marching.getIntersectionPoint();
-        intersectPt.x = eintersectPt.x();
-        intersectPt.y = eintersectPt.y();
-        intersectPt.z = eintersectPt.z();
+        intersectPt.x() = eintersectPt.x();
+        intersectPt.y() = eintersectPt.y();
+        intersectPt.z() = eintersectPt.z();
 
         if (geometry.type == EGeometryType::None)
         {
@@ -185,7 +184,7 @@ void GraphFiller::rayMarchingGraphEmpty(int vertexIndex,
         }
 
         // Declare the last part of the empty path as connected to EMPTY (S node in the graph cut)
-        if (lastIntersectedFacet.cellIndex != GEO::NO_CELL && (_mp.CArr[cam] - intersectPt).size() < 0.2 * pointCamDistance)
+        if (lastIntersectedFacet.cellIndex != GEO::NO_CELL && (_mp.CArr[cam] - intersectPt).norm() < 0.2 * pointCamDistance)
         {
             boost::atomic_ref<float>{_cellsAttr[lastIntersectedFacet.cellIndex].cellSWeight} = (float)maxint;
         }
@@ -212,7 +211,7 @@ void GraphFiller::rayMarchingGraphFull(int vertexIndex,
     }
 
     const int maxint = std::numeric_limits<int>::max();
-    const Point3d& originPt = _verticesCoords[vertexIndex];
+    const Vec3& originPt = _verticesCoords[vertexIndex];
     const double pixSize = _verticesAttr[vertexIndex].pixSize;
     const double maxDist = nPixelSizeBehind * pixSize;
 
@@ -223,26 +222,24 @@ void GraphFiller::rayMarchingGraphFull(int vertexIndex,
 
     // Initialisation
     GeometryIntersection geometry(vertexIndex);  // Starting on global vertex index
-    Point3d intersectPt = originPt;
+    Vec3 intersectPt = originPt;
 
     TetrahedronsRayMarching marching(_tetrahedralization, vertexIndex, _camsVertexes[cam], true);
 
     bool firstIteration = true;
     Facet lastIntersectedFacet;
     // While we are within the surface margin (as long as we find a next geometry)
-    while ((originPt - intersectPt).size() < maxDist)
+    while ((originPt - intersectPt).norm() < maxDist)
     {
         // Keep previous information
         const GeometryIntersection previousGeometry = geometry;
-        const Point3d lastIntersectPt = intersectPt;
-
-
+        const Vec3 lastIntersectPt = intersectPt;
 
         geometry = marching.intersectNextGeom();
         Eigen::Vector3d eintersectPt = marching.getIntersectionPoint();
-        intersectPt.x = eintersectPt.x();
-        intersectPt.y = eintersectPt.y();
-        intersectPt.z = eintersectPt.z();
+        intersectPt.x() = eintersectPt.x();
+        intersectPt.y() = eintersectPt.y();
+        intersectPt.z() = eintersectPt.z();
 
         if (geometry.type == EGeometryType::None)
         {
@@ -290,7 +287,7 @@ void GraphFiller::forceTedgesByGradientIJCV(float nPixelSizeBehind)
             continue;
         }
 
-        const Point3d& originPt = _verticesCoords[vertexIndex];
+        const Vec3& originPt = _verticesCoords[vertexIndex];
         // For each camera that has visibility over the vertex v (vertexIndex)
         for (const int cam : v.cams)
         {
@@ -304,7 +301,7 @@ void GraphFiller::forceTedgesByGradientIJCV(float nPixelSizeBehind)
             {
                 // Initialisation
                 GeometryIntersection geometry(vertexIndex);  // Starting on global vertex index
-                Point3d intersectPt = originPt;
+                Vec3 intersectPt = originPt;
                 // toTheCam
 
                 if (_camsVertexes[cam] < 0)
@@ -315,11 +312,11 @@ void GraphFiller::forceTedgesByGradientIJCV(float nPixelSizeBehind)
                 TetrahedronsRayMarching marching(_tetrahedralization, vertexIndex, _camsVertexes[cam], false);
 
                 // As long as we find a next geometry
-                Point3d lastIntersectPt = originPt;
+                Vec3 lastIntersectPt = originPt;
                 // Iterate on geometries in the direction of camera's vertex within margin defined by maxDist (as long as we find a next geometry)
-                while ((geometry.type != EGeometryType::Vertex || (_mp.CArr[cam] - intersectPt).size() > 1.0e-3)  // We reach our camera vertex
+                while ((geometry.type != EGeometryType::Vertex || (_mp.CArr[cam] - intersectPt).norm() > 1.0e-3)  // We reach our camera vertex
                        &&
-                       (lastIntersectPt - originPt).size() <= (nsigmaJumpPart + nsigmaFrontSilentPart) * maxDist)  // We are to far from the originPt
+                       (lastIntersectPt - originPt).norm() <= (nsigmaJumpPart + nsigmaFrontSilentPart) * maxDist)  // We are to far from the originPt
                 {
                     // Keep previous information
                     const GeometryIntersection previousGeometry = geometry;
@@ -327,9 +324,9 @@ void GraphFiller::forceTedgesByGradientIJCV(float nPixelSizeBehind)
 
                     geometry = marching.intersectNextGeom();
                     Eigen::Vector3d eintersectPt = marching.getIntersectionPoint();
-                    intersectPt.x = eintersectPt.x();
-                    intersectPt.y = eintersectPt.y();
-                    intersectPt.z = eintersectPt.z();
+                    intersectPt.x() = eintersectPt.x();
+                    intersectPt.y() = eintersectPt.y();
+                    intersectPt.z() = eintersectPt.z();
 
                     if (geometry.type == EGeometryType::None)
                     {
@@ -341,7 +338,7 @@ void GraphFiller::forceTedgesByGradientIJCV(float nPixelSizeBehind)
                         GeometryIntersection previousGeometry = marching.getPreviousIntersection();
 
                         const GC_cellInfo& c = _cellsAttr[previousGeometry.facet.cellIndex];
-                        if ((lastIntersectPt - originPt).size() > nsigmaFrontSilentPart * maxDist)  // (p-originPt).size() > 2 * sigma
+                        if ((lastIntersectPt - originPt).norm() > nsigmaFrontSilentPart * maxDist)  // (p-originPt).size() > 2 * sigma
                         {
                             maxJump = std::max(maxJump, c.emptinessScore);
                         }
@@ -355,17 +352,16 @@ void GraphFiller::forceTedgesByGradientIJCV(float nPixelSizeBehind)
             {
                 // Initialisation
                 GeometryIntersection geometry(vertexIndex);
-                Point3d intersectPt = originPt;
+                Vec3 intersectPt = originPt;
 
-               
                 TetrahedronsRayMarching marching(_tetrahedralization, vertexIndex, _camsVertexes[cam], true);
 
                 Facet lastIntersectedFacet;
                 bool firstIteration = true;
-                Point3d lastIntersectPt = originPt;
+                Vec3 lastIntersectPt = originPt;
 
                 // While we are within the surface margin defined by maxDist (as long as we find a next geometry)
-                while ((lastIntersectPt - originPt).size() <= nsigmaBackSilentPart * maxDist)
+                while ((lastIntersectPt - originPt).norm() <= nsigmaBackSilentPart * maxDist)
                 {
                     // Keep previous information
                     const GeometryIntersection previousGeometry = geometry;
@@ -375,9 +371,9 @@ void GraphFiller::forceTedgesByGradientIJCV(float nPixelSizeBehind)
                     geometry = marching.intersectNextGeom();
 
                     Eigen::Vector3d eintersectPt = marching.getIntersectionPoint();
-                    intersectPt.x = eintersectPt.x();
-                    intersectPt.y = eintersectPt.y();
-                    intersectPt.z = eintersectPt.z();
+                    intersectPt.x() = eintersectPt.x();
+                    intersectPt.y() = eintersectPt.y();
+                    intersectPt.z() = eintersectPt.z();
                     
 
                     if (geometry.type == EGeometryType::None)

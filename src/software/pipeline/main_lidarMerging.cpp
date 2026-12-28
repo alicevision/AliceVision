@@ -23,12 +23,12 @@ using namespace aliceVision;
 
 namespace po = boost::program_options;
 
-inline size_t computeHash(const Point3d& pt)
+inline size_t computeHash(const Vec3& pt)
 {
     size_t seed = 0;
-    stl::hash_combine(seed, size_t(pt.x * 100.0));
-    stl::hash_combine(seed, size_t(pt.y * 100.0));
-    stl::hash_combine(seed, size_t(pt.z * 100.0));
+    stl::hash_combine(seed, size_t(pt.x() * 100.0));
+    stl::hash_combine(seed, size_t(pt.y() * 100.0));
+    stl::hash_combine(seed, size_t(pt.z() * 100.0));
     return seed;
 }
 
@@ -107,7 +107,7 @@ int aliceVision_main(int argc, char* argv[])
         int count = 0;
         for (int indexPt = 0; indexPt < meshReference.pts.size(); indexPt++)
         {
-            const Point3d& pt = meshReference.pts[indexPt];
+            const Vec3& pt = meshReference.pts[indexPt];
 
             // Lookup if the point exist in the global mesh
             size_t hash = computeHash(pt);
@@ -118,7 +118,7 @@ int aliceVision_main(int argc, char* argv[])
             {
                 for (const auto& idx : it->second)
                 {
-                    const Point3d& otherPt = globalMesh.pts[idx];
+                    const Vec3& otherPt = globalMesh.pts[idx];
                     if (otherPt == pt)
                     {
                         found = true;

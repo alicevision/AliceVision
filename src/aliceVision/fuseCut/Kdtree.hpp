@@ -16,8 +16,8 @@ struct PointVectorAdaptator
     using Derived = PointVectorAdaptator;  //!< In this case the dataset class is myself.
     using T = double;
 
-    const std::vector<Point3d>& _data;
-    PointVectorAdaptator(const std::vector<Point3d>& data)
+    const std::vector<Vec3>& _data;
+    PointVectorAdaptator(const std::vector<Vec3>& data)
       : _data(data)
     {}
 
@@ -32,7 +32,7 @@ struct PointVectorAdaptator
     // Returns the dim'th component of the idx'th point in the class:
     // Since this is inlined and the "dim" argument is typically an immediate value, the
     //  "if/else's" are actually solved at compile time.
-    inline T kdtree_get_pt(const size_t idx, int dim) const { return _data.at(idx).m[dim]; }
+    inline T kdtree_get_pt(const size_t idx, int dim) const { return _data.at(idx)(dim); }
 
     // Optional bounding-box computation: return false to default to a standard bbox computation loop.
     //   Return true if the BBOX was already computed by the class and returned in "bb" so it can be avoided to redo it again.
@@ -109,9 +109,9 @@ class Tree
     std::unique_ptr<PointVectorAdaptator> _pointCloudRef;
 
   public:
-    Tree(const std::vector<Point3d>& verticesCoords) { initKdTree(verticesCoords); }
+    Tree(const std::vector<Vec3>& verticesCoords) { initKdTree(verticesCoords); }
 
-    void initKdTree(const std::vector<Point3d>& verticesCoords)
+    void initKdTree(const std::vector<Vec3>& verticesCoords)
     {
         ALICEVISION_LOG_INFO("Build nanoflann KdTree index.");
         _pointCloudRef = std::make_unique<PointVectorAdaptator>(verticesCoords);
@@ -120,14 +120,14 @@ class Tree
         ALICEVISION_LOG_INFO("KdTree created for " << verticesCoords.size() << " points.");
     }
 
-    bool locateNearestVertex(const Point3d& p, std::size_t& index, double& sq_dist) const
+    bool locateNearestVertex(const Vec3& p, std::size_t& index, double& sq_dist) const
     {
         index = std::numeric_limits<std::size_t>::max();
         sq_dist = std::numeric_limits<double>::max();
 
         nanoflann::KNNResultSet<double, std::size_t> resultSet(1);
         resultSet.init(&index, &sq_dist);
-        if (!_tree->findNeighbors(resultSet, p.m, nanoflann::SearchParameters()))
+        if (!_tree->findNeighbors(resultSet, p.data(), nanoflann::SearchParameters()))
         {
             return false;
         }
