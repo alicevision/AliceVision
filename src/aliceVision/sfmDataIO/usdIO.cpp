@@ -444,21 +444,22 @@ void writeIntrinsics(const UsdStageRefPtr& stage, const sfmData::SfMData& sfmDat
         const auto scaleOffset = std::dynamic_pointer_cast<camera::IntrinsicScaleOffset>(intrinsicPtr);
         if (scaleOffset)
         {
-            const Vec2 scale = scaleOffset->getScale();
             const Vec2 principalPoint = scaleOffset->getPrincipalPoint();
+            setAttr(intrinsicPrim, "av:focalLength", SdfValueTypeNames->Double, scaleOffset->getFocalLength());
+            setAttr(intrinsicPrim, "av:initialFocalLength", SdfValueTypeNames->Double, scaleOffset->getInitialFocalLength());
+            setAttr(intrinsicPrim, "av:pixelRatio", SdfValueTypeNames->Double, scaleOffset->getPixelAspectRatio());
+
+            // Layout of the version 1.2.14, ignored by our reader: AliceVision 3.4.0 and older do not check the version
+            // of the file, and would silently use a focal length of 1 pixel without these attributes.
+            const Vec2 scale = scaleOffset->getScale();
             const Vec2 initialScale = scaleOffset->getInitialScale();
-            setAttr(intrinsicPrim,
-                "av:focalLengthPix",
-                SdfValueTypeNames->Double2,
-                GfVec2d(scale.x(), scale.y()));
+            setAttr(intrinsicPrim, "av:focalLengthPix", SdfValueTypeNames->Double2, GfVec2d(scale.x(), scale.y()));
+            setAttr(intrinsicPrim, "av:initialScale", SdfValueTypeNames->Double2, GfVec2d(initialScale.x(), initialScale.y()));
+
             setAttr(intrinsicPrim,
                 "av:principalPoint",
                 SdfValueTypeNames->Double2,
                 GfVec2d(principalPoint.x(), principalPoint.y()));
-            setAttr(intrinsicPrim,
-                "av:initialScale",
-                SdfValueTypeNames->Double2,
-                GfVec2d(initialScale.x(), initialScale.y()));
             setAttr(intrinsicPrim, "av:ratioLocked", SdfValueTypeNames->Bool, scaleOffset->isRatioLocked());
             setAttr(intrinsicPrim, "av:offsetLocked", SdfValueTypeNames->Bool, scaleOffset->isOffsetLocked());
             setAttr(intrinsicPrim, "av:scaleLocked", SdfValueTypeNames->Bool, scaleOffset->isScaleLocked());
@@ -1234,9 +1235,6 @@ void loadIntrinsics(const UsdStageRefPtr& stage, const ExportPaths& paths, sfmDa
             }
         }
 
-        GfVec2d focalLengthPix(1.0, 1.0);
-        getAttr(intrinsicPrim, "av:focalLengthPix", focalLengthPix);
-
         GfVec2d principalPoint(static_cast<double>(imageWidth) * 0.5, static_cast<double>(imageHeight) * 0.5);
         getAttr(intrinsicPrim, "av:principalPoint", principalPoint);
 
@@ -1249,14 +1247,15 @@ void loadIntrinsics(const UsdStageRefPtr& stage, const ExportPaths& paths, sfmDa
         const camera::EDISTORTION distortionType = distortion ? distortion->getType() : camera::DISTORTION_NONE;
         const camera::EUNDISTORTION undistortionType = undistortion ? undistortion->getType() : camera::UNDISTORTION_NONE;
 
+        // The focal length is set below, as its conversion to pixels requires the sensor width
         std::shared_ptr<camera::IntrinsicBase> intrinsic =
             camera::createIntrinsic(intrinsicType,
                                     distortionType,
                                     undistortionType,
                                     imageWidth,
                                     imageHeight,
-                                    focalLengthPix[0],
-                                    focalLengthPix[1],
+                                    1.0,
+                                    1.0,
                                     offsetX,
                                     offsetY);
 
@@ -1264,8 +1263,8 @@ void loadIntrinsics(const UsdStageRefPtr& stage, const ExportPaths& paths, sfmDa
         {
             intrinsic = std::make_shared<camera::Pinhole>(imageWidth,
                                                           imageHeight,
-                                                          focalLengthPix[0],
-                                                          focalLengthPix[1],
+                                                          1.0,
+                                                          1.0,
                                                           offsetX,
                                                           offsetY);
         }
@@ -1303,11 +1302,16 @@ void loadIntrinsics(const UsdStageRefPtr& stage, const ExportPaths& paths, sfmDa
         const auto scaleOffset = std::dynamic_pointer_cast<camera::IntrinsicScaleOffset>(intrinsic);
         if (scaleOffset)
         {
-            GfVec2d initialScale(-1.0, -1.0);
-            if (getAttr(intrinsicPrim, "av:initialScale", initialScale))
-            {
-                scaleOffset->setInitialScale(Vec2(initialScale[0], initialScale[1]));
-            }
+            double pixelRatio = 1.0;
+            getAttr(intrinsicPrim, "av:pixelRatio", pixelRatio);
+
+            double focalLength = 1.0;
+            getAttr(intrinsicPrim, "av:focalLength", focalLength);
+            scaleOffset->setFocalLength(focalLength, pixelRatio);
+
+            double initialFocalLength = -1.0;
+            getAttr(intrinsicPrim, "av:initialFocalLength", initialFocalLength);
+            scaleOffset->setInitialFocalLength(initialFocalLength, pixelRatio);
 
             bool ratioLocked = true;
             if (getAttr(intrinsicPrim, "av:ratioLocked", ratioLocked))

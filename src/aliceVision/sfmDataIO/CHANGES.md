@@ -18,6 +18,9 @@ Never edit an existing migration: it targets its own version, not the current on
 
 ## Develop Version
 
+### File Version 1.2.15
+- USD: The focal length and the initial focal length are now in millimeters, as in JSON. They are stored in `av:focalLength`, `av:initialFocalLength` and `av:pixelRatio`. `av:focalLengthPix` and `av:initialScale` are deprecated: they are still written for older AliceVision versions, but not read anymore.
+
 ### File Version 1.2.1
 - The principal point (the projection of the optical center) is now relative to the center of image (and no more to the top-left corner). It is defined in pixel coordinates in all cases.
 

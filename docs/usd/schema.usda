@@ -126,7 +126,21 @@ class "AvIntrinsicPinhole" (
     }
 )
 {
-    double2 av:focalLengthPix = (0, 0)
+    double av:focalLength = 0 (
+        doc = "Focal length in millimeters, along the image height"
+    )
+    double av:initialFocalLength = -1 (
+        doc = "Initial focal length in millimeters, along the image height. Negative if not set"
+    )
+    double av:pixelRatio = 1 (
+        doc = "Focal length in pixels along the image height, divided by the one along the image width"
+    )
+    double2 av:focalLengthPix = (0, 0) (
+        doc = "Deprecated, only written for AliceVision 3.4.0 and older: focal length in pixels"
+    )
+    double2 av:initialScale = (-1, -1) (
+        doc = "Deprecated, only written for AliceVision 3.4.0 and older: initial focal length in pixels"
+    )
     double2 av:principalPoint = (0, 0)
 }
 
@@ -138,7 +152,21 @@ class "AvIntrinsicEquidistant" (
     }
 )
 {
-    double2 av:focalLengthPix = (0, 0)
+    double av:focalLength = 0 (
+        doc = "Focal length in millimeters, along the image height"
+    )
+    double av:initialFocalLength = -1 (
+        doc = "Initial focal length in millimeters, along the image height. Negative if not set"
+    )
+    double av:pixelRatio = 1 (
+        doc = "Focal length in pixels along the image height, divided by the one along the image width"
+    )
+    double2 av:focalLengthPix = (0, 0) (
+        doc = "Deprecated, only written for AliceVision 3.4.0 and older: focal length in pixels"
+    )
+    double2 av:initialScale = (-1, -1) (
+        doc = "Deprecated, only written for AliceVision 3.4.0 and older: initial focal length in pixels"
+    )
     double2 av:principalPoint = (0, 0)
     double av:circleRadius = 0
     double2 av:circleCenter = (0, 0)
@@ -152,7 +180,21 @@ class "AvIntrinsicEquirectangular" (
     }
 )
 {
-    double2 av:focalLengthPix = (0, 0)
+    double av:focalLength = 0 (
+        doc = "Focal length in millimeters, along the image height"
+    )
+    double av:initialFocalLength = -1 (
+        doc = "Initial focal length in millimeters, along the image height. Negative if not set"
+    )
+    double av:pixelRatio = 1 (
+        doc = "Focal length in pixels along the image height, divided by the one along the image width"
+    )
+    double2 av:focalLengthPix = (0, 0) (
+        doc = "Deprecated, only written for AliceVision 3.4.0 and older: focal length in pixels"
+    )
+    double2 av:initialScale = (-1, -1) (
+        doc = "Deprecated, only written for AliceVision 3.4.0 and older: initial focal length in pixels"
+    )
     double2 av:principalPoint = (0, 0)
 }
 
