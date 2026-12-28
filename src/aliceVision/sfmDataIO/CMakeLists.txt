@@ -37,11 +37,13 @@ if (ALICEVISION_HAVE_ALEMBIC)
     list(APPEND sfmDataIO_files_headers
         AlembicExporter.hpp
         AlembicImporter.hpp
+        AlembicMigration.hpp
         ExternalAlembicImporter.hpp
     )
     list(APPEND sfmDataIO_files_sources
         AlembicExporter.cpp
         AlembicImporter.cpp
+        AlembicMigration.cpp
         ExternalAlembicImporter.cpp
     )
 endif()
@@ -123,6 +125,10 @@ alicevision_add_test(jsonMigration_test.cpp
 )
 
 if (ALICEVISION_HAVE_ALEMBIC)
+    alicevision_add_test(AlembicMigration_test.cpp
+        NAME "sfmDataIO_alembicMigration"
+        LINKS aliceVision_sfmDataIO
+    )
     alicevision_add_test(sfmDataIOCompatibilityAbc_test.cpp
         NAME "sfmDataIOCompatibilityAbc"
         LINKS aliceVision_sfmData

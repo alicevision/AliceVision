@@ -6,6 +6,7 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "AlembicImporter.hpp"
+#include "AlembicMigration.hpp"
 
 #include <Alembic/AbcGeom/All.h>
 #include <Alembic/AbcCoreFactory/All.h>
@@ -227,23 +228,21 @@ bool readPointCloud(const Version& abcVersion, IObject iObj, M44d mat, sfmData::
         }
     }
 
+    const MigrationChain<Vec3>& pointMigrations = alembicPointMigrations();
+
     // Number of points before adding the Alembic data
     const std::size_t nbPointsInit = sfmdata.getLandmarks().size();
     for (std::size_t point3d_i = 0; point3d_i < positions->size(); ++point3d_i)
     {
         const P3fArraySamplePtr::element_type::value_type& pos_i = positions->get()[point3d_i];
 
+        Vec3 point3d(pos_i.x, pos_i.y, pos_i.z);
+        pointMigrations.apply(abcVersion, point3d);
+
         sfmData::Landmark& landmark = sfmdata.getLandmarks()[nbPointsInit + point3d_i];
 
-        if (abcVersion < Version(1, 2, 3))
-        {
-            landmark = sfmData::Landmark(Vec3(pos_i.x, pos_i.y, pos_i.z), feature::EImageDescriberType::UNKNOWN);
-        }
-        else
-        {
-            // convert from computer graphics convention (opengl-like) to computer vision
-            landmark = sfmData::Landmark(Vec3(pos_i.x, -pos_i.y, -pos_i.z), feature::EImageDescriberType::UNKNOWN);
-        }
+        // convert from computer graphics convention (opengl-like) to computer vision
+        landmark = sfmData::Landmark(Vec3(point3d.x(), -point3d.y(), -point3d.z()), feature::EImageDescriberType::UNKNOWN);
 
         if (sampleColors)
         {
@@ -520,12 +519,9 @@ bool readCamera(const Version& abcVersion,
     std::string imagePath;
     std::vector<unsigned int> sensorSize_pix = {0, 0};
     std::vector<double> sensorSize_mm = {0, 0};
-    std::string mvg_intrinsicType = EINTRINSIC_enumToString(EINTRINSIC::PINHOLE_CAMERA);
+    AlembicIntrinsic abcIntrinsic;
     std::string mvg_intrinsicInitializationMode = EInitMode_enumToString(EInitMode::NONE);
     std::string mvg_intrinsicDistortionInitializationMode = EInitMode_enumToString(EInitMode::NONE);
-    std::string mvg_distortionType = EDISTORTION_enumToString(EDISTORTION::DISTORTION_NONE);
-    std::string mvg_undistortionType = EDISTORTION_enumToString(EDISTORTION::DISTORTION_NONE);
-    std::vector<double> mvg_intrinsicParams;
     std::vector<IndexT> mvg_ancestorImagesParams;
     Vec2 initialFocalLengthPix = {-1, -1};
     double fisheyeCenterX = 0.0;
@@ -549,14 +545,6 @@ bool readCamera(const Version& abcVersion,
     bool lockRatio = true;
     bool lockOffset = false;
     bool lockScale = false;
-    bool lockDistortion = false;
-    std::vector<double> distortionParams;
-    std::vector<double> undistortionParams;
-    Vec2 undistortionOffset = {0, 0};
-    double undistortionDiagonal = 0.0;
-    double undistortionPixelAspectRatio = 1.0;
-    bool undistortionDesqueezed = false;
-    bool undistortionLocked = false;
     std::string serialNumber = "";
 
     if (userProps)
@@ -671,15 +659,15 @@ bool readCamera(const Version& abcVersion,
             }
             if (const Alembic::Abc::PropertyHeader* propHeader = userProps.getPropertyHeader("mvg_intrinsicType"))
             {
-                mvg_intrinsicType = getAbcProp<Alembic::Abc::IStringProperty>(userProps, *propHeader, "mvg_intrinsicType", sampleFrame);
+                abcIntrinsic.type = getAbcProp<Alembic::Abc::IStringProperty>(userProps, *propHeader, "mvg_intrinsicType", sampleFrame);
             }
             if (const Alembic::Abc::PropertyHeader* propHeader = userProps.getPropertyHeader("mvg_distortionType"))
             {
-                mvg_distortionType = getAbcProp<Alembic::Abc::IStringProperty>(userProps, *propHeader, "mvg_distortionType", sampleFrame);
+                abcIntrinsic.distortionType = getAbcProp<Alembic::Abc::IStringProperty>(userProps, *propHeader, "mvg_distortionType", sampleFrame);
             }
             if (const Alembic::Abc::PropertyHeader* propHeader = userProps.getPropertyHeader("mvg_undistortionType"))
             {
-                mvg_undistortionType = getAbcProp<Alembic::Abc::IStringProperty>(userProps, *propHeader, "mvg_undistortionType", sampleFrame);
+                abcIntrinsic.undistortionType = getAbcProp<Alembic::Abc::IStringProperty>(userProps, *propHeader, "mvg_undistortionType", sampleFrame);
             }
             if (const Alembic::Abc::PropertyHeader* propHeader = userProps.getPropertyHeader("mvg_intrinsicInitializationMode"))
             {
@@ -718,7 +706,7 @@ bool readCamera(const Version& abcVersion,
                 Alembic::Abc::IDoubleArrayProperty prop(userProps, "mvg_intrinsicParams");
                 Alembic::Abc::IDoubleArrayProperty::sample_ptr_type sample;
                 prop.get(sample, ISampleSelector(sampleFrame));
-                mvg_intrinsicParams.assign(sample->get(), sample->get() + sample->size());
+                abcIntrinsic.params.assign(sample->get(), sample->get() + sample->size());
             }
 
             if (userProps.getPropertyHeader("mvg_ancestorImagesParams"))
@@ -735,11 +723,11 @@ bool readCamera(const Version& abcVersion,
                 Alembic::Abc::IDoubleArrayProperty prop(userProps, "mvg_distortionParams");
                 Alembic::Abc::IDoubleArrayProperty::sample_ptr_type sample;
                 prop.get(sample, ISampleSelector(sampleFrame));
-                distortionParams.assign(sample->get(), sample->get() + sample->size());
+                abcIntrinsic.distortionParams.assign(sample->get(), sample->get() + sample->size());
             }
             if (const Alembic::Abc::PropertyHeader* propHeader = userProps.getPropertyHeader("mvg_distortionLocked"))
             {
-                lockDistortion = getAbcProp<Alembic::Abc::IBoolProperty>(userProps, *propHeader, "mvg_distortionLocked", sampleFrame);
+                abcIntrinsic.distortionLocked = getAbcProp<Alembic::Abc::IBoolProperty>(userProps, *propHeader, "mvg_distortionLocked", sampleFrame);
             }
             if (userProps.getPropertyHeader("mvg_undistortionParams"))
             {
@@ -747,31 +735,31 @@ bool readCamera(const Version& abcVersion,
                 Alembic::Abc::IDoubleArrayProperty prop(userProps, "mvg_undistortionParams");
                 Alembic::Abc::IDoubleArrayProperty::sample_ptr_type sample;
                 prop.get(sample, ISampleSelector(sampleFrame));
-                undistortionParams.assign(sample->get(), sample->get() + sample->size());
+                abcIntrinsic.undistortionParams.assign(sample->get(), sample->get() + sample->size());
                 // Undistortion offset
                 if (const Alembic::Abc::PropertyHeader* propHeader = userProps.getPropertyHeader("mvg_undistortionOffsetX"))
                 {
-                    undistortionOffset(0) = getAbcProp<Alembic::Abc::IDoubleProperty>(userProps, *propHeader, "mvg_undistortionOffsetX", sampleFrame);
+                    abcIntrinsic.undistortionOffset(0) = getAbcProp<Alembic::Abc::IDoubleProperty>(userProps, *propHeader, "mvg_undistortionOffsetX", sampleFrame);
                 }
                 if (const Alembic::Abc::PropertyHeader* propHeader = userProps.getPropertyHeader("mvg_undistortionOffsetY"))
                 {
-                    undistortionOffset(1) = getAbcProp<Alembic::Abc::IDoubleProperty>(userProps, *propHeader, "mvg_undistortionOffsetY", sampleFrame);
+                    abcIntrinsic.undistortionOffset(1) = getAbcProp<Alembic::Abc::IDoubleProperty>(userProps, *propHeader, "mvg_undistortionOffsetY", sampleFrame);
                 }
                 if (const Alembic::Abc::PropertyHeader* propHeader = userProps.getPropertyHeader("mvg_undistortionDiagonal"))
                 {
-                    undistortionDiagonal = getAbcProp<Alembic::Abc::IDoubleProperty>(userProps, *propHeader, "mvg_undistortionDiagonal", sampleFrame);
+                    abcIntrinsic.undistortionDiagonal = getAbcProp<Alembic::Abc::IDoubleProperty>(userProps, *propHeader, "mvg_undistortionDiagonal", sampleFrame);
                 }
                 if (const Alembic::Abc::PropertyHeader* propHeader = userProps.getPropertyHeader("mvg_undistortionPixelAspectRatio"))
                 {
-                    undistortionPixelAspectRatio = getAbcProp<Alembic::Abc::IDoubleProperty>(userProps, *propHeader, "mvg_undistortionPixelAspectRatio", sampleFrame);
+                    abcIntrinsic.undistortionPixelAspectRatio = getAbcProp<Alembic::Abc::IDoubleProperty>(userProps, *propHeader, "mvg_undistortionPixelAspectRatio", sampleFrame);
                 }
                 if (const Alembic::Abc::PropertyHeader* propHeader = userProps.getPropertyHeader("mvg_undistortionDesqueezed"))
                 {
-                    undistortionDesqueezed = getAbcProp<Alembic::Abc::IBoolProperty>(userProps, *propHeader, "mvg_undistortionDesqueezed", sampleFrame);
+                    abcIntrinsic.undistortionDesqueezed = getAbcProp<Alembic::Abc::IBoolProperty>(userProps, *propHeader, "mvg_undistortionDesqueezed", sampleFrame);
                 }
                 if (const Alembic::Abc::PropertyHeader* propHeader = userProps.getPropertyHeader("mvg_undistortionLocked"))
                 {
-                    undistortionLocked = getAbcProp<Alembic::Abc::IBoolProperty>(userProps, *propHeader, "mvg_undistortionLocked", sampleFrame);
+                    abcIntrinsic.undistortionLocked = getAbcProp<Alembic::Abc::IBoolProperty>(userProps, *propHeader, "mvg_undistortionLocked", sampleFrame);
                 }
             }
         }
@@ -788,32 +776,22 @@ bool readCamera(const Version& abcVersion,
         // imgWidth = haperture_cm * 10.0 * mm2pix;
         // imgHeight = vaperture_cm * 10.0 * mm2pix;
         
-        camera::EINTRINSIC intrinsicType;
-        camera::EDISTORTION distortionType;
-        camera::EUNDISTORTION undistortionType;
-        if (abcVersion < Version(1, 2, 8))
-        {
-            compatibilityStringToEnums(mvg_intrinsicType, intrinsicType, distortionType, undistortionType);
-        }
-        else 
-        {
-            intrinsicType = EINTRINSIC_stringToEnum(mvg_intrinsicType);
-            distortionType = EDISTORTION_stringToEnum(mvg_distortionType);
-            undistortionType = EUNDISTORTION_stringToEnum(mvg_undistortionType);
-        }
+        abcIntrinsic.width = sensorSize_pix.at(0);
+        abcIntrinsic.height = sensorSize_pix.at(1);
+        alembicIntrinsicMigrations().apply(abcVersion, abcIntrinsic);
 
         // create intrinsic parameters object
         std::shared_ptr<camera::IntrinsicBase> intrinsic = createIntrinsic(
-          /*intrinsic type*/ intrinsicType,
-          /*distortion type*/ distortionType,
-          /*undistortion type*/ undistortionType,
+          /*intrinsic type*/ EINTRINSIC_stringToEnum(abcIntrinsic.type),
+          /*distortion type*/ EDISTORTION_stringToEnum(abcIntrinsic.distortionType),
+          /*undistortion type*/ EUNDISTORTION_stringToEnum(abcIntrinsic.undistortionType),
           /*width*/ sensorSize_pix.at(0),
           /*height*/ sensorSize_pix.at(1));
 
         intrinsic->setSerialNumber(serialNumber);
         intrinsic->setSensorWidth(sensorSize_mm.at(0));
         intrinsic->setSensorHeight(sensorSize_mm.at(1));
-        intrinsic->importFromParams(mvg_intrinsicParams, abcVersion);
+        intrinsic->updateFromParams(abcIntrinsic.params);
         intrinsic->setInitializationMode(EInitMode_stringToEnum(mvg_intrinsicInitializationMode));
         intrinsic->setDistortionInitializationMode(EInitMode_stringToEnum(mvg_intrinsicDistortionInitializationMode));
 
@@ -835,33 +813,24 @@ bool readCamera(const Version& abcVersion,
             std::shared_ptr<camera::Distortion> distortion = intrinsicCasted->getDistortion();
             if (distortion)
             {
-                distortion->setParameters(distortionParams);    
+                distortion->setParameters(abcIntrinsic.distortionParams);
 
-                if (abcVersion >= Version(1, 2, 10))
-                {
-                    distortion->setLocked(lockDistortion);
-                }
+                distortion->setLocked(abcIntrinsic.distortionLocked);
             }
 
             std::shared_ptr<camera::Undistortion> undistortion = intrinsicCasted->getUndistortion();
             if (undistortion)
             {
-                undistortion->setParameters(undistortionParams);
-                undistortion->setOffset(undistortionOffset);
-                undistortion->setLocked(undistortionLocked);
+                undistortion->setParameters(abcIntrinsic.undistortionParams);
+                undistortion->setOffset(abcIntrinsic.undistortionOffset);
+                undistortion->setLocked(abcIntrinsic.undistortionLocked);
 
-                if (abcVersion >= Version(1, 2, 9))
-                {
-                    undistortion->setPixelAspectRatio(undistortionPixelAspectRatio);
-                    undistortion->setDesqueezed(undistortionDesqueezed);
-                }
+                undistortion->setPixelAspectRatio(abcIntrinsic.undistortionPixelAspectRatio);
+                undistortion->setDesqueezed(abcIntrinsic.undistortionDesqueezed);
 
                 // Restore the diagonal last: the setters above recompute it from the image size,
                 // which differs from the saved one after a non integer rescale.
-                if (abcVersion >= Version(1, 2, 7))
-                {
-                    undistortion->setDiagonal(undistortionDiagonal);
-                }
+                undistortion->setDiagonal(abcIntrinsic.undistortionDiagonal);
 
                 // If undistortion exists, distortion does not
                 intrinsicCasted->setDistortionObject(nullptr);
@@ -931,21 +900,14 @@ bool readCamera(const Version& abcVersion,
                 T(i, j) = mat[j][i];
             }
         }
+        alembicCameraTransformMigrations().apply(abcVersion, T);
 
         // convert from computer graphics convention (opengl-like) to computer vision
         Mat4 M = Mat4::Identity();
         M(1, 1) = -1.0;
         M(2, 2) = -1.0;
 
-        Mat4 T2;
-        if (abcVersion < Version(1, 2, 3))
-        {
-            T2 = (T * M).inverse();
-        }
-        else
-        {
-            T2 = (M * T * M).inverse();
-        }
+        const Mat4 T2 = (M * T * M).inverse();
 
         Pose3 pose(T2);
 
@@ -974,7 +936,7 @@ bool readCamera(const Version& abcVersion,
     return true;
 }
 
-bool readAncestor(const Version& abcVersion, const ICamera& camera, sfmData::SfMData& sfmdata)
+bool readAncestor(const ICamera& camera, sfmData::SfMData& sfmdata)
 {
     // Check if we have an associated image plane
     ICameraSchema cs = camera.getSchema();
@@ -1110,20 +1072,14 @@ bool readXform(const Version& abcVersion, IXform& xform, M44d& mat, sfmData::SfM
                 T(i, j) = mat[j][i];
             }
         }
+        alembicRigTransformMigrations().apply(abcVersion, T);
 
+        // convert from computer graphics convention (opengl-like) to computer vision
         Mat4 M = Mat4::Identity();
         M(1, 1) = -1.0;
         M(2, 2) = -1.0;
 
-        Mat4 T2;
-        if (abcVersion < Version(1, 2, 3))
-        {
-            T2 = T.inverse();
-        }
-        else
-        {
-            T2 = (M * T * M).inverse();
-        }
+        const Mat4 T2 = (M * T * M).inverse();
 
         Pose3 pose(T2);
 
@@ -1178,7 +1134,7 @@ void visitObject(const Version& abcVersion, IObject iObj, M44d mat, sfmData::SfM
         {
             if (iObj.getName().find("camera_ancestor") != std::string::npos)
             {
-                readAncestor(abcVersion, check_cam, sfmdata);
+                readAncestor(check_cam, sfmdata);
             }
             else
             {
@@ -1241,8 +1197,7 @@ void AlembicImporter::populateSfM(sfmData::SfMData& sfmdata, ESfMData flagsPart)
 
     Version abcVersion(vecAbcVersion[0], vecAbcVersion[1], vecAbcVersion[2]);
 
-    const Vec3i currentVersion = {ALICEVISION_SFMDATAIO_VERSION_MAJOR, ALICEVISION_SFMDATAIO_VERSION_MINOR, ALICEVISION_SFMDATAIO_VERSION_REVISION};
-    if (Version(currentVersion) < abcVersion)
+    if (currentFormatVersion() < abcVersion)
     {
         ALICEVISION_THROW_ERROR("File has a version more recent than this library");
     }
