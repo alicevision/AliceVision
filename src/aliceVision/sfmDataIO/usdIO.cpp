@@ -5,6 +5,7 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <aliceVision/sfmDataIO/usdIO.hpp>
+#include <aliceVision/sfmDataIO/usdMigration.hpp>
 
 #include <aliceVision/camera/camera.hpp>
 #include <aliceVision/camera/cameraCommon.hpp>
@@ -1843,8 +1844,6 @@ bool loadUSD(sfmData::SfMData& sfmData, const std::string& filename, ESfMData pa
         return false;
     }
 
-    sfmData.clear();
-
     UsdPrim sfmPrim = stage->GetDefaultPrim();
     if (!sfmPrim)
     {
@@ -1855,6 +1854,27 @@ bool loadUSD(sfmData::SfMData& sfmData, const std::string& filename, ESfMData pa
         ALICEVISION_LOG_ERROR("Cannot find AvSfMData root prim in file: " << filename);
         return false;
     }
+
+    // Upgrade the stage, so that everything below only deals with the current layout
+    {
+        GfVec3i fileVersion;
+        if (!getAttr(sfmPrim, "av:version", fileVersion))
+        {
+            ALICEVISION_LOG_ERROR("No format version in file: " << filename);
+            return false;
+        }
+
+        const Version version(fileVersion[0], fileVersion[1], fileVersion[2]);
+        if (currentFormatVersion() < version)
+        {
+            ALICEVISION_LOG_ERROR("File has a version more recent than this library: " << filename);
+            return false;
+        }
+
+        migrateUsdStage(usdMigrations(), version, stage);
+    }
+
+    sfmData.clear();
 
     const ExportPaths paths = computeExportPaths(sfmPrim.GetPath());
 

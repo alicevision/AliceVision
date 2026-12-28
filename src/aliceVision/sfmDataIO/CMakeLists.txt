@@ -53,10 +53,12 @@ if (ALICEVISION_HAVE_USD)
     list(APPEND sfmDataIO_files_headers
         UsdExporter.hpp
         usdIO.hpp
+        usdMigration.hpp
     )
     list(APPEND sfmDataIO_files_sources
         UsdExporter.cpp
         usdIO.cpp
+        usdMigration.cpp
     )
 endif()
 
@@ -123,6 +125,15 @@ alicevision_add_test(jsonMigration_test.cpp
           aliceVision_sfmDataIO
           aliceVision_system
 )
+
+if (ALICEVISION_HAVE_USD)
+    alicevision_add_test(usdMigration_test.cpp
+        NAME "sfmDataIO_usdMigration"
+        LINKS aliceVision_sfmData
+              aliceVision_sfmDataIO
+              aliceVision_system
+    )
+endif()
 
 if (ALICEVISION_HAVE_ALEMBIC)
     alicevision_add_test(AlembicMigration_test.cpp
