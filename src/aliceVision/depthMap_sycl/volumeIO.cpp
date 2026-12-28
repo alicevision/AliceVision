@@ -174,7 +174,7 @@ void exportSimilarityVolume(const SyclHostMemoryHeap<TSim, 3>& in_volumeSim_hmh,
                     continue;
                 const rgb c = getRGBFromJetColorMap(simValue / maxValue);
                 pointCloud.getLandmarks()[landmarkId] =
-                  sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+                  sfmData::Landmark(p, feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
                 ++landmarkId;
             }
@@ -224,7 +224,7 @@ void exportSimilarityVolumeCross(const SyclHostMemoryHeap<TSim, 3>& in_volumeSim
 
                 const rgb c = getRGBFromJetColorMap(simValue / maxValue);
                 pointCloud.getLandmarks()[landmarkId] =
-                  sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+                  sfmData::Landmark(p, feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
                 ++landmarkId;
             }
@@ -280,7 +280,7 @@ void exportSimilarityVolumeCross(const SyclHostMemoryHeap<TSimRefine, 3>& in_vol
 
                 const rgb c = getRGBFromJetColorMap(simValue / maxValue);
                 pointCloud.getLandmarks()[landmarkId] =
-                  sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+                  sfmData::Landmark(p, feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
                 ++landmarkId;
             }
@@ -350,7 +350,7 @@ void exportSimilarityVolumeTopographicCut(const SyclHostMemoryHeap<TSim, 3>& in_
 
             const rgb c = getRGBFromJetColorMap(simValueNorm);
             pointCloud.getLandmarks()[landmarkId] =
-              sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+              sfmData::Landmark(p, feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
             ++landmarkId;
         }
@@ -413,7 +413,7 @@ void exportSimilarityVolumeTopographicCut(const SyclHostMemoryHeap<TSimRefine, 3
 
             const rgb c = getRGBFromJetColorMap(simValueColor);
             pointCloud.getLandmarks()[landmarkId] =
-              sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+              sfmData::Landmark(p, feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
             ++landmarkId;
         }
@@ -472,7 +472,7 @@ void exportColorVolume(const SyclHostMemoryHeap<sycl::float4, 3>& in_volumeSim_h
                 sycl::float4 colorValue = in_volumeSim_hmh(vx, vy, vz);
                 const rgb c = float4_to_rgb(colorValue);  // TODO: convert Lab color into sRGB color
                 pointCloud.getLandmarks()[landmarkId] =
-                  sfmData::Landmark(Vec3(p.x(), p.y(), p.z()), feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
+                  sfmData::Landmark(p, feature::EImageDescriberType::UNKNOWN, image::RGBColor(c.r, c.g, c.b));
 
                 ++landmarkId;
             }

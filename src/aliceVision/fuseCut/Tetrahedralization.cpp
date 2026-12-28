@@ -139,10 +139,7 @@ bool Tetrahedralization::locate(const Eigen::Vector3d & p, CellIndex & foundCell
         //Build cell list of points
         for (int i = 0; i < 4; i++)
         {
-            const Vec3& pt = _vertices[c.indices[i]];
-            points[i].x() = pt.x();
-            points[i].y() = pt.y();
-            points[i].z() = pt.z();
+            points[i] = _vertices[c.indices[i]];
         }
 
         bool hasChange = false;
@@ -217,10 +214,7 @@ bool Tetrahedralization::isInside(const CellIndex & ci, const Eigen::Vector3d & 
 
     for (int i = 0; i < 4; i++)
     {
-        Vec3 pt = _vertices[cell.indices[i]];
-        pts[i].x() = pt.x();
-        pts[i].y() = pt.y();
-        pts[i].z() = pt.z();
+        pts[i] = _vertices[cell.indices[i]];
     }
 
     std::array<Eigen::Vector3d, 4> test;

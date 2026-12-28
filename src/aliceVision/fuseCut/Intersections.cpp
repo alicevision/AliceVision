@@ -24,19 +24,12 @@ TetrahedronsRayMarching::TetrahedronsRayMarching(const Tetrahedralization & tetr
 {
     const auto & vertices = tetra.getVertices();
 
-    const auto & ptOrigin = vertices[originId];
-    _origin.x() = ptOrigin.x();
-    _origin.y() = ptOrigin.y();
-    _origin.z() = ptOrigin.z();
+    _origin = vertices[originId];
 
     _intersectionPoint = _origin;
     _previousIntersectionPoint = _origin;
 
-    const auto & ptDest = vertices[destinationId];
-    Eigen::Vector3d dest;
-    dest.x() = ptDest.x();
-    dest.y() = ptDest.y();
-    dest.z() = ptDest.z();
+    const Vec3& dest = vertices[destinationId];
 
     _direction = (dest - _origin).normalized();
     if (away)
@@ -315,21 +308,6 @@ GeometryIntersection TetrahedronsRayMarching::rayIntersectTriangle(
     const Vec3& B = vertices[BvertexIndex];
     const Vec3& C = vertices[CvertexIndex];
 
-    Eigen::Vector3d eA;
-    eA.x() = A.x();
-    eA.y() = A.y();
-    eA.z() = A.z();
-
-    Eigen::Vector3d eB;
-    eB.x() = B.x();
-    eB.y() = B.y();
-    eB.z() = B.z();
-
-    Eigen::Vector3d eC;
-    eC.x() = C.x();
-    eC.y() = C.y();
-    eC.z() = C.z();
-
     const double ABSize = (A - B).norm();
     const double BCSize = (B - C).norm();
     const double ACSize = (A - C).norm();
@@ -340,7 +318,7 @@ GeometryIntersection TetrahedronsRayMarching::rayIntersectTriangle(
     
 
     Eigen::Vector3d tempIntersectPt;
-    const Eigen::Vector2d triangleUv = getLineTriangleIntersectBarycCoords(tempIntersectPt, eA, eB, eC);
+    const Eigen::Vector2d triangleUv = getLineTriangleIntersectBarycCoords(tempIntersectPt, A, B, C);
 
     if (!std::isnormal(tempIntersectPt.x()) 
         || !std::isnormal(tempIntersectPt.y()) 
@@ -387,12 +365,12 @@ GeometryIntersection TetrahedronsRayMarching::rayIntersectTriangle(
     {
         if (u < marginEpsilon)
         {
-            intersectPt = eA;
+            intersectPt = A;
             return GeometryIntersection(AvertexIndex);  // vertex A
         }
         if (u > 1.0 - marginEpsilon)
         {
-            intersectPt = eC;
+            intersectPt = C;
             return GeometryIntersection(CvertexIndex);  // vertex C
         }
 
@@ -403,7 +381,7 @@ GeometryIntersection TetrahedronsRayMarching::rayIntersectTriangle(
     {
         if (v > 1.0 - marginEpsilon)
         {
-            intersectPt = eB;
+            intersectPt = B;
             return GeometryIntersection(BvertexIndex);  // vertex B
         }
 

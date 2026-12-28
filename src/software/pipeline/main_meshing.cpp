@@ -99,8 +99,7 @@ void createDenseSfMData(const sfmData::SfMData& sfmData,
     for (std::size_t i = 0; i < vertices.size(); ++i)
     {
         const Vec3& point = vertices.at(i);
-        const Vec3 pt3D(point.x(), point.y(), point.z());
-        sfmData::Landmark landmark(pt3D, feature::EImageDescriberType::UNKNOWN);
+        sfmData::Landmark landmark(point, feature::EImageDescriberType::UNKNOWN);
         // set landmark observations from ptsCams if any
         if (!ptsCams[i].empty())
         {
@@ -108,7 +107,7 @@ void createDenseSfMData(const sfmData::SfMData& sfmData,
             {
                 const sfmData::View& view = sfmData.getView(mp.getViewId(cam));
                 const camera::IntrinsicBase* intrinsicPtr = sfmData.getIntrinsicPtr(view.getIntrinsicId());
-                const sfmData::Observation observation(intrinsicPtr->transformProject(sfmData.getPose(view).getTransform(), pt3D.homogeneous(), true),
+                const sfmData::Observation observation(intrinsicPtr->transformProject(sfmData.getPose(view).getTransform(), point.homogeneous(), true),
                                                        UndefinedIndexT,
                                                        unknownScale);  // apply distortion
                 landmark.getObservations()[view.getViewId()] = observation;

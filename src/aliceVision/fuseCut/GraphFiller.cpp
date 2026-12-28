@@ -146,10 +146,7 @@ void GraphFiller::rayMarchingGraphEmpty(int vertexIndex,
         const Vec3 lastIntersectPt = intersectPt;
 
         geometry = marching.intersectNextGeom();
-        Eigen::Vector3d eintersectPt = marching.getIntersectionPoint();
-        intersectPt.x() = eintersectPt.x();
-        intersectPt.y() = eintersectPt.y();
-        intersectPt.z() = eintersectPt.z();
+        intersectPt = marching.getIntersectionPoint();
 
         if (geometry.type == EGeometryType::None)
         {
@@ -236,10 +233,7 @@ void GraphFiller::rayMarchingGraphFull(int vertexIndex,
         const Vec3 lastIntersectPt = intersectPt;
 
         geometry = marching.intersectNextGeom();
-        Eigen::Vector3d eintersectPt = marching.getIntersectionPoint();
-        intersectPt.x() = eintersectPt.x();
-        intersectPt.y() = eintersectPt.y();
-        intersectPt.z() = eintersectPt.z();
+        intersectPt = marching.getIntersectionPoint();
 
         if (geometry.type == EGeometryType::None)
         {
@@ -323,10 +317,7 @@ void GraphFiller::forceTedgesByGradientIJCV(float nPixelSizeBehind)
                     lastIntersectPt = intersectPt;
 
                     geometry = marching.intersectNextGeom();
-                    Eigen::Vector3d eintersectPt = marching.getIntersectionPoint();
-                    intersectPt.x() = eintersectPt.x();
-                    intersectPt.y() = eintersectPt.y();
-                    intersectPt.z() = eintersectPt.z();
+                    intersectPt = marching.getIntersectionPoint();
 
                     if (geometry.type == EGeometryType::None)
                     {
@@ -370,10 +361,7 @@ void GraphFiller::forceTedgesByGradientIJCV(float nPixelSizeBehind)
 
                     geometry = marching.intersectNextGeom();
 
-                    Eigen::Vector3d eintersectPt = marching.getIntersectionPoint();
-                    intersectPt.x() = eintersectPt.x();
-                    intersectPt.y() = eintersectPt.y();
-                    intersectPt.z() = eintersectPt.z();
+                    intersectPt = marching.getIntersectionPoint();
                     
 
                     if (geometry.type == EGeometryType::None)

@@ -653,7 +653,7 @@ void PointCloud::addPointsFromCameraCenters(const StaticVector<int>& cams, float
     {
         int rc = cams[camid];
         {
-            const Vec3 p(_mp.CArr[rc].x(), _mp.CArr[rc].y(), _mp.CArr[rc].z());
+            const Vec3& p = _mp.CArr[rc];
 
             const GEO::index_t nvi = _verticesCoords.size();
             _verticesCoords.push_back(p);
@@ -692,7 +692,7 @@ void PointCloud::addPointsToPreventSingularities(const Vec3 voxel[8], float minD
     int addedPoints = 0;
     for (int i = 0; i < 6; ++i)
     {
-        const Vec3 p(extrPts[i].x(), extrPts[i].y(), extrPts[i].z());
+        const Vec3& p = extrPts[i];
 
         // Note: As we create points outside of the bbox, we do not check collisions with data points.
         {
