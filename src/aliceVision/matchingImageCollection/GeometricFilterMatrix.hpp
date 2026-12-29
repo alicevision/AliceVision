@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/matchingImageCollection/GeometricFilterType.hpp>
 
 namespace aliceVision {

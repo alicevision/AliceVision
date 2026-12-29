@@ -281,7 +281,7 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
                                                       multiview::UnnormalizerT,
                                                       ModelT_>;
 
-        const KernelT kernel(xI, imageSizeI.first, imageSizeI.first, xJ, imageSizeJ.first, imageSizeJ.first, true);
+        const KernelT kernel(xI, imageSizeI.first, imageSizeI.second, xJ, imageSizeJ.first, imageSizeJ.second, true);
 
         // robustly estimate the Fundamental matrix with A Contrario ransac
         const double upperBoundPrecision = m_dPrecision;
