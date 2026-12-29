@@ -11,6 +11,10 @@ alicevision_add_test(essentialKernel_test.cpp
    NAME "multiview_relativePose_essentialKernel"
    LINKS aliceVision_multiview aliceVision_multiview_test_data
 )
+alicevision_add_test(relativePoseNFA_test.cpp
+   NAME "multiview_relativePose_NFA"
+   LINKS aliceVision_multiview aliceVision_camera
+)
 
 # Solvers
 alicevision_add_test(fundamental10PSolver_test.cpp

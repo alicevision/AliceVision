@@ -301,6 +301,17 @@ bool Equidistant::isVisibleRay(const Vec3& ray) const
     return centered.norm() <= _circleRadius;
 }
 
+bool Equidistant::isInsideImageCircle(const Vec2& pix) const
+{
+    // Same rule as the feature extraction: the circle is ignored when its radius has not been initialized
+    if (_circleRadius <= 1.0)
+    {
+        return true;
+    }
+
+    return (pix - _circleCenter).norm() <= _circleRadius;
+}
+
 EINTRINSIC Equidistant::getType() const { return EINTRINSIC::EQUIDISTANT_CAMERA; }
 
 bool Equidistant::operator==(const IntrinsicBase& otherBase) const
@@ -336,8 +347,6 @@ double Equidistant::getHorizontalFov() const
 }
 
 double Equidistant::getVerticalFov() const { return getHorizontalFov(); }
-
-double Equidistant::pixelProbability() const { return 1.0 / double(w()); }
 
 }  // namespace camera
 }  // namespace aliceVision

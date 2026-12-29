@@ -37,6 +37,12 @@ public:
         {
             _liftedObservations2.push_back(camera2.toUnitSphere(camera2.removeDistortion(camera2.ima2cam(pt))));
         }
+
+        // A random match is accepted when it lies in a band of half width error around the epipolar line.
+        // On the unit sphere, the area of this band is (2 * error * length of the line), and the area of the image is its solid angle:
+        //     P(error) = 2 * error * length / solidAngle = alpha0 * error
+        // The length depends on the match, the longest possible one is used for all of them: P is an upper bound.
+        _logalpha0 = std::log10(2.0 * camera2.getMaximalArc() / camera2.getSolidAngle());
     }
 
     /**
@@ -76,12 +82,13 @@ public:
     }
 
     /**
-     * @brief Get logalpha0, Alpha0 is used to make the error adaptive to the image size
+     * @brief Get the log10 of alpha0, where (alpha0 * error) is the probability of a random match to have
+     * an angular error (in radians) lower than error. See errorVectorDimension() for the power of the error.
      * @return logalpha0
      */
     double logalpha0() const
     {
-        return log10(_camera2.pixelProbability() * 2.0);
+        return _logalpha0;
     }
 
     double errorVectorDimension() const
@@ -135,6 +142,9 @@ public:
 private:
     const camera::IntrinsicBase & _camera1;
     const camera::IntrinsicBase & _camera2; 
+    /// log10 of the probability of a random match to be closer than 1 radian to its epipolar plane,
+    /// extrapolated from small errors (it may be positive). Constant for a given second camera.
+    double _logalpha0 = 0.0;
     
     std::vector<Eigen::Vector3d> _liftedObservations1;
     std::vector<Eigen::Vector3d> _liftedObservations2;

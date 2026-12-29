@@ -8,6 +8,8 @@
 
 #include <aliceVision/stl/hash.hpp>
 
+#include <vector>
+
 namespace aliceVision {
 namespace camera {
 
@@ -45,6 +47,71 @@ double IntrinsicBase::pixelToAngle(double pixels) const
     const double angleX = std::atan2(b0.cross(bx).norm(), b0.dot(bx));
     const double angleY = std::atan2(b0.cross(by).norm(), b0.dot(by));
     return std::max(angleX, angleY);
+}
+
+double IntrinsicBase::getSolidAngle() const
+{
+    // The image is divided in cells, small enough to be considered as flat on the unit sphere
+    const int nbCells = 32;
+    const int nbVertices = nbCells + 1;
+
+    // Each vertex is shared by up to 4 cells, and removing the distortion may be iterative: compute its ray only once
+    std::vector<Vec3> rays;
+    rays.reserve(nbVertices * nbVertices);
+    for (int y = 0; y < nbVertices; ++y)
+    {
+        for (int x = 0; x < nbVertices; ++x)
+        {
+            rays.push_back(backProjectUnit(Vec2(double(w()) * x / nbCells, double(h()) * y / nbCells)).normalized());
+        }
+    }
+    const auto ray = [&](int x, int y) -> const Vec3& { return rays[y * nbVertices + x]; };
+
+    double solidAngle = 0.0;
+    for (int y = 0; y < nbCells; ++y)
+    {
+        for (int x = 0; x < nbCells; ++x)
+        {
+            const Vec2 cellCenter(double(w()) * (x + 0.5) / nbCells, double(h()) * (y + 0.5) / nbCells);
+            if (!isInsideImageCircle(cellCenter))
+            {
+                continue;
+            }
+
+            const Vec3 diagonal1 = ray(x + 1, y + 1) - ray(x, y);
+            const Vec3 diagonal2 = ray(x, y + 1) - ray(x + 1, y);
+            solidAngle += 0.5 * diagonal1.cross(diagonal2).norm();
+        }
+    }
+
+    return std::min(solidAngle, 4.0 * M_PI);
+}
+
+double IntrinsicBase::getMaximalArc() const
+{
+    const int nbSegments = 32;
+    const auto arcLength = [&](const Vec2& start, const Vec2& end) {
+        double length = 0.0;
+        Vec3 previous = backProjectUnit(start).normalized();
+        for (int i = 1; i <= nbSegments; ++i)
+        {
+            const Vec3 current = backProjectUnit(start + (end - start) * (double(i) / nbSegments)).normalized();
+            if (isInsideImageCircle(start + (end - start) * ((i - 0.5) / nbSegments)))
+            {
+                length += std::atan2(previous.cross(current).norm(), previous.dot(current));
+            }
+            previous = current;
+        }
+        return length;
+    };
+
+    const double width = w();
+    const double height = h();
+    const double diagonals = std::max(arcLength(Vec2(0.0, 0.0), Vec2(width, height)), arcLength(Vec2(width, 0.0), Vec2(0.0, height)));
+    const double centerLines =
+      std::max(arcLength(Vec2(0.0, 0.5 * height), Vec2(width, 0.5 * height)), arcLength(Vec2(0.5 * width, 0.0), Vec2(0.5 * width, height)));
+
+    return std::min(std::max(diagonals, centerLines), 2.0 * M_PI);
 }
 
 Vec4 IntrinsicBase::getCartesianfromSphericalCoordinates(const Vec3& pt)

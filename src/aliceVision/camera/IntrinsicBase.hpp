@@ -367,12 +367,6 @@ class IntrinsicBase
     virtual double imagePlaneToCameraPlaneError(double value) const = 0;
 
     /**
-     * @brief What is the probability of a pixel wrt the whole fov
-     * @return a value in radians
-     */
-    virtual double pixelProbability() const = 0;
-
-    /**
      * @brief Return true if the intrinsic is valid
      * @return True if the intrinsic is valid
      */
@@ -450,6 +444,20 @@ class IntrinsicBase
     double pixelToAngle(double pixels) const;
 
     /**
+     * @brief Get the solid angle covered by the image, distortion included. For a fisheye, only the image circle is counted
+     * @return The solid angle in steradians, at most 4 pi
+     */
+    double getSolidAngle() const;
+
+    /**
+     * @brief Get the length of the longest arc across the image, distortion included:
+     * the longest of the diagonals and of the horizontal and vertical center lines.
+     * For a fisheye, only the image circle is counted
+     * @return The angle in radians, at most 2 pi
+     */
+    double getMaximalArc() const;
+
+    /**
      * @brief Initialize state with default values
      * The estimator state is used in the bundle adjustment to decide if we update it.
      * It is set to constant if the intrinsic is locked
@@ -480,6 +488,14 @@ class IntrinsicBase
     void setState(EEstimatorParameterState state) { _state = state; }
 
   protected:
+    /**
+     * @brief Return true if these pixel coordinates are in the area of the image reached by the light.
+     * It is the whole image, except for the cameras with an image circle (fisheye).
+     * @param[in] pix pixel coordinates (distorted), assumed to be inside the image
+     * @return True if there is image content at these coordinates
+     */
+    virtual bool isInsideImageCircle([[maybe_unused]] const Vec2& pix) const { return true; }
+
     std::string _serialNumber;
     double _sensorWidth = 36.0;
     double _sensorHeight = 24.0;

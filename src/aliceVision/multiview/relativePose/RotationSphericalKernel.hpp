@@ -38,6 +38,11 @@ public:
         {
             _liftedObservations2.push_back(camera2.toUnitSphere(camera2.removeDistortion(camera2.ima2cam(pt))));
         }
+
+        // A random match is accepted when it lies in a disk of radius error around the rotated point.
+        // On the unit sphere, the area of this disk is (pi * error^2) for small errors, and the area of the image is its solid angle:
+        //     P(error) = pi * error^2 / solidAngle = alpha0 * error^2
+        _logalpha0 = std::log10(M_PI / camera2.getSolidAngle());
     }
 
     /**
@@ -77,18 +82,18 @@ public:
     }
 
     /**
-     * @brief Get logalpha0, Alpha0 is used to make the error adaptive to the image size
+     * @brief Get the log10 of alpha0, where (alpha0 * error^2) is the probability of a random match to have
+     * an angular error (in radians) lower than error. See errorVectorDimension() for the power of the error.
      * @return logalpha0
      */
     double logalpha0() const
     {
-        double aerr = _camera2.pixelProbability() * 2.0; 
-        return log10(aerr);
+        return _logalpha0;
     }
 
     double errorVectorDimension() const
     {
-        return 1.0;
+        return 2.0;  // point to point error
     }
 
     /**
@@ -129,13 +134,17 @@ public:
             const Vec3 x2 = _liftedObservations2[idx];
             const Vec3 x = R * x1;
 
-            errors[idx] = std::acos(x2.dot(x));
+            // acos(x2.dot(x)) is NaN when rounding makes the dot product greater than 1
+            errors[idx] = std::atan2(x2.cross(x).norm(), x2.dot(x));
         }
     }
 
 private:
     const camera::IntrinsicBase & _camera1;
     const camera::IntrinsicBase & _camera2; 
+    /// log10 of the probability of a random match to be closer than 1 radian to its rotated point,
+    /// extrapolated from small errors (it may be positive). Constant for a given second camera.
+    double _logalpha0 = 0.0;
     
     std::vector<Eigen::Vector3d> _liftedObservations1;
     std::vector<Eigen::Vector3d> _liftedObservations2;
