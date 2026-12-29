@@ -83,7 +83,7 @@ then it checks the number of features that validates this model and iterate thro
             label="Refit Model",
             description="Refit each fundamental matrix on all its inliers, instead of keeping the model of the best minimal sample.\n"
                         "The model is more accurate, which is useful to estimate the focal length from it.\n"
-                        "This option is ignored for equidistant cameras.",
+                        "This option is not supported for equidistant cameras: the computation fails.",
             value=False,
             advanced=True,
         ),

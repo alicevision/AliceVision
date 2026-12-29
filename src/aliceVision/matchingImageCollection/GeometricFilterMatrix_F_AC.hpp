@@ -44,7 +44,7 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
      * @param[in] estimator Robust estimator
      * @param[in] estimateDistortion Estimate a radial distortion with the fundamental matrix
      * @param[in] refitModel Refit the fundamental matrix on all its inliers. Only used by ACRANSAC,
-     *            without distortion estimation and for cameras which are not equidistant.
+     *            without distortion estimation. Not implemented for equidistant cameras: the estimation throws.
      */
     GeometricFilterMatrix_F_AC(double dPrecision = std::numeric_limits<double>::infinity(),
                                std::size_t iteration = 1024,
@@ -126,6 +126,11 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
         const camera::Equidistant* cam_I_equidistant = dynamic_cast<const camera::Equidistant*>(camI);
         const camera::Equidistant* cam_J_equidistant = dynamic_cast<const camera::Equidistant*>(camJ);
         std::pair<bool, std::size_t> estimationPair;
+
+        if (m_refitModel && (cam_I_equidistant || cam_J_equidistant))
+        {
+            throw std::runtime_error("[" + std::string(__func__) + "] Refitting the fundamental matrix is not implemented for equidistant cameras");
+        }
 
         switch (m_estimator)
         {

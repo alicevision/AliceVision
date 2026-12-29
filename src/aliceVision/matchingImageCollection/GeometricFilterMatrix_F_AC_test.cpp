@@ -4,6 +4,9 @@
 // v. 2.0. If a copy of the MPL was not distributed with this file,
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
+#include <aliceVision/camera/Equidistant.hpp>
+#include <aliceVision/camera/Pinhole.hpp>
+#include <aliceVision/feature/PointFeature.hpp>
 #include <aliceVision/matchingImageCollection/GeometricFilterMatrix_F_AC.hpp>
 
 #define BOOST_TEST_MODULE GeometricFilterMatrix_F_AC
@@ -12,6 +15,7 @@
 
 #include <limits>
 #include <random>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -172,6 +176,37 @@ BOOST_AUTO_TEST_CASE(GeometricFilterMatrix_F_AC_refitMinimalInliers)
         BOOST_CHECK_SMALL(normalized.determinant(), 1e-9);
         BOOST_CHECK_EQUAL(inliers.size(), count);
     }
+}
+
+// The refit is not implemented for equidistant cameras: it must be refused, not silently ignored
+BOOST_AUTO_TEST_CASE(GeometricFilterMatrix_F_AC_refitEquidistant)
+{
+    const camera::Pinhole pinhole(imageSize.first, imageSize.second, 1600.0, 1600.0, 0.0, 0.0);
+    const camera::Equidistant equidistant(imageSize.first, imageSize.second, 1000.0, 0.0, 0.0);
+
+    const std::size_t count = 50;
+    std::mt19937 gen(0);
+    feature::MapFeaturesPerDesc features;
+    matching::MatchesPerDescType matches;
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const Vec2 pixel = randomPixel(gen);
+        features[feature::EImageDescriberType::SIFT].emplace_back(pixel.x(), pixel.y(), 1.0f, 0.0f);
+        matches[feature::EImageDescriberType::SIFT].emplace_back(i, i);
+    }
+
+    const auto run = [&](const camera::IntrinsicBase& camI, const camera::IntrinsicBase& camJ, bool refitModel) {
+        matchingImageCollection::GeometricFilterMatrix_F_AC filter(
+          std::numeric_limits<double>::infinity(), 10, robustEstimation::ERobustEstimator::ACRANSAC, false, refitModel);
+        matching::MatchesPerDescType inliers;
+        filter.geometricEstimation(features, features, &camI, &camJ, imageSize, imageSize, matches, gen, inliers);
+    };
+
+    BOOST_CHECK_THROW(run(equidistant, equidistant, true), std::runtime_error);
+    BOOST_CHECK_THROW(run(equidistant, pinhole, true), std::runtime_error);
+    BOOST_CHECK_THROW(run(pinhole, equidistant, true), std::runtime_error);
+    BOOST_CHECK_NO_THROW(run(pinhole, pinhole, true));
+    BOOST_CHECK_NO_THROW(run(equidistant, equidistant, false));
 }
 
 // Half of the matches follow a relative pose, the others are unrelated
