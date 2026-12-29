@@ -14,6 +14,7 @@
 #include <aliceVision/robustEstimation/ACRansac.hpp>
 #include <aliceVision/robustEstimation/LORansac.hpp>
 #include <aliceVision/robustEstimation/ScoreEvaluator.hpp>
+#include <aliceVision/robustEstimation/conditioning.hpp>
 #include <aliceVision/matching/guidedMatching.hpp>
 #include <aliceVision/matching/supportEstimation.hpp>
 #include <aliceVision/multiview/essential.hpp>
@@ -27,6 +28,8 @@
 #include <aliceVision/sfmData/SfMData.hpp>
 #include <aliceVision/camera/Equidistant.hpp>
 
+#include <type_traits>
+
 namespace aliceVision {
 namespace matchingImageCollection {
 
@@ -35,14 +38,24 @@ namespace matchingImageCollection {
  */
 struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
 {
+    /**
+     * @param[in] dPrecision Upper bound of the error, in pixels
+     * @param[in] iteration Maximum number of iterations
+     * @param[in] estimator Robust estimator
+     * @param[in] estimateDistortion Estimate a radial distortion with the fundamental matrix
+     * @param[in] refitModel Refit the fundamental matrix on all its inliers. Only used by ACRANSAC,
+     *            without distortion estimation and for cameras which are not equidistant.
+     */
     GeometricFilterMatrix_F_AC(double dPrecision = std::numeric_limits<double>::infinity(),
                                std::size_t iteration = 1024,
                                robustEstimation::ERobustEstimator estimator = robustEstimation::ERobustEstimator::ACRANSAC,
-                               bool estimateDistortion = false)
+                               bool estimateDistortion = false,
+                               bool refitModel = false)
       : GeometricFilterMatrix(dPrecision, std::numeric_limits<double>::infinity(), iteration),
         m_F(Mat3::Identity()),
         m_estimator(estimator),
-        m_estimateDistortion(estimateDistortion)
+        m_estimateDistortion(estimateDistortion),
+        m_refitModel(refitModel)
     {}
 
     /**
@@ -296,7 +309,101 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
 
         m_dPrecision_robust = ACRansacOut.first;
 
+        if constexpr (std::is_same_v<ModelT_, robustEstimation::Mat3Model>)
+        {
+            if (m_refitModel)
+            {
+                refitFundamental(xI, xJ, imageSizeI, imageSizeJ, m_dPrecision_robust, m_F, out_inliers);
+            }
+        }
+
         return std::make_pair(true, kernel.getMinimumNbRequiredSamples());
+    }
+
+    /**
+     * @brief Refit a fundamental matrix on all its inliers with the 8 points algorithm.
+     *
+     * The model returned by ACRANSAC only fits a minimal sample of 7 points. The refit is repeated on the
+     * updated inliers as long as it decreases the sum of the squared errors, truncated at the threshold.
+     *
+     * @param[in] xI The first set of points
+     * @param[in] xJ The second set of points
+     * @param[in] imageSizeI The size of the first image (used for normalizing the points)
+     * @param[in] imageSizeJ The size of the second image
+     * @param[in] threshold The maximum error of an inlier, in pixels
+     * @param[in,out] F The fundamental matrix, unchanged if no refit is better
+     * @param[in,out] inliers The indices of the inliers of F
+     */
+    static void refitFundamental(const Mat& xI,
+                                 const Mat& xJ,
+                                 const std::pair<std::size_t, std::size_t>& imageSizeI,
+                                 const std::pair<std::size_t, std::size_t>& imageSizeJ,
+                                 double threshold,
+                                 Mat3& F,
+                                 std::vector<std::size_t>& inliers)
+    {
+        const int maxRefits = 10;
+        const double squaredThreshold = Square(threshold);
+        const multiview::relativePose::Fundamental8PSolver solver;
+        const multiview::relativePose::FundamentalEpipolarDistanceError errorEstimator;
+
+        Mat xIn, xJn;
+        Mat3 NI, NJ;
+        robustEstimation::normalizePointsFromImageSize(xI, &xIn, &NI, imageSizeI.first, imageSizeI.second);
+        robustEstimation::normalizePointsFromImageSize(xJ, &xJn, &NJ, imageSizeJ.first, imageSizeJ.second);
+
+        const auto evaluate = [&](const Mat3& candidate, std::vector<std::size_t>& candidateInliers) {
+            const robustEstimation::Mat3Model model(candidate);
+            candidateInliers.clear();
+            double cost = 0.0;
+            for (Mat::Index i = 0; i < xI.cols(); ++i)
+            {
+                const double error = errorEstimator.error(model, xI.col(i), xJ.col(i));
+                if (error <= squaredThreshold)
+                {
+                    cost += error;
+                    candidateInliers.push_back(static_cast<std::size_t>(i));
+                }
+                else
+                {
+                    // An outlier (or an undefined error) costs the maximum error of an inlier.
+                    // The sum is over all the matches, so losing an inlier never decreases the cost.
+                    cost += squaredThreshold;
+                }
+            }
+            return cost;
+        };
+
+        std::vector<std::size_t> candidateInliers;
+        double bestCost = evaluate(F, candidateInliers);
+
+        // The solver needs more than its minimal number of samples to return a matrix of rank 2
+        for (int refit = 0; refit < maxRefits && inliers.size() > solver.getMinimumNbRequiredSamples(); ++refit)
+        {
+            std::vector<robustEstimation::Mat3Model> models;
+            solver.solve(buildSubsetMatrix(xIn, inliers), buildSubsetMatrix(xJn, inliers), models);
+
+            Mat3 candidate = models.front().getMatrix();
+            multiview::UnnormalizerT::unnormalize(NI, NJ, &candidate);
+
+            const double cost = evaluate(candidate, candidateInliers);
+            if (!(cost < bestCost))
+            {
+                break;
+            }
+
+            // The next refit would give the same model if the inliers did not change
+            const bool converged = (candidateInliers == inliers);
+
+            bestCost = cost;
+            F = candidate;
+            inliers = candidateInliers;
+
+            if (converged)
+            {
+                break;
+            }
+        }
     }
 
     /**
@@ -411,6 +518,7 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
     Mat3 m_F;
     robustEstimation::ERobustEstimator m_estimator;
     bool m_estimateDistortion;
+    bool m_refitModel;
 };
 
 }  // namespace matchingImageCollection
