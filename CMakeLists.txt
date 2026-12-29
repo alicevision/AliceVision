@@ -207,6 +207,7 @@ add_custom_target(bundle
     -DCMAKE_INSTALL_INCLUDEDIR=${CMAKE_INSTALL_INCLUDEDIR}
     -P ${CMAKE_CURRENT_SOURCE_DIR}/src/cmake/MakeBundle.cmake
     VERBATIM
+    USES_TERMINAL
 )
 
 set_target_properties(bundle PROPERTIES FOLDER Packaging)
