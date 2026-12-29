@@ -321,10 +321,12 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
     }
 
     /**
-     * @brief Refit a fundamental matrix on all its inliers with the 8 points algorithm.
+     * @brief Refit a fundamental matrix on all its inliers.
      *
-     * The model returned by ACRANSAC only fits a minimal sample of 7 points. The refit is repeated on the
-     * updated inliers as long as it decreases the sum of the squared errors, truncated at the threshold.
+     * The model returned by ACRANSAC only fits a minimal sample of 7 points. It is refitted with the 8 points
+     * algorithm, repeated on the updated inliers, then with a non linear minimization of the Sampson error.
+     * Each step is only kept if it decreases the sum of the squared Sampson errors, truncated at the threshold.
+     * The inliers are selected with the same epipolar distance as in ACRANSAC.
      *
      * @param[in] xI The first set of points
      * @param[in] xJ The second set of points
@@ -345,7 +347,8 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
         const int maxRefits = 10;
         const double squaredThreshold = Square(threshold);
         const multiview::relativePose::Fundamental8PSolver solver;
-        const multiview::relativePose::FundamentalEpipolarDistanceError errorEstimator;
+        const multiview::relativePose::FundamentalEpipolarDistanceError inlierErrorEstimator;
+        const multiview::relativePose::FundamentalSampsonError errorEstimator;
 
         Mat xIn, xJn;
         Mat3 NI, NJ;
@@ -358,10 +361,10 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
             double cost = 0.0;
             for (Mat::Index i = 0; i < xI.cols(); ++i)
             {
-                const double error = errorEstimator.error(model, xI.col(i), xJ.col(i));
-                if (error <= squaredThreshold)
+                if (inlierErrorEstimator.error(model, xI.col(i), xJ.col(i)) <= squaredThreshold)
                 {
-                    cost += error;
+                    // never greater than the epipolar distance
+                    cost += errorEstimator.error(model, xI.col(i), xJ.col(i));
                     candidateInliers.push_back(static_cast<std::size_t>(i));
                 }
                 else
@@ -402,6 +405,18 @@ struct GeometricFilterMatrix_F_AC : public GeometricFilterMatrix
             if (converged)
             {
                 break;
+            }
+        }
+
+        // Non linear refinement: the 8 points algorithm minimizes an algebraic error
+        if (inliers.size() > solver.getMinimumNbRequiredSamples())
+        {
+            Mat3 candidate = F;
+            if (refineFundamental(buildSubsetMatrix(xI, inliers), buildSubsetMatrix(xJ, inliers), NI, NJ, 0.5 * threshold, candidate) &&
+                evaluate(candidate, candidateInliers) < bestCost)
+            {
+                F = candidate;
+                inliers = candidateInliers;
             }
         }
     }
