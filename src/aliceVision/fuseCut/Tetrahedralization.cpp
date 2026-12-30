@@ -15,14 +15,14 @@
 namespace aliceVision {
 namespace fuseCut {
 
-Tetrahedralization::Tetrahedralization(const std::vector<Point3d> & vertices)
-: _vertices(vertices)
+Tetrahedralization::Tetrahedralization(const std::vector<Vec3>& vertices)
+  : _vertices(vertices)
 {
     //Use geogram to build tetrahedrons
     GEO::initialize();
     GEO::Delaunay_var tetrahedralization = GEO::Delaunay::create(3, "BDEL");
     tetrahedralization->set_stores_neighbors(true);
-    tetrahedralization->set_vertices(_vertices.size(), _vertices.front().m);
+    tetrahedralization->set_vertices(_vertices.size(), _vertices.front().data());
 
     //Copy information
     _mesh.clear();
@@ -139,10 +139,7 @@ bool Tetrahedralization::locate(const Eigen::Vector3d & p, CellIndex & foundCell
         //Build cell list of points
         for (int i = 0; i < 4; i++)
         {
-            const Point3d & pt = _vertices[c.indices[i]];   
-            points[i].x() = pt.x;
-            points[i].y() = pt.y;
-            points[i].z() = pt.z;
+            points[i] = _vertices[c.indices[i]];
         }
 
         bool hasChange = false;
@@ -217,10 +214,7 @@ bool Tetrahedralization::isInside(const CellIndex & ci, const Eigen::Vector3d & 
 
     for (int i = 0; i < 4; i++)
     {
-        Point3d pt = _vertices[cell.indices[i]];
-        pts[i].x() = pt.x;
-        pts[i].y() = pt.y;
-        pts[i].z() = pt.z;
+        pts[i] = _vertices[cell.indices[i]];
     }
 
     std::array<Eigen::Vector3d, 4> test;
@@ -293,22 +287,22 @@ std::vector<CellIndex> Tetrahedralization::getNeighboringCellsByFacet(const Face
 double Tetrahedralization::getFaceWeight(const Facet& f1) const
 {
     const Facet f2 = mirrorFacet(f1);
-    const Point3d s1 = cellCircumScribedSphereCentre(f1.cellIndex);
-    const Point3d s2 = cellCircumScribedSphereCentre(f2.cellIndex);
+    const Vec3 s1 = cellCircumScribedSphereCentre(f1.cellIndex);
+    const Vec3 s2 = cellCircumScribedSphereCentre(f2.cellIndex);
 
-    const Point3d A = _vertices[getVertexIndex(f1, 0)];
-    const Point3d B = _vertices[getVertexIndex(f1, 1)];
-    const Point3d C = _vertices[getVertexIndex(f1, 2)];
+    const Vec3 A = _vertices[getVertexIndex(f1, 0)];
+    const Vec3 B = _vertices[getVertexIndex(f1, 1)];
+    const Vec3 C = _vertices[getVertexIndex(f1, 2)];
 
-    const Point3d n = cross((B - A).normalize(), (C - A).normalize()).normalize();
+    const Vec3 n = unitVector(unitVector(B - A).cross(unitVector(C - A)));
 
-    double a1 = fabs(angleBetwV1andV2(n, (A - s1).normalize()));
+    double a1 = fabs(angleBetwV1andV2(n, unitVector(A - s1)));
     if (a1 > 90)
     {
         a1 = 180.0 - a1;
     }
 
-    double a2 = fabs(angleBetwV1andV2(n, (A - s2).normalize()));
+    double a2 = fabs(angleBetwV1andV2(n, unitVector(A - s2)));
     if (a2 > 90)
     {
         a2 = 180.0 - a2;
@@ -325,45 +319,45 @@ double Tetrahedralization::getFaceWeight(const Facet& f1) const
     return wf;
 }
 
-Point3d Tetrahedralization::cellCircumScribedSphereCentre(CellIndex ci) const
+Vec3 Tetrahedralization::cellCircumScribedSphereCentre(CellIndex ci) const
 {
     // http://www.mps.mpg.de/homes/daly/CSDS/t4h/tetra.htm
 
-    const Point3d r0 = _vertices[cell_vertex(ci, 0)];
-    const Point3d r1 = _vertices[cell_vertex(ci, 1)];
-    const Point3d r2 = _vertices[cell_vertex(ci, 2)];
-    const Point3d r3 = _vertices[cell_vertex(ci, 3)];
+    const Vec3 r0 = _vertices[cell_vertex(ci, 0)];
+    const Vec3 r1 = _vertices[cell_vertex(ci, 1)];
+    const Vec3 r2 = _vertices[cell_vertex(ci, 2)];
+    const Vec3 r3 = _vertices[cell_vertex(ci, 3)];
 
-    const Point3d d1 = r1 - r0;
-    const Point3d d2 = r2 - r0;
-    const Point3d d3 = r3 - r0;
+    const Vec3 d1 = r1 - r0;
+    const Vec3 d2 = r2 - r0;
+    const Vec3 d3 = r3 - r0;
 
-    float x =
-      -(-(d1.x * d2.y * d3.z * d1.x - d1.x * d2.z * d3.y * (d1.x) + d1.y * d2.y * d3.z * d1.y - d1.y * d2.z * d3.y * d1.y +
-          d1.z * d2.y * d3.z * d1.z - d1.z * d2.z * d3.y * d1.z - d1.y * d2.x * d3.z * d2.x + d1.z * d2.x * d3.y * d2.x -
-          d1.y * d2.y * d3.z * d2.y + d1.z * d2.y * d3.y * d2.y - d1.y * d2.z * d3.z * d2.z + d1.z * d2.z * d3.y * d2.z +
-          d1.y * d2.z * d3.x * d3.x - d1.z * d2.y * d3.x * d3.x + d1.y * d2.z * d3.y * d3.y - d1.z * d2.y * d3.y * d3.y +
-          d1.y * d2.z * d3.z * d3.z - d1.z * d2.y * d3.z * d3.z) /
-        (2 * d1.x * d2.y * d3.z - 2 * d1.x * d2.z * d3.y - 2 * d1.y * d2.x * d3.z + 2 * d1.y * d2.z * d3.x + 2 * d1.z * d2.x * d3.y -
-         2 * d1.z * d2.y * d3.x));
-    float y =
-      -((d1.x * d2.x * d3.z * d1.x - d1.x * d2.z * d3.x * d1.x + d1.y * d2.x * d3.z * d1.y - d1.y * d2.z * d3.x * d1.y +
-         d1.z * d2.x * d3.z * d1.z - d1.z * d2.z * d3.x * d1.z - d1.x * d2.x * d3.z * d2.x + d1.z * d2.x * d3.x * d2.x -
-         d1.x * d2.y * d3.z * d2.y + d1.z * d2.y * d3.x * d2.y - d1.x * d2.z * d3.z * d2.z + d1.z * d2.z * d3.x * d2.z +
-         d1.x * d2.z * d3.x * d3.x - d1.z * d2.x * d3.x * d3.x + d1.x * d2.z * d3.y * d3.y - d1.z * d2.x * d3.y * d3.y +
-         d1.x * d2.z * d3.z * d3.z - d1.z * d2.x * d3.z * d3.z) /
-        (2 * d1.x * d2.y * d3.z - 2 * d1.x * d2.z * d3.y - 2 * d1.y * d2.x * d3.z + 2 * d1.y * d2.z * d3.x + 2 * d1.z * d2.x * d3.y -
-         2 * d1.z * d2.y * d3.x));
-    float z =
-      -(-(d1.x * d2.x * d3.y * d1.x - d1.x * d2.y * d3.x * d1.x + d1.y * d2.x * d3.y * d1.y - d1.y * d2.y * d3.x * d1.y +
-          d1.z * d2.x * d3.y * d1.z - d1.z * d2.y * d3.x * d1.z - d1.x * d2.x * d3.y * d2.x + d1.y * d2.x * d3.x * d2.x -
-          d1.x * d2.y * d3.y * d2.y + d1.y * d2.y * d3.x * d2.y - d1.x * d2.z * d3.y * d2.z + d1.y * d2.z * d3.x * d2.z +
-          d1.x * d2.y * d3.x * d3.x - d1.y * d2.x * d3.x * d3.x + d1.x * d2.y * d3.y * d3.y - d1.y * d2.x * d3.y * d3.y +
-          d1.x * d2.y * d3.z * d3.z - d1.y * d2.x * d3.z * d3.z) /
-        (2 * d1.x * d2.y * d3.z - 2 * d1.x * d2.z * d3.y - 2 * d1.y * d2.x * d3.z + 2 * d1.y * d2.z * d3.x + 2 * d1.z * d2.x * d3.y -
-         2 * d1.z * d2.y * d3.x));
+    float x = -(-(d1.x() * d2.y() * d3.z() * d1.x() - d1.x() * d2.z() * d3.y() * d1.x() + d1.y() * d2.y() * d3.z() * d1.y() -
+                  d1.y() * d2.z() * d3.y() * d1.y() + d1.z() * d2.y() * d3.z() * d1.z() - d1.z() * d2.z() * d3.y() * d1.z() -
+                  d1.y() * d2.x() * d3.z() * d2.x() + d1.z() * d2.x() * d3.y() * d2.x() - d1.y() * d2.y() * d3.z() * d2.y() +
+                  d1.z() * d2.y() * d3.y() * d2.y() - d1.y() * d2.z() * d3.z() * d2.z() + d1.z() * d2.z() * d3.y() * d2.z() +
+                  d1.y() * d2.z() * d3.x() * d3.x() - d1.z() * d2.y() * d3.x() * d3.x() + d1.y() * d2.z() * d3.y() * d3.y() -
+                  d1.z() * d2.y() * d3.y() * d3.y() + d1.y() * d2.z() * d3.z() * d3.z() - d1.z() * d2.y() * d3.z() * d3.z()) /
+                (2 * d1.x() * d2.y() * d3.z() - 2 * d1.x() * d2.z() * d3.y() - 2 * d1.y() * d2.x() * d3.z() + 2 * d1.y() * d2.z() * d3.x() +
+                 2 * d1.z() * d2.x() * d3.y() - 2 * d1.z() * d2.y() * d3.x()));
+    float y = -((d1.x() * d2.x() * d3.z() * d1.x() - d1.x() * d2.z() * d3.x() * d1.x() + d1.y() * d2.x() * d3.z() * d1.y() -
+                 d1.y() * d2.z() * d3.x() * d1.y() + d1.z() * d2.x() * d3.z() * d1.z() - d1.z() * d2.z() * d3.x() * d1.z() -
+                 d1.x() * d2.x() * d3.z() * d2.x() + d1.z() * d2.x() * d3.x() * d2.x() - d1.x() * d2.y() * d3.z() * d2.y() +
+                 d1.z() * d2.y() * d3.x() * d2.y() - d1.x() * d2.z() * d3.z() * d2.z() + d1.z() * d2.z() * d3.x() * d2.z() +
+                 d1.x() * d2.z() * d3.x() * d3.x() - d1.z() * d2.x() * d3.x() * d3.x() + d1.x() * d2.z() * d3.y() * d3.y() -
+                 d1.z() * d2.x() * d3.y() * d3.y() + d1.x() * d2.z() * d3.z() * d3.z() - d1.z() * d2.x() * d3.z() * d3.z()) /
+                (2 * d1.x() * d2.y() * d3.z() - 2 * d1.x() * d2.z() * d3.y() - 2 * d1.y() * d2.x() * d3.z() + 2 * d1.y() * d2.z() * d3.x() +
+                 2 * d1.z() * d2.x() * d3.y() - 2 * d1.z() * d2.y() * d3.x()));
+    float z = -(-(d1.x() * d2.x() * d3.y() * d1.x() - d1.x() * d2.y() * d3.x() * d1.x() + d1.y() * d2.x() * d3.y() * d1.y() -
+                  d1.y() * d2.y() * d3.x() * d1.y() + d1.z() * d2.x() * d3.y() * d1.z() - d1.z() * d2.y() * d3.x() * d1.z() -
+                  d1.x() * d2.x() * d3.y() * d2.x() + d1.y() * d2.x() * d3.x() * d2.x() - d1.x() * d2.y() * d3.y() * d2.y() +
+                  d1.y() * d2.y() * d3.x() * d2.y() - d1.x() * d2.z() * d3.y() * d2.z() + d1.y() * d2.z() * d3.x() * d2.z() +
+                  d1.x() * d2.y() * d3.x() * d3.x() - d1.y() * d2.x() * d3.x() * d3.x() + d1.x() * d2.y() * d3.y() * d3.y() -
+                  d1.y() * d2.x() * d3.y() * d3.y() + d1.x() * d2.y() * d3.z() * d3.z() - d1.y() * d2.x() * d3.z() * d3.z()) /
+                (2 * d1.x() * d2.y() * d3.z() - 2 * d1.x() * d2.z() * d3.y() - 2 * d1.y() * d2.x() * d3.z() + 2 * d1.y() * d2.z() * d3.x() +
+                 2 * d1.z() * d2.x() * d3.y() - 2 * d1.z() * d2.y() * d3.x()));
 
-    return r0 + Point3d(x, y, z);
+    return r0 + Vec3(x, y, z);
 }
 
 

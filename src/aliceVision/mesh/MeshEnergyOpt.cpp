@@ -19,16 +19,16 @@ MeshEnergyOpt::MeshEnergyOpt(mvsUtils::MultiViewParams* _mp)
 
 MeshEnergyOpt::~MeshEnergyOpt() = default;
 
-void MeshEnergyOpt::computeLaplacianPtsParallel(StaticVector<Point3d>& out_lapPts)
+void MeshEnergyOpt::computeLaplacianPtsParallel(StaticVector<Vec3>& out_lapPts)
 {
     out_lapPts.reserve(pts.size());
-    out_lapPts.resize_with(pts.size(), Point3d(0.0f, 0.0f, 0.f));
+    out_lapPts.resize_with(pts.size(), Vec3(0.0f, 0.0f, 0.f));
     int nlabpts = 0;
 
 #pragma omp parallel for
     for (int i = 0; i < pts.size(); i++)
     {
-        Point3d lapPt;
+        Vec3 lapPt;
         if (getLaplacianSmoothingVector(i, lapPt))
         {
             out_lapPts[i] = lapPt;
@@ -37,13 +37,13 @@ void MeshEnergyOpt::computeLaplacianPtsParallel(StaticVector<Point3d>& out_lapPt
     }
 }
 
-void MeshEnergyOpt::updateGradientParallel(float lambda, const Point3d& LU, const Point3d& RD, StaticVectorBool& ptsCanMove)
+void MeshEnergyOpt::updateGradientParallel(float lambda, const Vec3& LU, const Vec3& RD, StaticVectorBool& ptsCanMove)
 {
     // printf("nlabpts %i of %i\n",nlabpts,pts->size());
-    StaticVector<Point3d> lapPts;
+    StaticVector<Vec3> lapPts;
     computeLaplacianPtsParallel(lapPts);
 
-    StaticVector<Point3d> newPts;
+    StaticVector<Vec3> newPts;
     newPts.reserve(pts.size());
     newPts.push_back_arr(&pts);
 
@@ -52,12 +52,12 @@ void MeshEnergyOpt::updateGradientParallel(float lambda, const Point3d& LU, cons
     {
         if (ptsCanMove.empty() || ptsCanMove[i])
         {
-            Point3d n;
+            Vec3 n;
 
             if (getBiLaplacianSmoothingVector(i, lapPts, n))
             {
-                Point3d p = newPts[i] + n * lambda;
-                if ((p.x > LU.x) && (p.y > LU.y) && (p.z > LU.z) && (p.x < RD.x) && (p.y < RD.y) && (p.z < RD.z))
+                Vec3 p = newPts[i] + n * lambda;
+                if ((p.x() > LU.x()) && (p.y() > LU.y()) && (p.z() > LU.z()) && (p.x() < RD.x()) && (p.y() < RD.y()) && (p.z() < RD.z()))
                 {
                     newPts[i] = p;
                 }
@@ -78,17 +78,17 @@ bool MeshEnergyOpt::optimizeSmooth(float lambda, int niter, StaticVectorBool& pt
 
     // bool saveDebug = mp ? mp->userParams.get<bool>("meshEnergyOpt.saveAllIterations", false) : false;
 
-    Point3d LU, RD;
+    Vec3 LU, RD;
     LU = pts[0];
     RD = pts[0];
     for (int i = 0; i < pts.size(); i++)
     {
-        LU.x = std::min(LU.x, pts[i].x);
-        LU.y = std::min(LU.y, pts[i].y);
-        LU.z = std::min(LU.z, pts[i].z);
-        RD.x = std::max(RD.x, pts[i].x);
-        RD.y = std::max(RD.y, pts[i].y);
-        RD.z = std::max(RD.z, pts[i].z);
+        LU.x() = std::min(LU.x(), pts[i].x());
+        LU.y() = std::min(LU.y(), pts[i].y());
+        LU.z() = std::min(LU.z(), pts[i].z());
+        RD.x() = std::max(RD.x(), pts[i].x());
+        RD.y() = std::max(RD.y(), pts[i].y());
+        RD.z() = std::max(RD.z(), pts[i].z());
     }
 
     ALICEVISION_LOG_INFO("Optimizing mesh smooth: " << std::endl << "\t- lambda: " << lambda << std::endl << "\t- niters: " << niter << std::endl);

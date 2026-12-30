@@ -10,7 +10,6 @@
 #include <aliceVision/system/Logger.hpp>
 #include <aliceVision/image/io.hpp>
 #include <aliceVision/mvsData/geometry.hpp>
-#include <aliceVision/mvsData/Matrix3x4.hpp>
 #include <aliceVision/mvsData/Pixel.hpp>
 #include <aliceVision/mvsUtils/fileIO.hpp>
 #include <aliceVision/mvsUtils/common.hpp>
@@ -160,7 +159,7 @@ MultiViewParams::MultiViewParams(const sfmData::SfMData& sfmData,
             _imagesScale.at(i) = widthScale;
         }
 
-        FocK1K2Arr.at(i) = Point3d(-1.0, -1.0, -1.0);
+        FocK1K2Arr.at(i) = Vec3(-1.0, -1.0, -1.0);
 
         // load camera matrices
         if (pIt != metadata.end() && pIt->type() == oiio::TypeDesc(oiio::TypeDesc::DOUBLE, oiio::TypeDesc::MATRIX44))
@@ -187,47 +186,47 @@ MultiViewParams::MultiViewParams(const sfmData::SfMData& sfmData,
             }
         }
 
-        if (KArr[i].m11 > (float)(getWidth(i) * 100))
+        if (KArr[i](0, 0) > (float)(getWidth(i) * 100))
         {
             ALICEVISION_LOG_WARNING("Camera " << i << " at infinity. Setting to zero");
 
-            KArr[i].m11 = getWidth(i) / 2;
-            KArr[i].m12 = 0;
-            KArr[i].m13 = getWidth(i) / 2;
-            KArr[i].m21 = 0;
-            KArr[i].m22 = getHeight(i) / 2;
-            KArr[i].m23 = getHeight(i) / 2;
-            KArr[i].m31 = 0;
-            KArr[i].m32 = 0;
-            KArr[i].m33 = 1;
+            KArr[i](0, 0) = getWidth(i) / 2;
+            KArr[i](0, 1) = 0;
+            KArr[i](0, 2) = getWidth(i) / 2;
+            KArr[i](1, 0) = 0;
+            KArr[i](1, 1) = getHeight(i) / 2;
+            KArr[i](1, 2) = getHeight(i) / 2;
+            KArr[i](2, 0) = 0;
+            KArr[i](2, 1) = 0;
+            KArr[i](2, 2) = 1;
 
-            RArr[i].m11 = 1;
-            RArr[i].m12 = 0;
-            RArr[i].m13 = 0;
-            RArr[i].m21 = 0;
-            RArr[i].m22 = 1;
-            RArr[i].m23 = 0;
-            RArr[i].m31 = 0;
-            RArr[i].m32 = 0;
-            RArr[i].m33 = 1;
+            RArr[i](0, 0) = 1;
+            RArr[i](0, 1) = 0;
+            RArr[i](0, 2) = 0;
+            RArr[i](1, 0) = 0;
+            RArr[i](1, 1) = 1;
+            RArr[i](1, 2) = 0;
+            RArr[i](2, 0) = 0;
+            RArr[i](2, 1) = 0;
+            RArr[i](2, 2) = 1;
 
-            iRArr[i].m11 = 1;
-            iRArr[i].m12 = 0;
-            iRArr[i].m13 = 0;
-            iRArr[i].m21 = 0;
-            iRArr[i].m22 = 1;
-            iRArr[i].m23 = 0;
-            iRArr[i].m31 = 0;
-            iRArr[i].m32 = 0;
-            iRArr[i].m33 = 1;
+            iRArr[i](0, 0) = 1;
+            iRArr[i](0, 1) = 0;
+            iRArr[i](0, 2) = 0;
+            iRArr[i](1, 0) = 0;
+            iRArr[i](1, 1) = 1;
+            iRArr[i](1, 2) = 0;
+            iRArr[i](2, 0) = 0;
+            iRArr[i](2, 1) = 0;
+            iRArr[i](2, 2) = 1;
 
-            iKArr[i] = KArr[i].inverse();
+            iKArr[i] = inverseOrZero(KArr[i]);
             iCamArr[i] = iRArr[i] * iKArr[i];
-            CArr[i].x = 0.0;
-            CArr[i].y = 0.0;
-            CArr[i].z = 0.0;
+            CArr[i].x() = 0.0;
+            CArr[i].y() = 0.0;
+            CArr[i].z() = 0.0;
 
-            camArr[i] = KArr[i] * (RArr[i] | (Point3d(0.0, 0.0, 0.0) - RArr[i] * CArr[i]));
+            camArr[i] = P_from_KRt(KArr[i], RArr[i], -(RArr[i] * CArr[i]));
         }
 
         // find max width and max height
@@ -261,40 +260,39 @@ void MultiViewParams::loadMatricesFromTxtFile(int index, const std::string& file
         in.open(fileNameP);
     }
 
-    Matrix3x4& pMatrix = camArr.at(index);
+    Mat34& pMatrix = camArr.at(index);
 
     pMatrix = load3x4MatrixFromFile(in);
 
     // apply scale to camera matrix (camera matrix is scale 1)
     const int imgScale = _imagesScale.at(index) * _processDownscale;
-    for (int i = 0; i < 8; ++i)
-        pMatrix.m[i] /= static_cast<double>(imgScale);
+    pMatrix.topRows<2>() /= static_cast<double>(imgScale);
 
-    pMatrix.decomposeProjectionMatrix(KArr[index], RArr[index], CArr[index]);
-    iKArr[index] = KArr[index].inverse();
-    iRArr[index] = RArr[index].inverse();
+    aliceVision::decomposeProjectionMatrix(pMatrix, KArr[index], RArr[index], CArr[index]);
+    iKArr[index] = inverseOrZero(KArr[index]);
+    iRArr[index] = inverseOrZero(RArr[index]);
     iCamArr[index] = iRArr[index] * iKArr[index];
 
     if (utils::exists(fileNameD))
     {
         std::ifstream inD{fileNameD};
-        inD >> FocK1K2Arr[index].x >> FocK1K2Arr[index].y >> FocK1K2Arr[index].z;
+        inD >> FocK1K2Arr[index].x() >> FocK1K2Arr[index].y() >> FocK1K2Arr[index].z();
     }
 }
 
 void MultiViewParams::loadMatricesFromRawProjectionMatrix(int index, const double* rawProjMatix)
 {
-    Matrix3x4& pMatrix = camArr.at(index);
-    std::copy_n(rawProjMatix, 12, pMatrix.m);
+    Mat34& pMatrix = camArr.at(index);
+    // the raw matrix is stored row by row
+    pMatrix = Eigen::Map<const Eigen::Matrix<double, 3, 4, Eigen::RowMajor>>(rawProjMatix);
 
     // apply scale to camera matrix (camera matrix is scale 1)
     const double imgScale = double(_imagesScale.at(index) * _processDownscale);
-    for (int i = 0; i < 8; ++i)
-        pMatrix.m[i] /= imgScale;
+    pMatrix.topRows<2>() /= imgScale;
 
-    pMatrix.decomposeProjectionMatrix(KArr.at(index), RArr.at(index), CArr.at(index));
-    iKArr.at(index) = KArr.at(index).inverse();
-    iRArr.at(index) = RArr.at(index).inverse();
+    aliceVision::decomposeProjectionMatrix(pMatrix, KArr.at(index), RArr.at(index), CArr.at(index));
+    iKArr.at(index) = inverseOrZero(KArr.at(index));
+    iRArr.at(index) = inverseOrZero(RArr.at(index));
     iCamArr.at(index) = iRArr.at(index) * iKArr.at(index);
 }
 
@@ -327,36 +325,36 @@ const std::map<std::string, std::string>& MultiViewParams::getMetadata(int index
     return _sfmData.getViews().at(getViewId(index))->getImage().getMetadata();
 }
 
-bool MultiViewParams::is3DPointInFrontOfCam(const Point3d* X, int rc) const
+bool MultiViewParams::is3DPointInFrontOfCam(const Vec3* X, int rc) const
 {
-    Point3d XT = camArr[rc] * (*X);
+    Vec3 XT = camArr[rc] * X->homogeneous();
 
-    return XT.z >= 0;
+    return XT.z() >= 0;
 }
 
-void MultiViewParams::getPixelFor3DPoint(Point2d* out, const Point3d& X, int rc) const { getPixelFor3DPoint(out, X, camArr[rc]); }
+void MultiViewParams::getPixelFor3DPoint(Vec2* out, const Vec3& X, int rc) const { getPixelFor3DPoint(out, X, camArr[rc]); }
 
-void MultiViewParams::getPixelFor3DPoint(Point2d* out, const Point3d& X, const Matrix3x4& P) const
+void MultiViewParams::getPixelFor3DPoint(Vec2* out, const Vec3& X, const Mat34& P) const
 {
-    Point3d XT = P * X;
+    Vec3 XT = P * X.homogeneous();
 
-    if (XT.z <= 0)
+    if (XT.z() <= 0)
     {
-        out->x = -1.0;
-        out->y = -1.0;
+        out->x() = -1.0;
+        out->y() = -1.0;
     }
     else
     {
-        out->x = XT.x / XT.z;
-        out->y = XT.y / XT.z;
+        out->x() = XT.x() / XT.z();
+        out->y() = XT.y() / XT.z();
     }
 }
 
-void MultiViewParams::getPixelFor3DPoint(Pixel* out, const Point3d& X, int rc) const
+void MultiViewParams::getPixelFor3DPoint(Pixel* out, const Vec3& X, int rc) const
 {
-    Point3d XT = camArr[rc] * X;
+    Vec3 XT = camArr[rc] * X.homogeneous();
 
-    if (XT.z <= 0)
+    if (XT.z() <= 0)
     {
         out->x = -1;
         out->y = -1;
@@ -364,8 +362,8 @@ void MultiViewParams::getPixelFor3DPoint(Pixel* out, const Point3d& X, int rc) c
     else
     {
         //+0.5 is IMPORTANT
-        out->x = (int)floor(XT.x / XT.z + 0.5);
-        out->y = (int)floor(XT.y / XT.z + 0.5);
+        out->x = (int)floor(XT.x() / XT.z() + 0.5);
+        out->y = (int)floor(XT.y() / XT.z() + 0.5);
     }
 }
 
@@ -374,30 +372,30 @@ void MultiViewParams::getPixelFor3DPoint(Pixel* out, const Point3d& X, int rc) c
  * @param[in] x0 3d point
  * @param[in] cam camera index
  */
-double MultiViewParams::getCamPixelSize(const Point3d& x0, int cam) const
+double MultiViewParams::getCamPixelSize(const Vec3& x0, int cam) const
 {
-    Point2d pix;
+    Vec2 pix;
     getPixelFor3DPoint(&pix, x0, cam);
-    pix.x = pix.x + 1.0;
-    Point3d vect = iCamArr[cam] * pix;
+    pix.x() = pix.x() + 1.0;
+    Vec3 vect = iCamArr[cam] * pix.homogeneous();
 
-    vect = vect.normalize();
+    vect = vect.normalized();
     return pointLineDistance3D(x0, CArr[cam], vect);
 }
 
-double MultiViewParams::getCamPixelSize(const Point3d& x0, int cam, float d) const
+double MultiViewParams::getCamPixelSize(const Vec3& x0, int cam, float d) const
 {
     if (d == 0.0f)
     {
         return 0.0f;
     }
 
-    Point2d pix;
+    Vec2 pix;
     getPixelFor3DPoint(&pix, x0, cam);
-    pix.x = pix.x + d;
-    Point3d vect = iCamArr[cam] * pix;
+    pix.x() = pix.x() + d;
+    Vec3 vect = iCamArr[cam] * pix.homogeneous();
 
-    vect = vect.normalize();
+    vect = vect.normalized();
     return pointLineDistance3D(x0, CArr[cam], vect);
 }
 
@@ -405,27 +403,29 @@ double MultiViewParams::getCamPixelSize(const Point3d& x0, int cam, float d) con
  * @brief Return the size of a pixel in space with an offset
  * of "d" pixels in the target camera (along the epipolar line).
  */
-double MultiViewParams::getCamPixelSizeRcTc(const Point3d& p, int rc, int tc, float d) const
+double MultiViewParams::getCamPixelSizeRcTc(const Vec3& p, int rc, int tc, float d) const
 {
     if (d == 0.0f)
     {
         return 0.0f;
     }
 
-    Point3d p1 = CArr[rc] + (p - CArr[rc]) * 0.1f;
-    Point2d rpix;
+    Vec3 p1 = CArr[rc] + (p - CArr[rc]) * 0.1f;
+    Vec2 rpix;
     getPixelFor3DPoint(&rpix, p, rc);
 
-    Point2d pFromTar, pToTar;
+    // null if the epipolar line does not intersect the image
+    Vec2 pFromTar = Vec2::Zero();
+    Vec2 pToTar = Vec2::Zero();
     getTarEpipolarDirectedLine(&pFromTar, &pToTar, rpix, rc, tc, *this);
     // A vector of 1 pixel length on the epipolar line in tc camera
     // of the 3D point p projected in camera rc.
-    Point2d pixelVect = ((pToTar - pFromTar).normalize()) * d;
+    Vec2 pixelVect = unitVector(pToTar - pFromTar) * d;
     // tpix is the point p projected in camera tc
-    Point2d tpix;
+    Vec2 tpix;
     getPixelFor3DPoint(&tpix, p, tc);
     // tpix1 is tpix with an offset of d pixels along the epipolar line
-    Point2d tpix1 = tpix + pixelVect * d;
+    Vec2 tpix1 = tpix + pixelVect * d;
 
     if (!triangulateMatch(p1, rpix, tpix1, rc, tc, *this))
     {
@@ -433,10 +433,10 @@ double MultiViewParams::getCamPixelSizeRcTc(const Point3d& p, int rc, int tc, fl
         return getCamPixelSize(p, rc, d);
     }
     // Return the 3D distance between the original point and the newly triangulated one
-    return (p - p1).size();
+    return (p - p1).norm();
 }
 
-double MultiViewParams::getCamPixelSizePlaneSweepAlpha(const Point3d& p, int rc, int tc, int scale, int step) const
+double MultiViewParams::getCamPixelSizePlaneSweepAlpha(const Vec3& p, int rc, int tc, int scale, int step) const
 {
     double splaneSeweepAlpha = (double)(scale * step);
     // Compute the 3D volume defined by N pixels in the target camera.
@@ -449,7 +449,7 @@ double MultiViewParams::getCamPixelSizePlaneSweepAlpha(const Point3d& p, int rc,
     return (avRcTc + avRc) * 0.5;
 }
 
-double MultiViewParams::getCamPixelSizePlaneSweepAlpha(const Point3d& p, int rc, StaticVector<int>* tcams, int scale, int step) const
+double MultiViewParams::getCamPixelSizePlaneSweepAlpha(const Vec3& p, int rc, StaticVector<int>* tcams, int scale, int step) const
 {
     // float av1 = 0.0f;
     double avmax = 0.0;
@@ -464,7 +464,7 @@ double MultiViewParams::getCamPixelSizePlaneSweepAlpha(const Point3d& p, int rc,
     return avmax;
 }
 
-double MultiViewParams::getCamsMinPixelSize(const Point3d& x0, const StaticVector<int>& tcams) const
+double MultiViewParams::getCamsMinPixelSize(const Vec3& x0, const StaticVector<int>& tcams) const
 {
     if (tcams.empty())
     {
@@ -500,21 +500,15 @@ bool MultiViewParams::isPixelInImage(const Pixel& pix, int camId, int margin) co
 }
 bool MultiViewParams::isPixelInImage(const Pixel& pix, int camId) const { return isPixelInImage(pix, camId, g_border); }
 
-bool MultiViewParams::isPixelInImage(const Point2d& pix, int camId) const { return isPixelInImage(Pixel(pix), camId); }
+bool MultiViewParams::isPixelInImage(const Vec2& pix, int camId) const { return isPixelInImage(Pixel(pix), camId); }
 
-bool MultiViewParams::isPixelInImage(const Point2d& pix, int camId, int margin) const { return isPixelInImage(Pixel(pix), camId, margin); }
+bool MultiViewParams::isPixelInImage(const Vec2& pix, int camId, int margin) const { return isPixelInImage(Pixel(pix), camId, margin); }
 
-void MultiViewParams::decomposeProjectionMatrix(Point3d& Co,
-                                                Matrix3x3& Ro,
-                                                Matrix3x3& iRo,
-                                                Matrix3x3& Ko,
-                                                Matrix3x3& iKo,
-                                                Matrix3x3& iPo,
-                                                const Matrix3x4& P) const
+void MultiViewParams::decomposeProjectionMatrix(Vec3& Co, Mat3& Ro, Mat3& iRo, Mat3& Ko, Mat3& iKo, Mat3& iPo, const Mat34& P) const
 {
-    P.decomposeProjectionMatrix(Ko, Ro, Co);
-    iKo = Ko.inverse();
-    iRo = Ro.inverse();
+    aliceVision::decomposeProjectionMatrix(P, Ko, Ro, Co);
+    iKo = inverseOrZero(Ko);
+    iRo = inverseOrZero(Ro);
     iPo = iRo * iKo;
 }
 
@@ -671,18 +665,18 @@ std::vector<int> MultiViewParams::findTileNearestCams(int rc, int nbNearestCams,
     return out;
 }
 
-StaticVector<int> MultiViewParams::findCamsWhichIntersectsHexahedron(const Point3d hexah[8], const std::string& minMaxDepthsFileName) const
+StaticVector<int> MultiViewParams::findCamsWhichIntersectsHexahedron(const Vec3 hexah[8], const std::string& minMaxDepthsFileName) const
 {
-    StaticVector<Point2d>* minMaxDepths = loadArrayFromFile<Point2d>(minMaxDepthsFileName);
+    StaticVector<Vec2>* minMaxDepths = loadArrayFromFile<Vec2>(minMaxDepthsFileName);
     StaticVector<int> tcams;
     tcams.reserve(getNbCameras());
     for (int rc = 0; rc < getNbCameras(); rc++)
     {
-        const float minDepth = (*minMaxDepths)[rc].x;
-        const float maxDepth = (*minMaxDepths)[rc].y;
+        const float minDepth = (*minMaxDepths)[rc].x();
+        const float maxDepth = (*minMaxDepths)[rc].y();
         if ((minDepth > 0.0f) && (maxDepth > minDepth))
         {
-            Point3d rchex[8];
+            Vec3 rchex[8];
             getCamHexahedron(CArr.at(rc), iCamArr.at(rc), getWidth(rc), getHeight(rc), minDepth, maxDepth, rchex);
             if (intersectsHexahedronHexahedron(rchex, hexah))
                 tcams.push_back(rc);
@@ -692,7 +686,7 @@ StaticVector<int> MultiViewParams::findCamsWhichIntersectsHexahedron(const Point
     return tcams;
 }
 
-StaticVector<int> MultiViewParams::findCamsWhichIntersectsHexahedron(const Point3d hexah[8]) const
+StaticVector<int> MultiViewParams::findCamsWhichIntersectsHexahedron(const Vec3 hexah[8]) const
 {
     StaticVector<int> tcams;
     tcams.reserve(getNbCameras());
@@ -711,7 +705,7 @@ StaticVector<int> MultiViewParams::findCamsWhichIntersectsHexahedron(const Point
         }
         else
         {
-            Point3d rchex[8];
+            Vec3 rchex[8];
             getCamHexahedron(CArr.at(rc), iCamArr.at(rc), getWidth(rc), getHeight(rc), minDepth, maxDepth, rchex);
             if (intersectsHexahedronHexahedron(rchex, hexah))
                 tcams.push_back(rc);

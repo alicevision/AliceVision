@@ -34,10 +34,10 @@ mesh::Mesh* Mesher::createMesh(int maxNbConnectedHelperPoints)
     const int nbSurfaceFacets = computeIsOnSurface(vertexIsOnSurface);
 
     mesh::Mesh* me = new mesh::Mesh();
-    me->pts = StaticVector<Point3d>();
+    me->pts = StaticVector<Vec3>();
     me->pts.reserve(_verticesCoords.size());
 
-    for (const Point3d& p : _verticesCoords)
+    for (const Vec3& p : _verticesCoords)
     {
         me->pts.push_back(p);
     }
@@ -95,16 +95,16 @@ mesh::Mesh* Mesher::createMesh(int maxNbConnectedHelperPoints)
                     continue;
             }
 
-            Point3d points[3];
+            Vec3 points[3];
             for (int k = 0; k < 3; ++k)
             {
                 points[k] = _verticesCoords[vertices[k]];
             }
 
-            const Point3d D1 = _verticesCoords[_tetrahedralization.getOppositeVertexIndex(f1)];  // in FULL part
-            const Point3d D2 = _verticesCoords[_tetrahedralization.getOppositeVertexIndex(f2)];  // in EMPTY part
+            const Vec3 D1 = _verticesCoords[_tetrahedralization.getOppositeVertexIndex(f1)];  // in FULL part
+            const Vec3 D2 = _verticesCoords[_tetrahedralization.getOppositeVertexIndex(f2)];  // in EMPTY part
 
-            const Point3d N = cross((points[1] - points[0]).normalize(), (points[2] - points[0]).normalize()).normalize();
+            const Vec3 N = unitVector(unitVector(points[1] - points[0]).cross(unitVector(points[2] - points[0])));
 
             const double dd1 = orientedPointPlaneDistance(D1, points[0], N);
 
@@ -193,7 +193,7 @@ void Mesher::filterLargeHelperPoints(std::vector<bool>& out_reliableVertices,
     for (VertexIndex vi = 0; vi < _verticesAttr.size(); ++vi)
     {
         const GC_vertexInfo& v = _verticesAttr[vi];
-        const Point3d& p = _verticesCoords[vi];
+        const Vec3& p = _verticesCoords[vi];
         if (v.nrc <= 0 && vertexIsOnSurface[vi])
         {
             // go through all the neighbouring points
@@ -270,7 +270,7 @@ void Mesher::filterLargeHelperPoints(std::vector<bool>& out_reliableVertices,
     }
 }
 
-void Mesher::graphCutPostProcessing(const Point3d hexah[8])
+void Mesher::graphCutPostProcessing(const Vec3 hexah[8])
 {
     long timer = std::clock();
     ALICEVISION_LOG_INFO("Graph cut post-processing.");
@@ -608,7 +608,7 @@ void Mesher::cellsStatusFilteringBySolidAngleRatio(int nbSolidAngleFilteringIter
 
                 if (_cellIsFull[ci])
                 {
-                    const Point3d& O = _verticesCoords[vi];
+                    const Vec3& O = _verticesCoords[vi];
                     const double s =
                       tetrahedronSolidAngle(_verticesCoords[triangle[0]] - O, _verticesCoords[triangle[1]] - O, _verticesCoords[triangle[2]] - O);
                     fullPartSolidAngle += s;

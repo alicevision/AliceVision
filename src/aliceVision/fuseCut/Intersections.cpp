@@ -24,19 +24,12 @@ TetrahedronsRayMarching::TetrahedronsRayMarching(const Tetrahedralization & tetr
 {
     const auto & vertices = tetra.getVertices();
 
-    const auto & ptOrigin = vertices[originId];
-    _origin.x() = ptOrigin.x;
-    _origin.y() = ptOrigin.y;
-    _origin.z() = ptOrigin.z;
+    _origin = vertices[originId];
 
     _intersectionPoint = _origin;
     _previousIntersectionPoint = _origin;
 
-    const auto & ptDest = vertices[destinationId];
-    Eigen::Vector3d dest;
-    dest.x() = ptDest.x;
-    dest.y() = ptDest.y;
-    dest.z() = ptDest.z;
+    const Vec3& dest = vertices[destinationId];
 
     _direction = (dest - _origin).normalized();
     if (away)
@@ -311,28 +304,13 @@ GeometryIntersection TetrahedronsRayMarching::rayIntersectTriangle(
 
     const auto & vertices = _tetrahedralization.getVertices();
 
-    const Point3d & A = vertices[AvertexIndex];
-    const Point3d & B = vertices[BvertexIndex];
-    const Point3d & C = vertices[CvertexIndex];
+    const Vec3& A = vertices[AvertexIndex];
+    const Vec3& B = vertices[BvertexIndex];
+    const Vec3& C = vertices[CvertexIndex];
 
-    Eigen::Vector3d eA;
-    eA.x() = A.x;
-    eA.y() = A.y;
-    eA.z() = A.z;
-
-    Eigen::Vector3d eB;
-    eB.x() = B.x;
-    eB.y() = B.y;
-    eB.z() = B.z;
-
-    Eigen::Vector3d eC;
-    eC.x() = C.x;
-    eC.y() = C.y;
-    eC.z() = C.z;
-
-    const double ABSize = (A - B).size();
-    const double BCSize = (B - C).size();
-    const double ACSize = (A - C).size();
+    const double ABSize = (A - B).norm();
+    const double BCSize = (B - C).norm();
+    const double ACSize = (A - C).norm();
 
     const double marginEpsilon = std::min({ABSize, BCSize, ACSize}) * _epsilonFactor;
     const double ambiguityEpsilon = (ABSize + BCSize + ACSize) / 3.0 * 1.0e-2;
@@ -340,7 +318,7 @@ GeometryIntersection TetrahedronsRayMarching::rayIntersectTriangle(
     
 
     Eigen::Vector3d tempIntersectPt;
-    const Eigen::Vector2d triangleUv = getLineTriangleIntersectBarycCoords(tempIntersectPt, eA, eB, eC);
+    const Eigen::Vector2d triangleUv = getLineTriangleIntersectBarycCoords(tempIntersectPt, A, B, C);
 
     if (!std::isnormal(tempIntersectPt.x()) 
         || !std::isnormal(tempIntersectPt.y()) 
@@ -367,6 +345,7 @@ GeometryIntersection TetrahedronsRayMarching::rayIntersectTriangle(
     // In case intersectPt is provided, check if intersectPt is in front of lastIntersectionPt
     // in the DirVec direction to ensure that we are moving forward in the right direction
     const Eigen::Vector3d diff = tempIntersectPt - lastIntersectionPoint;
+    // Without any displacement, normalized() returns a null vector: the intersection is rejected by the test on dotValue
     const double dotValue = _direction.dot(diff.normalized());
     
     if (dotValue < marginEpsilon || diff.size() < 100 * std::numeric_limits<double>::min())
@@ -386,12 +365,12 @@ GeometryIntersection TetrahedronsRayMarching::rayIntersectTriangle(
     {
         if (u < marginEpsilon)
         {
-            intersectPt = eA;
+            intersectPt = A;
             return GeometryIntersection(AvertexIndex);  // vertex A
         }
         if (u > 1.0 - marginEpsilon)
         {
-            intersectPt = eC;
+            intersectPt = C;
             return GeometryIntersection(CvertexIndex);  // vertex C
         }
 
@@ -402,7 +381,7 @@ GeometryIntersection TetrahedronsRayMarching::rayIntersectTriangle(
     {
         if (v > 1.0 - marginEpsilon)
         {
-            intersectPt = eB;
+            intersectPt = B;
             return GeometryIntersection(BvertexIndex);  // vertex B
         }
 

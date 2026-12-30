@@ -8,8 +8,7 @@
 
 #include <aliceVision/alicevision_omp.hpp>
 #include <aliceVision/system/Logger.hpp>
-#include <aliceVision/mvsData/Point2d.hpp>
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsUtils/fileIO.hpp>
 #include <aliceVision/depthMap_sycl/depthMapUtils.hpp>
 #include <aliceVision/depthMap_sycl/volumeIO.hpp>

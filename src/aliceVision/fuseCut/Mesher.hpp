@@ -32,7 +32,7 @@ public:
      * @brief Combine all post-processing steps results to reduce artefacts from the graph-cut (too large triangles, noisy tetrahedrons, isolated
      * cells, etc).
      */
-    void graphCutPostProcessing(const Point3d hexah[8]);
+    void graphCutPostProcessing(const Vec3 hexah[8]);
 
 private:
     int computeIsOnSurface(std::vector<bool>& vertexIsOnSurface) const;
@@ -63,7 +63,7 @@ private:
 
 private:
     const Tetrahedralization & _tetrahedralization;
-    const std::vector<Point3d> & _verticesCoords;
+    const std::vector<Vec3> & _verticesCoords;
     const std::vector<GC_vertexInfo> & _verticesAttr;
     const std::vector<int> & _camsVertexes;
 

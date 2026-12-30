@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <aliceVision/mvsData/geometry.hpp>
+
 #include <Eigen/Dense>
 
 namespace aliceVision {
@@ -39,7 +41,7 @@ struct BoundingBox
     {
         // Compute the translation matrix
         Eigen::Matrix4d translateMat = Eigen::Matrix4d::Identity();
-        translateMat.col(3).head<3>() << translation.x(), translation.y(), translation.z();
+        translateMat.col(3).head<3>() = translation;
 
         // Compute the rotation matrix from quaternion made with Euler angles in that order: ZXY (same as Qt algorithm)
         Eigen::Matrix4d rotateMat = Eigen::Matrix4d::Identity();
@@ -73,7 +75,7 @@ struct BoundingBox
 
         // Compute the scale matrix
         Eigen::Matrix4d scaleMat = Eigen::Matrix4d::Identity();
-        scaleMat.diagonal().head<3>() << scale.x(), scale.y(), scale.z();
+        scaleMat.diagonal().head<3>() = scale;
 
         // Model matrix
         Eigen::Matrix4d modelMat = translateMat * rotateMat * scaleMat;
@@ -86,7 +88,7 @@ struct BoundingBox
      * To replace ....
      * 
     */
-    void toHexahedron(Point3d* hexah) const
+    void toHexahedron(Vec3* hexah) const
     {
         Eigen::Matrix4d modelMat = modelMatrix();
 
@@ -107,45 +109,43 @@ struct BoundingBox
         Eigen::Vector4d vertex7 = modelMat * (origin + vvz + vvy);
 
         // Apply those eight vertices to the hexah
-        hexah[0] = Point3d(vertex0.x(), vertex0.y(), vertex0.z());
-        hexah[1] = Point3d(vertex1.x(), vertex1.y(), vertex1.z());
-        hexah[2] = Point3d(vertex2.x(), vertex2.y(), vertex2.z());
-        hexah[3] = Point3d(vertex3.x(), vertex3.y(), vertex3.z());
-        hexah[4] = Point3d(vertex4.x(), vertex4.y(), vertex4.z());
-        hexah[5] = Point3d(vertex5.x(), vertex5.y(), vertex5.z());
-        hexah[6] = Point3d(vertex6.x(), vertex6.y(), vertex6.z());
-        hexah[7] = Point3d(vertex7.x(), vertex7.y(), vertex7.z());
+        hexah[0] = vertex0.head<3>();
+        hexah[1] = vertex1.head<3>();
+        hexah[2] = vertex2.head<3>();
+        hexah[3] = vertex3.head<3>();
+        hexah[4] = vertex4.head<3>();
+        hexah[5] = vertex5.head<3>();
+        hexah[6] = vertex6.head<3>();
+        hexah[7] = vertex7.head<3>();
     }
 
-    static BoundingBox fromHexahedron(const Point3d* hexah)
+    static BoundingBox fromHexahedron(const Vec3* hexah)
     {
         BoundingBox bbox;
 
         // Compute the scale
-        bbox.scale(0) = (hexah[0] - hexah[1]).size() / 2.;
-        bbox.scale(1) = (hexah[0] - hexah[3]).size() / 2.;
-        bbox.scale(2) = (hexah[0] - hexah[4]).size() / 2.;
+        bbox.scale(0) = (hexah[0] - hexah[1]).norm() / 2.;
+        bbox.scale(1) = (hexah[0] - hexah[3]).norm() / 2.;
+        bbox.scale(2) = (hexah[0] - hexah[4]).norm() / 2.;
 
         // Compute the translation
-        Point3d cg(0., 0., 0.);
+        Vec3 cg(0., 0., 0.);
         for (int i = 0; i < 8; i++)
         {
             cg += hexah[i];
         }
         cg /= 8.;
 
-        bbox.translation(0) = cg.x;
-        bbox.translation(1) = cg.y;
-        bbox.translation(2) = cg.z;
+        bbox.translation = cg;
 
         // Compute the rotation matrix
         Eigen::Matrix3d rotateMat = Eigen::Matrix3d::Identity();
-        Point3d cx = ((hexah[1] + hexah[2] + hexah[5] + hexah[6]) / 4. - cg).normalize();
-        Point3d cy = ((hexah[3] + hexah[2] + hexah[7] + hexah[6]) / 4. - cg).normalize();
-        Point3d cz = ((hexah[7] + hexah[4] + hexah[5] + hexah[6]) / 4. - cg).normalize();
-        rotateMat.col(0).head<3>() << cx.x, cx.y, cx.z;
-        rotateMat.col(1).head<3>() << cy.x, cy.y, cy.z;
-        rotateMat.col(2).head<3>() << cz.x, cz.y, cz.z;
+        Vec3 cx = unitVector((hexah[1] + hexah[2] + hexah[5] + hexah[6]) / 4. - cg);
+        Vec3 cy = unitVector((hexah[3] + hexah[2] + hexah[7] + hexah[6]) / 4. - cg);
+        Vec3 cz = unitVector((hexah[7] + hexah[4] + hexah[5] + hexah[6]) / 4. - cg);
+        rotateMat.col(0).head<3>() = cx;
+        rotateMat.col(1).head<3>() = cy;
+        rotateMat.col(2).head<3>() = cz;
 
         // Euler rotation angles
         Eigen::Vector3d ea = rotateMat.eulerAngles(1, 0, 2) * 180. / M_PI;

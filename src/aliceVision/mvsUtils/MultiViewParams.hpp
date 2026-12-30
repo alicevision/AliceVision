@@ -6,9 +6,7 @@
 
 #pragma once
 
-#include <aliceVision/mvsData/Matrix3x3.hpp>
-#include <aliceVision/mvsData/Point2d.hpp>
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/Pixel.hpp>
 #include <aliceVision/mvsData/ROI.hpp>
 #include <aliceVision/mvsData/StaticVector.hpp>
@@ -89,21 +87,21 @@ class MultiViewParams
     /// prepareDenseScene data
     std::string _imagesFolder;
     /// camera projection matrix P
-    std::vector<Matrix3x4> camArr;
+    std::vector<Mat34> camArr;
     /// camera intrinsics matrix K: [focalx skew u; 0 focaly v; 0 0 1]
-    std::vector<Matrix3x3> KArr;
+    std::vector<Mat3> KArr;
     /// inverse camera intrinsics matrix K
-    std::vector<Matrix3x3> iKArr;
+    std::vector<Mat3> iKArr;
     /// camera rotation matrix R
-    std::vector<Matrix3x3> RArr;
+    std::vector<Mat3> RArr;
     /// inverse camera rotation matrix R
-    std::vector<Matrix3x3> iRArr;
+    std::vector<Mat3> iRArr;
     /// camera position C in world coordinate system
-    std::vector<Point3d> CArr;
+    std::vector<Vec3> CArr;
     /// K * R inverse matrix
-    std::vector<Matrix3x3> iCamArr;
+    std::vector<Mat3> iCamArr;
     ///
-    std::vector<Point3d> FocK1K2Arr;
+    std::vector<Vec3> FocK1K2Arr;
     /// number of cameras
     int ncams;
     ///
@@ -122,9 +120,9 @@ class MultiViewParams
 
     ~MultiViewParams();
 
-    inline Point3d backproject(const int camIndex, const Point2d& pix, double depth) const
+    inline Vec3 backproject(const int camIndex, const Vec2& pix, double depth) const
     {
-        const Point3d p = CArr[camIndex] + (iCamArr[camIndex] * pix).normalize() * depth;
+        const Vec3 p = CArr[camIndex] + (iCamArr[camIndex] * pix.homogeneous()).normalized() * depth;
         return p;
     }
     inline const std::string& getImagePath(int index) const { return _imagesParams.at(index).path; }
@@ -169,15 +167,11 @@ class MultiViewParams
 
     inline std::vector<double> getOriginalP(int index) const
     {
-        std::vector<double> p44;                  // projection matrix (4x4) scale 1
-        const Matrix3x4& p34 = camArr.at(index);  // projection matrix (3x4) scale = getDownscaleFactor()
-        const int downscale = getDownscaleFactor(index);
-        p44.assign(p34.m, p34.m + 12);
-        std::transform(p44.begin(), p44.begin() + 8, p44.begin(), [&](double p) { return p * downscale; });
-        p44.push_back(0);
-        p44.push_back(0);
-        p44.push_back(0);
-        p44.push_back(1);
+        std::vector<double> p44(16);  // projection matrix (4x4) scale 1, stored row by row
+        Eigen::Map<Eigen::Matrix<double, 4, 4, Eigen::RowMajor>> p(p44.data());
+        p.setIdentity();
+        p.topRows<3>() = camArr.at(index);  // projection matrix (3x4) scale = getDownscaleFactor()
+        p.topRows<2>() *= getDownscaleFactor(index);
         return p44;
     }
 
@@ -189,27 +183,26 @@ class MultiViewParams
 
     const std::map<std::string, std::string>& getMetadata(int index) const;
 
-    bool is3DPointInFrontOfCam(const Point3d* X, int rc) const;
+    bool is3DPointInFrontOfCam(const Vec3* X, int rc) const;
 
-    void getPixelFor3DPoint(Point2d* out, const Point3d& X, const Matrix3x4& P) const;
-    void getPixelFor3DPoint(Point2d* out, const Point3d& X, int rc) const;
-    void getPixelFor3DPoint(Pixel* out, const Point3d& X, int rc) const;
-    double getCamPixelSize(const Point3d& x0, int cam) const;
-    double getCamPixelSize(const Point3d& x0, int cam, float d) const;
-    double getCamPixelSizeRcTc(const Point3d& p, int rc, int tc, float d) const;
-    double getCamPixelSizePlaneSweepAlpha(const Point3d& p, int rc, int tc, int scale, int step) const;
-    double getCamPixelSizePlaneSweepAlpha(const Point3d& p, int rc, StaticVector<int>* tcams, int scale, int step) const;
+    void getPixelFor3DPoint(Vec2* out, const Vec3& X, const Mat34& P) const;
+    void getPixelFor3DPoint(Vec2* out, const Vec3& X, int rc) const;
+    void getPixelFor3DPoint(Pixel* out, const Vec3& X, int rc) const;
+    double getCamPixelSize(const Vec3& x0, int cam) const;
+    double getCamPixelSize(const Vec3& x0, int cam, float d) const;
+    double getCamPixelSizeRcTc(const Vec3& p, int rc, int tc, float d) const;
+    double getCamPixelSizePlaneSweepAlpha(const Vec3& p, int rc, int tc, int scale, int step) const;
+    double getCamPixelSizePlaneSweepAlpha(const Vec3& p, int rc, StaticVector<int>* tcams, int scale, int step) const;
 
-    double getCamsMinPixelSize(const Point3d& x0, std::vector<unsigned short>* tcams) const;
-    double getCamsMinPixelSize(const Point3d& x0, const StaticVector<int>& tcams) const;
+    double getCamsMinPixelSize(const Vec3& x0, std::vector<unsigned short>* tcams) const;
+    double getCamsMinPixelSize(const Vec3& x0, const StaticVector<int>& tcams) const;
 
     bool isPixelInSourceImage(const Pixel& pixRC, int camId, int margin) const;
     bool isPixelInImage(const Pixel& pix, int camId, int margin) const;
     bool isPixelInImage(const Pixel& pix, int camId) const;
-    bool isPixelInImage(const Point2d& pix, int camId) const;
-    bool isPixelInImage(const Point2d& pix, int camId, int margin) const;
-    void decomposeProjectionMatrix(Point3d& Co, Matrix3x3& Ro, Matrix3x3& iRo, Matrix3x3& Ko, Matrix3x3& iKo, Matrix3x3& iPo, const Matrix3x4& P)
-      const;
+    bool isPixelInImage(const Vec2& pix, int camId) const;
+    bool isPixelInImage(const Vec2& pix, int camId, int margin) const;
+    void decomposeProjectionMatrix(Vec3& Co, Mat3& Ro, Mat3& iRo, Mat3& Ko, Mat3& iKo, Mat3& iPo, const Mat34& P) const;
 
     /**
      * @brief findCamsWhichIntersectsHexahedron
@@ -217,14 +210,14 @@ class MultiViewParams
      * @param minMaxDepthsFileName
      * @return
      */
-    StaticVector<int> findCamsWhichIntersectsHexahedron(const Point3d hexah[8], const std::string& minMaxDepthsFileName) const;
+    StaticVector<int> findCamsWhichIntersectsHexahedron(const Vec3 hexah[8], const std::string& minMaxDepthsFileName) const;
 
     /**
      * @brief findCamsWhichIntersectsHexahedron
      * @param hexah 0-3 frontal face, 4-7 back face
      * @return
      */
-    StaticVector<int> findCamsWhichIntersectsHexahedron(const Point3d hexah[8]) const;
+    StaticVector<int> findCamsWhichIntersectsHexahedron(const Vec3 hexah[8]) const;
 
     /**
      * @brief findNearestCamsFromLandmarks

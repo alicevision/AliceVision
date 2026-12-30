@@ -10,7 +10,7 @@
 #include <aliceVision/mvsUtils/MultiViewParams.hpp>
 
 #include <aliceVision/mesh/Mesh.hpp>
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/sfmData/SfMData.hpp>
 #include <aliceVision/system/Logger.hpp>
 
@@ -33,7 +33,7 @@ void createRefMeshFromDenseSfMData(mesh::Mesh& refMesh, const sfmData::SfMData& 
             pointVisibility.push_back(mp.getIndexFromViewId(observationPair.first));
 
         refVisibilities.push_back(pointVisibility);
-        refMesh.pts.push_back(Point3d(landmark.getX()(0), landmark.getX()(1), landmark.getX()(2)));
+        refMesh.pts.push_back(Vec3(landmark.getX()(0), landmark.getX()(1), landmark.getX()(2)));
     }
 }
 

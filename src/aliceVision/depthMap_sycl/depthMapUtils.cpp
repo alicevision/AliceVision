@@ -353,13 +353,13 @@ void exportDepthSimMapTilePatternObj(int rc,
     const int nbRoiVertices = nbRoiCornerVertices * 4;  // 24 vertices per ROI
     const int nbRoiFaces = nbRoiCornerFaces * 4 + 2;    // 18 faces per ROI (16 for corners + 2 for first/last depth)
 
-    std::vector<Point3d> vertices(nbRoiVertices * tileRoiList.size());
+    std::vector<Vec3> vertices(nbRoiVertices * tileRoiList.size());
     std::vector<std::tuple<int, int, int>> faces(nbRoiFaces * tileRoiList.size());
 
     const double cornerPixSize = tileRoiList.front().x.size() / 5;  // corner bevel size in image pixel
 
     // 2 points offset from corner (to draw a bevel)
-    const std::vector<std::pair<Point2d, Point2d>> roiCornerOffsets = {
+    const std::vector<std::pair<Vec2, Vec2>> roiCornerOffsets = {
       {{cornerPixSize, 0.0}, {0.0, cornerPixSize}},   // corner (roi.x.begin, roi.y.begin)
       {{cornerPixSize, 0.0}, {0.0, -cornerPixSize}},  // corner (roi.x.begin, roi.y.end  )
       {{-cornerPixSize, 0.0}, {0.0, cornerPixSize}},  // corner (roi.x.end,   roi.y.begin)
@@ -382,14 +382,14 @@ void exportDepthSimMapTilePatternObj(int rc,
         const ROI& roi = tileRoiList.at(ri);
 
         const auto& minMaxDepth = tileMinMaxDepthsList.at(ri);
-        const Point3d planeN = (mp.iRArr[rc] * Point3d(0.0f, 0.0f, 1.0f)).normalize();  // plane normal
-        const Point3d firstPlaneP = mp.CArr[rc] + planeN * minMaxDepth.first;           // first depth plane point
-        const Point3d lastPlaneP = mp.CArr[rc] + planeN * minMaxDepth.second;           // last depth plane point
+        const Vec3 planeN = (mp.iRArr[rc] * Vec3(0.0f, 0.0f, 1.0f)).normalized();  // plane normal
+        const Vec3 firstPlaneP = mp.CArr[rc] + planeN * minMaxDepth.first;         // first depth plane point
+        const Vec3 lastPlaneP = mp.CArr[rc] + planeN * minMaxDepth.second;         // last depth plane point
 
-        const std::vector<Point2d> roiCorners = {{double(roi.x.begin), double(roi.y.begin)},
-                                                 {double(roi.x.begin), double(roi.y.end)},
-                                                 {double(roi.x.end), double(roi.y.begin)},
-                                                 {double(roi.x.end), double(roi.y.end)}};
+        const std::vector<Vec2> roiCorners = {{double(roi.x.begin), double(roi.y.begin)},
+                                              {double(roi.x.begin), double(roi.y.end)},
+                                              {double(roi.x.end), double(roi.y.begin)},
+                                              {double(roi.x.end), double(roi.y.end)}};
 
         // build vertices and faces for each ROI corner
         for (std::size_t ci = 0; ci < roiCorners.size(); ++ci)
@@ -400,15 +400,15 @@ void exportDepthSimMapTilePatternObj(int rc,
             const auto& corner = roiCorners.at(ci);  // corner 2d point
             const auto& cornerOffsets = roiCornerOffsets.at(ci);
 
-            const Point2d cornerX = corner + cornerOffsets.first;   // corner 2d point X offsetted
-            const Point2d cornerY = corner + cornerOffsets.second;  // corner 2d point Y offsetted
+            const Vec2 cornerX = corner + cornerOffsets.first;   // corner 2d point X offsetted
+            const Vec2 cornerY = corner + cornerOffsets.second;  // corner 2d point Y offsetted
 
-            vertices[vStartIdx] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * corner).normalize(), firstPlaneP, planeN);
-            vertices[vStartIdx + 1] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * corner).normalize(), lastPlaneP, planeN);
-            vertices[vStartIdx + 2] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * cornerX).normalize(), firstPlaneP, planeN);
-            vertices[vStartIdx + 3] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * cornerX).normalize(), lastPlaneP, planeN);
-            vertices[vStartIdx + 4] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * cornerY).normalize(), firstPlaneP, planeN);
-            vertices[vStartIdx + 5] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * cornerY).normalize(), lastPlaneP, planeN);
+            vertices[vStartIdx] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * corner.homogeneous()).normalized(), firstPlaneP, planeN);
+            vertices[vStartIdx + 1] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * corner.homogeneous()).normalized(), lastPlaneP, planeN);
+            vertices[vStartIdx + 2] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * cornerX.homogeneous()).normalized(), firstPlaneP, planeN);
+            vertices[vStartIdx + 3] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * cornerX.homogeneous()).normalized(), lastPlaneP, planeN);
+            vertices[vStartIdx + 4] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * cornerY.homogeneous()).normalized(), firstPlaneP, planeN);
+            vertices[vStartIdx + 5] = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * cornerY.homogeneous()).normalized(), lastPlaneP, planeN);
 
             faces[fStartIdx] = {vStartIdx, vStartIdx + 1, vStartIdx + 2};
             faces[fStartIdx + 1] = {vStartIdx + 1, vStartIdx + 2, vStartIdx + 3};
@@ -454,9 +454,9 @@ void exportDepthSimMapTilePatternObj(int rc,
     for (std::size_t i = 0; i < vertices.size(); ++i)
     {
         const auto& vertex = vertices[i];
-        aimesh->mVertices[i].x = vertex.x;
-        aimesh->mVertices[i].y = -vertex.y;  // openGL display
-        aimesh->mVertices[i].z = -vertex.z;  // openGL display
+        aimesh->mVertices[i].x = vertex.x();
+        aimesh->mVertices[i].y = -vertex.y();  // openGL display
+        aimesh->mVertices[i].z = -vertex.z();  // openGL display
     }
 
     aimesh->mColors[0] = new aiColor4D[vertices.size()];

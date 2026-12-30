@@ -7,12 +7,16 @@
 #include <aliceVision/sfm/sfm.hpp>
 #include <aliceVision/multiview/NViewDataSet.hpp>
 #include <aliceVision/fuseCut/Fuser.hpp>
+#include <aliceVision/mvsData/geometry.hpp>
 #include <aliceVision/fuseCut/PointCloud.hpp>
 #include <aliceVision/fuseCut/GraphFiller.hpp>
+#include <aliceVision/fuseCut/Intersections.hpp>
 #include <aliceVision/numeric/projection.hpp>
 #include <boost/math/constants/constants.hpp>
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 #define BOOST_TEST_MODULE fuseCut
 
@@ -29,10 +33,10 @@ BOOST_AUTO_TEST_CASE(fuseCut_solidAngle)
 {
     using namespace boost::math;
 
-    const Point3d O = {0.0, 0.0, 0.0};
-    const Point3d A = {5.0, 0.0, 0.0};
-    const Point3d B = {0.0, 1.8, 0.0};
-    const Point3d C = {0.0, 0.0, 2.1};
+    const Vec3 O = {0.0, 0.0, 0.0};
+    const Vec3 A = {5.0, 0.0, 0.0};
+    const Vec3 B = {0.0, 1.8, 0.0};
+    const Vec3 C = {0.0, 0.0, 2.1};
 
     {
         const double s = tetrahedronSolidAngle(A - O, B - O, C - O);
@@ -50,6 +54,56 @@ BOOST_AUTO_TEST_CASE(fuseCut_solidAngle)
         const double s = tetrahedronSolidAngle(B - O, A - O, C - O);
         ALICEVISION_LOG_TRACE("tetrahedronSolidAngle: " << s);
         BOOST_CHECK_CLOSE(s, 0.5 * constants::pi<double>(), 0.0001);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(fuseCut_rayMarchingZeroDisplacement)
+{
+    // Two tetrahedra sharing the facet (A, B, C), crossed by the segment from the origin to the destination.
+    // The coordinates are integers and not null, for the intersections at the origin to be exact.
+    const Vec3 origin(1.0, 1.0, 1.0);
+    const Vec3 destination(9.0, 9.0, 9.0);
+    const std::vector<Vec3> points = {origin, Vec3(5.0, 1.0, 1.0), Vec3(1.0, 5.0, 1.0), Vec3(1.0, 1.0, 5.0), destination};
+
+    // the order of the vertices changes the order in which the facets are tested
+    for (std::size_t shift = 0; shift < points.size(); ++shift)
+    {
+        std::vector<Vec3> vertices(points);
+        std::rotate(vertices.begin(), vertices.begin() + shift, vertices.end());
+        const VertexIndex originId = (points.size() - shift) % points.size();
+        const VertexIndex destinationId = points.size() - 1 - shift;
+
+        const Tetrahedralization tetrahedralization(vertices);
+
+        int nbTestedFacets = 0;
+        for (CellIndex ci = 0; ci < tetrahedralization.nb_cells(); ++ci)
+        {
+            if (tetrahedralization.isInvalidOrInfiniteCell(ci))
+            {
+                continue;
+            }
+
+            for (VertexIndex lvi = 0; lvi < 4; ++lvi)
+            {
+                // only keep the facets touching the origin, in the cell that contains it
+                const VertexIndex lviOrigin = tetrahedralization.index(ci, originId);
+                if (lviOrigin >= 4 || lvi == lviOrigin)
+                {
+                    continue;
+                }
+
+                // enter the cell from its origin: the other facets touching the origin are intersected without any displacement.
+                // They must be ignored, to find the intersection with the shared facet.
+                TetrahedronsRayMarching marching(tetrahedralization, originId, destinationId, false);
+                marching.updateIntersection(GeometryIntersection(Facet(ci, lvi)));
+
+                const GeometryIntersection result = marching.intersectNextGeom();
+                BOOST_CHECK_EQUAL(result.type, EGeometryType::Facet);
+                BOOST_CHECK_SMALL((marching.getIntersectionPoint() - Vec3::Constant(7.0 / 3.0)).norm(), 1e-9);
+                ++nbTestedFacets;
+            }
+        }
+        BOOST_CHECK_EQUAL(nbTestedFacets, 3);
     }
 }
 
@@ -72,7 +126,7 @@ BOOST_AUTO_TEST_CASE(fuseCut_delaunayGraphCut)
     mp.userParams.put("LargeScale.universePercentile", 0.999);
     mp.userParams.put("delaunaycut.seed", 1);
 
-    std::array<Point3d, 8> hexah;
+    std::array<Vec3, 8> hexah;
 
     Fuser fs(mp);
     const size_t minObservations = 2;
@@ -90,7 +144,7 @@ BOOST_AUTO_TEST_CASE(fuseCut_delaunayGraphCut)
     ALICEVISION_LOG_TRACE("Creating dense point cloud without support pts.");
 
     // delaunayGC.createDensePointCloud(&hexah[0], cams, &sfmData, nullptr);
-    const float minDist = (hexah[0] - hexah[1]).size() / 1000.0f;
+    const float minDist = (hexah[0] - hexah[1]).norm() / 1000.0f;
     // add points for cam centers
     
     fuseCut::PointCloud pointcloud(mp);
@@ -107,9 +161,9 @@ BOOST_AUTO_TEST_CASE(fuseCut_delaunayGraphCut)
     for (size_t i = 0; i < pointcloud.getVertices().size(); i++)
     {
         ALICEVISION_LOG_TRACE("[" << i << "]: " 
-                << pointcloud.getVertices()[i].x << ", " 
-                << pointcloud.getVertices()[i].y << ", "
-                << pointcloud.getVertices()[i].z);
+                << pointcloud.getVertices()[i].x() << ", "
+                << pointcloud.getVertices()[i].y() << ", "
+                << pointcloud.getVertices()[i].z());
     }
 
     ALICEVISION_LOG_TRACE("CreateGraphCut Done.");

@@ -132,9 +132,9 @@ void Mesh::save(const std::string& filepath)
     int index = 0;
     for (const auto& p : pts)
     {
-        aimesh->mVertices[index].x = p.x;
-        aimesh->mVertices[index].y = -p.y;
-        aimesh->mVertices[index].z = -p.z;
+        aimesh->mVertices[index].x = p.x();
+        aimesh->mVertices[index].y = -p.y();
+        aimesh->mVertices[index].z = -p.z();
 
         ++index;
     }
@@ -216,9 +216,9 @@ bool Mesh::loadFromBin(const std::string& binFilepath)
 
     int npts;
     fread(&npts, sizeof(int), 1, f);
-    pts = StaticVector<Point3d>();
+    pts = StaticVector<Vec3>();
     pts.resize(npts);
-    fread(&pts[0], sizeof(Point3d), npts, f);
+    fread(&pts[0], sizeof(Vec3), npts, f);
 
     int ntris;
     fread(&ntris, sizeof(int), 1, f);
@@ -241,7 +241,7 @@ void Mesh::saveToBin(const std::string& binFilepath)
     // printf("write npts %i\n",npts);
     fwrite(&npts, sizeof(int), 1, f);
     // printf("write pts\n");
-    fwrite(&pts[0], sizeof(Point3d), npts, f);
+    fwrite(&pts[0], sizeof(Vec3), npts, f);
 
     int ntris = tris.size();
     // printf("write ntris %i\n",ntris);
@@ -304,10 +304,10 @@ Mesh::triangle_proj Mesh::getTriangleProjection(int triid, const mvsUtils::Multi
     for (int j = 0; j < 3; ++j)
     {
         mp.getPixelFor3DPoint(&tp.tp2ds[j], pts[tris[triid].v[j]], rc);
-        tp.tp2ds[j].x = (tp.tp2ds[j].x / (float)ow) * (float)w;
-        tp.tp2ds[j].y = (tp.tp2ds[j].y / (float)oh) * (float)h;
-        tp.tpixs[j].x = (int)floor(tp.tp2ds[j].x);
-        tp.tpixs[j].y = (int)floor(tp.tp2ds[j].y);
+        tp.tp2ds[j].x() = (tp.tp2ds[j].x() / (float)ow) * (float)w;
+        tp.tp2ds[j].y() = (tp.tp2ds[j].y() / (float)oh) * (float)h;
+        tp.tpixs[j].x = (int)floor(tp.tp2ds[j].x());
+        tp.tpixs[j].y = (int)floor(tp.tp2ds[j].y());
     }
 
     tp.lu.x = w;
@@ -316,21 +316,21 @@ Mesh::triangle_proj Mesh::getTriangleProjection(int triid, const mvsUtils::Multi
     tp.rd.y = 0;
     for (int j = 0; j < 3; j++)
     {
-        if ((float)tp.lu.x > tp.tp2ds[j].x)
+        if ((float)tp.lu.x > tp.tp2ds[j].x())
         {
-            tp.lu.x = (int)tp.tp2ds[j].x;
+            tp.lu.x = (int)tp.tp2ds[j].x();
         }
-        if ((float)tp.lu.y > tp.tp2ds[j].y)
+        if ((float)tp.lu.y > tp.tp2ds[j].y())
         {
-            tp.lu.y = (int)tp.tp2ds[j].y;
+            tp.lu.y = (int)tp.tp2ds[j].y();
         }
-        if ((float)tp.rd.x < tp.tp2ds[j].x)
+        if ((float)tp.rd.x < tp.tp2ds[j].x())
         {
-            tp.rd.x = (int)tp.tp2ds[j].x;
+            tp.rd.x = (int)tp.tp2ds[j].x();
         }
-        if ((float)tp.rd.y < tp.tp2ds[j].y)
+        if ((float)tp.rd.y < tp.tp2ds[j].y())
         {
-            tp.rd.y = (int)tp.tp2ds[j].y;
+            tp.rd.y = (int)tp.tp2ds[j].y();
         }
     }
 
@@ -355,7 +355,7 @@ int Mesh::getTriangleNbVertexInImage(const mvsUtils::MultiViewParams& mp, const 
     return nbVertexInImage;
 }
 
-void Mesh::getTrianglePixelIntersectionsAndInternalPoints(Mesh::triangle_proj& tp, Mesh::rectangle& re, StaticVector<Point2d>& out)
+void Mesh::getTrianglePixelIntersectionsAndInternalPoints(Mesh::triangle_proj& tp, Mesh::rectangle& re, StaticVector<Vec2>& out)
 {
     out.reserve(20);
 
@@ -388,7 +388,7 @@ void Mesh::getTrianglePixelIntersectionsAndInternalPoints(Mesh::triangle_proj& t
         out.push_back(tp.tp2ds[2]);
     }
 
-    Point2d lli;
+    Vec2 lli;
     if (lineSegmentsIntersect2DTest(lli, tp.tp2ds[0], tp.tp2ds[1], re.P[0], re.P[1]))
     {
         out.push_back(lli);
@@ -448,11 +448,11 @@ void Mesh::getTrianglePixelIntersectionsAndInternalPoints(const mvsUtils::MultiV
                                                           int rc,
                                                           Mesh::triangle_proj& tp,
                                                           Mesh::rectangle& re,
-                                                          StaticVector<Point3d>& out)
+                                                          StaticVector<Vec3>& out)
 {
-    Point3d A = pts[tris[idTri].v[0]];
-    Point3d B = pts[tris[idTri].v[1]];
-    Point3d C = pts[tris[idTri].v[2]];
+    Vec3 A = pts[tris[idTri].v[0]];
+    Vec3 B = pts[tris[idTri].v[1]];
+    Vec3 C = pts[tris[idTri].v[2]];
 
     triangleRectangleIntersection(A, B, C, mp, rc, re.P, out);
 
@@ -470,7 +470,7 @@ void Mesh::getTrianglePixelIntersectionsAndInternalPoints(const mvsUtils::MultiV
     }
 }
 
-Point2d Mesh::getTrianglePixelInternalPoint(Mesh::triangle_proj& tp, Mesh::rectangle& re)
+Vec2 Mesh::getTrianglePixelInternalPoint(Mesh::triangle_proj& tp, Mesh::rectangle& re)
 {
     if ((isPointInTriangle(re.P[0], re.P[1], re.P[2], tp.tp2ds[0])) || (isPointInTriangle(re.P[2], re.P[3], re.P[0], tp.tp2ds[0])))
     {
@@ -506,8 +506,8 @@ Point2d Mesh::getTrianglePixelInternalPoint(Mesh::triangle_proj& tp, Mesh::recta
 
 bool Mesh::doesTriangleIntersectsRectangle(Mesh::triangle_proj& tp, Mesh::rectangle& re)
 {
-    Point2d p1[3];
-    Point2d p2[3];
+    Vec2 p1[3];
+    Vec2 p2[3];
     p1[0] = re.P[0];
     p1[1] = re.P[1];
     p1[2] = re.P[2];
@@ -521,8 +521,8 @@ bool Mesh::doesTriangleIntersectsRectangle(Mesh::triangle_proj& tp, Mesh::rectan
             (isPointInTriangle(p2[0], p2[1], p2[2], tp.tp2ds[2])));
 
     /*
-            Point2d p;
-            Point2d *_p = &p;
+            Vec2 p;
+            Vec2 *_p = &p;
 
             if ( isPointInTriangle(&re->P[0], &re->P[1], &re->P[2], &tp->tp2ds[0]) ||
                  isPointInTriangle(&re->P[1], &re->P[2], &re->P[0], &tp->tp2ds[0]) ||
@@ -535,7 +535,7 @@ bool Mesh::doesTriangleIntersectsRectangle(Mesh::triangle_proj& tp, Mesh::rectan
                     return true;
             };
 
-            Point2d PS = (re->P[0]+re->P[1]+re->P[2]+re->P[3])/4.0;
+            Vec2 PS = (re->P[0]+re->P[1]+re->P[2]+re->P[3])/4.0;
 
             if (isPointInTriangle(&tp->tp2ds[0], &tp->tp2ds[1], &tp->tp2ds[2], &PS) == true)
             {
@@ -693,7 +693,7 @@ void Mesh::getPtsNeighPtsOrdered(StaticVector<StaticVector<int>>& out_ptsNeighPt
                 for (int k = 0; k < 3; ++k)
                 {
                     int triPtId = tris[neighborTriangles[n]].v[k];
-                    double length = (pts[middlePtId] - pts[triPtId]).size();
+                    double length = (pts[middlePtId] - pts[triPtId]).norm();
                     if ((triPtId != middlePtId) && (triPtId != currentTriPtId) && (length > 0.0) && (!std::isnan(length)))
                     {
                         remainingPtId = triPtId;
@@ -912,9 +912,9 @@ void Mesh::getDepthMap(StaticVector<float>& depthMap,
             StaticVector<int>& ti = tmp[pix.x * h + pix.y];
             if (!ti.empty())
             {
-                Point2d p;
-                p.x = (double)pix.x;
-                p.y = (double)pix.y;
+                Vec2 p;
+                p.x() = (double)pix.x;
+                p.y() = (double)pix.y;
 
                 double mindepth = 10000000.0;
 
@@ -928,23 +928,24 @@ void Mesh::getDepthMap(StaticVector<float>& depthMap,
                     Mesh::rectangle re = Mesh::rectangle(pix, 1);
                     triangle_proj tp = getTriangleProjection(idTri, mp, rc, w, h);
 
-                    StaticVector<Point2d> tpis;
+                    StaticVector<Vec2> tpis;
                     getTrianglePixelIntersectionsAndInternalPoints(tp, re, tpis);
 
                     double maxd = -1.0;
                     for (int k = 0; k < tpis.size(); ++k)
                     {
-                        Point3d lpi = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * (tpis[k] * (float)scale)).normalize(), tri.p, tri.n);
-                        if (!std::isnan(angleBetwV1andV2((mp.CArr[rc] - tri.p).normalize(), tri.n)))
+                        Vec3 lpi =
+                          linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * (tpis[k] * (float)scale).homogeneous()).normalized(), tri.p, tri.n);
+                        if (!std::isnan(angleBetwV1andV2(unitVector(mp.CArr[rc] - tri.p), tri.n)))
                         {
-                            maxd = std::max(maxd, (mp.CArr[rc] - lpi).size());
+                            maxd = std::max(maxd, (mp.CArr[rc] - lpi).norm());
                         }
                         else
                         {
-                            maxd = std::max(maxd, (mp.CArr[rc] - pts[tris[idTri].v[1]]).size());
+                            maxd = std::max(maxd, (mp.CArr[rc] - pts[tris[idTri].v[1]]).norm());
 
                             /*
-                            StaticVector<Point3d> *tpis1 = getTrianglePixelIntersectionsAndInternalPoints(mp, idTri,
+                            StaticVector<Vec3> *tpis1 = getTrianglePixelIntersectionsAndInternalPoints(mp, idTri,
                             pix, rc, &tp, &re);
 
                             float maxd = -1.0;
@@ -970,15 +971,15 @@ void Mesh::getDepthMap(StaticVector<float>& depthMap,
                         tri.n = cross( ((*pts)[(*tris)[idTri].i[1]]-(*pts)[(*tris)[idTri].i[0]]).normalize(),
                                                    ((*pts)[(*tris)[idTri].i[2]]-(*pts)[(*tris)[idTri].i[0]]).normalize()
                 );
-                        Point3d lpi =
-                linePlaneIntersect(mp->CArr[rc],(mp->iCamArr[rc]*Point2d(p.x,p.y)).normalize(),tri.p,tri.n);
+                        Vec3 lpi =
+                linePlaneIntersect(mp->CArr[rc],(mp->iCamArr[rc]*Vec2(p.x,p.y)).normalize(),tri.p,tri.n);
                         if ((mp->is3DPointInFrontOfCam(&lpi,rc)==true)&&
                                 (isLineInTriangle(
                                         &(*pts)[(*tris)[idTri].i[0]],
                                         &(*pts)[(*tris)[idTri].i[1]],
                                         &(*pts)[(*tris)[idTri].i[2]],
                                         &mp->CArr[rc],
-                                        &(mp->iCamArr[rc]*Point2d(p.x,p.y)).normalize())==true))
+                                        &(mp->iCamArr[rc]*Vec2(p.x,p.y)).normalize())==true))
                         {
                                 mindepth=std::min(mindepth,(mp->CArr[rc]-lpi).size());
                         };
@@ -1043,7 +1044,7 @@ void Mesh::getVisibleTrianglesIndexes(StaticVector<int>& out_visTri,
 
     for (int i = 0; i < tris.size(); ++i)
     {
-        Point3d cg = computeTriangleCenterOfGravity(i);
+        Vec3 cg = computeTriangleCenterOfGravity(i);
         Pixel pix;
         mp.getPixelFor3DPoint(&pix, cg, rc);
         if (mp.isPixelInImage(pix, rc, 1))
@@ -1053,7 +1054,7 @@ void Mesh::getVisibleTrianglesIndexes(StaticVector<int>& out_visTri,
             float depth = depthMap[pix.x * h + pix.y];
             float pixSize = mp.getCamPixelSize(cg, rc) * 6.0f;
             // if (depth-pixSize<(mp->CArr[rc]-cg).size()) {
-            if (fabs(depth - (mp.CArr[rc] - cg).size()) < pixSize)
+            if (fabs(depth - (mp.CArr[rc] - cg).norm()) < pixSize)
             {
                 out_visTri.push_back(i);
             }
@@ -1084,9 +1085,9 @@ void Mesh::getVisibleTrianglesIndexes(StaticVector<int>& out_visTri,
             StaticVector<int>& ti = trisMap[pix.x * h + pix.y];
             if (!ti.empty())
             {
-                Point2d p;
-                p.x = (float)pix.x;
-                p.y = (float)pix.y;
+                Vec2 p;
+                p.x() = (float)pix.x;
+                p.y() = (float)pix.y;
 
                 float depth = depthMap[pix.x * h + pix.y];
                 for (int i = 0; i < ti.size(); ++i)
@@ -1095,17 +1096,17 @@ void Mesh::getVisibleTrianglesIndexes(StaticVector<int>& out_visTri,
                     OrientedPoint tri;
                     tri.p = pts[tris[idTri].v[0]];
                     tri.n =
-                      cross((pts[tris[idTri].v[1]] - pts[tris[idTri].v[0]]).normalize(), (pts[tris[idTri].v[2]] - pts[tris[idTri].v[0]]).normalize());
+                      unitVector(pts[tris[idTri].v[1]] - pts[tris[idTri].v[0]]).cross(unitVector(pts[tris[idTri].v[2]] - pts[tris[idTri].v[0]]));
 
                     Mesh::rectangle re = Mesh::rectangle(pix, 1);
                     triangle_proj tp = getTriangleProjection(idTri, mp, rc, w, h);
 
                     /*
-                    StaticVector<Point2d> *tpis = getTrianglePixelIntersectionsAndInternalPoints(&tp, &re);
+                    StaticVector<Vec2> *tpis = getTrianglePixelIntersectionsAndInternalPoints(&tp, &re);
                     float mindepth = 10000000.0f;
-                    Point3d minlpi;
+                    Vec3 minlpi;
                     for (int k=0;k<tpis->size();++k) {
-                            Point3d lpi =
+                            Vec3 lpi =
                     linePlaneIntersect(mp->CArr[rc],(mp->iCamArr[rc]*((*tpis)[k]*(float)scale)).normalize(),tri.p,tri.n);
                             if (mindepth>(mp->CArr[rc]-lpi).size()) {
                                     mindepth = (mp->CArr[rc]-lpi).size();
@@ -1119,12 +1120,12 @@ void Mesh::getVisibleTrianglesIndexes(StaticVector<int>& out_visTri,
                     delete tpis;
                     */
 
-                    Point2d tpip = getTrianglePixelInternalPoint(tp, re);
-                    tpip.x = (tpip.x / (float)w) * (float)ow;
-                    tpip.y = (tpip.y / (float)h) * (float)oh;
+                    Vec2 tpip = getTrianglePixelInternalPoint(tp, re);
+                    tpip.x() = (tpip.x() / (float)w) * (float)ow;
+                    tpip.y() = (tpip.y() / (float)h) * (float)oh;
 
-                    Point3d lpi = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * tpip).normalize(), tri.p, tri.n);
-                    float lpidepth = (mp.CArr[rc] - lpi).size();
+                    Vec3 lpi = linePlaneIntersect(mp.CArr[rc], (mp.iCamArr[rc] * tpip.homogeneous()).normalized(), tri.p, tri.n);
+                    float lpidepth = (mp.CArr[rc] - lpi).norm();
                     float pixSize = mp.getCamPixelSize(lpi, rc) * 2.0f;
                     if (fabs(depth - lpidepth) < pixSize)
                     {
@@ -1260,13 +1261,13 @@ void Mesh::getNotOrientedEdges(StaticVector<StaticVector<int>>& edgesNeighTris, 
     mvsUtils::finishEstimate();
 }
 
-void Mesh::getLaplacianSmoothingVectors(StaticVector<StaticVector<int>>& ptsNeighPts, StaticVector<Point3d>& out_nms, double maximalNeighDist)
+void Mesh::getLaplacianSmoothingVectors(StaticVector<StaticVector<int>>& ptsNeighPts, StaticVector<Vec3>& out_nms, double maximalNeighDist)
 {
     out_nms.reserve(pts.size());
 
     for (int i = 0; i < pts.size(); ++i)
     {
-        Point3d& p = pts[i];
+        Vec3& p = pts[i];
         StaticVector<int>& nei = ptsNeighPts[i];
         int nneighs = 0;
         if (!nei.empty())
@@ -1276,40 +1277,40 @@ void Mesh::getLaplacianSmoothingVectors(StaticVector<StaticVector<int>>& ptsNeig
 
         if (nneighs == 0)
         {
-            out_nms.push_back(Point3d(0.0, 0.0, 0.0));
+            out_nms.push_back(Vec3(0.0, 0.0, 0.0));
         }
         else
         {
             double maxNeighDist = 0.0f;
             // laplacian smoothing vector
-            Point3d n = Point3d(0.0, 0.0, 0.0);
+            Vec3 n = Vec3(0.0, 0.0, 0.0);
             for (int j = 0; j < nneighs; ++j)
             {
                 n = n + pts[nei[j]];
-                maxNeighDist = std::max(maxNeighDist, (p - pts[nei[j]]).size());
+                maxNeighDist = std::max(maxNeighDist, (p - pts[nei[j]]).norm());
             }
             n = (n / (float)nneighs) - p;
 
-            float d = n.size();
-            n = n.normalize();
+            float d = n.norm();
+            n = unitVector(n);
 
-            if (std::isnan(d) || std::isnan(n.x) || std::isnan(n.y) || std::isnan(n.z))  // check if is not NaN
+            if (std::isnan(d) || std::isnan(n.x()) || std::isnan(n.y()) || std::isnan(n.z()))  // check if is not NaN
             {
-                n = Point3d(0.0, 0.0, 0.0);
+                n = Vec3(0.0, 0.0, 0.0);
             }
             else
             {
                 n = n * d;
             }
 
-            if (std::isnan(d) || std::isnan(n.x) || std::isnan(n.y) || std::isnan(n.z))  // check if is not NaN
+            if (std::isnan(d) || std::isnan(n.x()) || std::isnan(n.y()) || std::isnan(n.z()))  // check if is not NaN
             {
-                n = Point3d(0.0, 0.0, 0.0);
+                n = Vec3(0.0, 0.0, 0.0);
             }
 
             if ((maximalNeighDist > 0.0f) && (maxNeighDist > maximalNeighDist))
             {
-                n = Point3d(0.0, 0.0, 0.0);
+                n = Vec3(0.0, 0.0, 0.0);
             }
 
             out_nms.push_back(n);
@@ -1326,7 +1327,7 @@ void Mesh::laplacianSmoothPts(float maximalNeighDist)
 
 void Mesh::laplacianSmoothPts(StaticVector<StaticVector<int>>& ptsNeighPts, double maximalNeighDist)
 {
-    StaticVector<Point3d> nms;
+    StaticVector<Vec3> nms;
     getLaplacianSmoothingVectors(ptsNeighPts, nms, maximalNeighDist);
 
     // smooth
@@ -1336,13 +1337,13 @@ void Mesh::laplacianSmoothPts(StaticVector<StaticVector<int>>& ptsNeighPts, doub
     }
 }
 
-Point3d Mesh::computeTriangleNormal(int idTri) const
+Vec3 Mesh::computeTriangleNormal(int idTri) const
 {
     const Mesh::triangle& t = tris[idTri];
-    return cross((pts[t.v[1]] - pts[t.v[0]]).normalize(), (pts[t.v[2]] - pts[t.v[0]]).normalize()).normalize();
+    return unitVector(unitVector(pts[t.v[1]] - pts[t.v[0]]).cross(unitVector(pts[t.v[2]] - pts[t.v[0]])));
 }
 
-Point3d Mesh::computeTriangleCenterOfGravity(int idTri) const
+Vec3 Mesh::computeTriangleCenterOfGravity(int idTri) const
 {
     const Mesh::triangle& t = tris[idTri];
     return (pts[t.v[0]] + pts[t.v[1]] + pts[t.v[2]]) / 3.0f;
@@ -1351,39 +1352,39 @@ Point3d Mesh::computeTriangleCenterOfGravity(int idTri) const
 double Mesh::computeTriangleMaxEdgeLength(int idTri) const
 {
     const Mesh::triangle& t = tris[idTri];
-    return std::max({(pts[t.v[0]] - pts[t.v[1]]).size(), (pts[t.v[1]] - pts[t.v[2]]).size(), (pts[t.v[2]] - pts[t.v[0]]).size()});
+    return std::max({(pts[t.v[0]] - pts[t.v[1]]).norm(), (pts[t.v[1]] - pts[t.v[2]]).norm(), (pts[t.v[2]] - pts[t.v[0]]).norm()});
 }
 
 double Mesh::computeTriangleMinEdgeLength(int idTri) const
 {
     const Mesh::triangle& t = tris[idTri];
-    return std::min({(pts[t.v[0]] - pts[t.v[1]]).size(), (pts[t.v[1]] - pts[t.v[2]]).size(), (pts[t.v[2]] - pts[t.v[0]]).size()});
+    return std::min({(pts[t.v[0]] - pts[t.v[1]]).norm(), (pts[t.v[1]] - pts[t.v[2]]).norm(), (pts[t.v[2]] - pts[t.v[0]]).norm()});
 }
 
-void Mesh::computeNormalsForPts(StaticVector<Point3d>& out_nms) const
+void Mesh::computeNormalsForPts(StaticVector<Vec3>& out_nms) const
 {
     StaticVector<StaticVector<int>> ptsNeighTris;
     getPtsNeighborTriangles(ptsNeighTris);
     computeNormalsForPts(ptsNeighTris, out_nms);
 }
 
-void Mesh::computeNormalsForPts(StaticVector<StaticVector<int>>& ptsNeighTris, StaticVector<Point3d>& out_nms) const
+void Mesh::computeNormalsForPts(StaticVector<StaticVector<int>>& ptsNeighTris, StaticVector<Vec3>& out_nms) const
 {
     out_nms.reserve(pts.size());
-    out_nms.resize_with(pts.size(), Point3d(0.0f, 0.0f, 0.0f));
+    out_nms.resize_with(pts.size(), Vec3(0.0f, 0.0f, 0.0f));
 
     for (int i = 0; i < pts.size(); ++i)
     {
         StaticVector<int>& triTmp = ptsNeighTris[i];
         if (!triTmp.empty())
         {
-            Point3d n = Point3d(0.0f, 0.0f, 0.0f);
+            Vec3 n = Vec3(0.0f, 0.0f, 0.0f);
             float nn = 0.0f;
             for (int j = 0; j < triTmp.size(); ++j)
             {
-                Point3d n1 = computeTriangleNormal(triTmp[j]);
-                n1 = n1.normalize();
-                if (!std::isnan(n1.x) && !std::isnan(n1.y) && !std::isnan(n1.z))  // check if is not NaN
+                Vec3 n1 = computeTriangleNormal(triTmp[j]);
+                n1 = unitVector(n1);
+                if (!std::isnan(n1.x()) && !std::isnan(n1.y()) && !std::isnan(n1.z()))  // check if is not NaN
                 {
                     n = n + computeTriangleNormal(triTmp[j]);
                     nn += 1.0f;
@@ -1391,10 +1392,10 @@ void Mesh::computeNormalsForPts(StaticVector<StaticVector<int>>& ptsNeighTris, S
             }
             n = n / nn;
 
-            n = n.normalize();
-            if (std::isnan(n.x) || std::isnan(n.y) || std::isnan(n.z))  // check if is not NaN
+            n = unitVector(n);
+            if (std::isnan(n.x()) || std::isnan(n.y()) || std::isnan(n.z()))  // check if is not NaN
             {
-                n = Point3d(0.0f, 0.0f, 0.0f);
+                n = Vec3(0.0f, 0.0f, 0.0f);
             }
 
             out_nms[i] = n;
@@ -1402,11 +1403,11 @@ void Mesh::computeNormalsForPts(StaticVector<StaticVector<int>>& ptsNeighTris, S
     }
 }
 
-void Mesh::smoothNormals(StaticVector<Point3d>& nms, StaticVector<StaticVector<int>>& ptsNeighPts)
+void Mesh::smoothNormals(StaticVector<Vec3>& nms, StaticVector<StaticVector<int>>& ptsNeighPts)
 {
     for (int i = 0; i < pts.size(); ++i)
     {
-        Point3d& n = nms[i];
+        Vec3& n = nms[i];
         for (int j = 0; j < sizeOfStaticVector<int>(ptsNeighPts[i]); ++j)
         {
             n = n + nms[ptsNeighPts[i][j]];
@@ -1415,10 +1416,10 @@ void Mesh::smoothNormals(StaticVector<Point3d>& nms, StaticVector<StaticVector<i
         {
             n = n / (float)sizeOfStaticVector<int>(ptsNeighPts[i]);
         }
-        n = n.normalize();
-        if (std::isnan(n.x) || std::isnan(n.y) || std::isnan(n.z))
+        n = unitVector(n);
+        if (std::isnan(n.x()) || std::isnan(n.y()) || std::isnan(n.z()))
         {
-            n = Point3d(0.0f, 0.0f, 0.0f);
+            n = Vec3(0.0f, 0.0f, 0.0f);
         }
     }
 }
@@ -1447,29 +1448,29 @@ double Mesh::computeTriangleProjectionArea(const triangle_proj& tp) const
 {
     // return (float)((tp.rd.x-tp.lu.x+1)*(tp.rd.y-tp.lu.y+1));
 
-    Point2d pa = tp.tp2ds[0];
-    Point2d pb = tp.tp2ds[1];
-    Point2d pc = tp.tp2ds[2];
-    double a = (pb - pa).size();
-    double b = (pc - pa).size();
-    double c = (pc - pb).size();
+    Vec2 pa = tp.tp2ds[0];
+    Vec2 pb = tp.tp2ds[1];
+    Vec2 pc = tp.tp2ds[2];
+    double a = (pb - pa).norm();
+    double b = (pc - pa).norm();
+    double c = (pc - pb).norm();
     double p = (a + b + c) / 2.0;
 
     return sqrt(p * (p - a) * (p - b) * (p - c));
 
-    //	Point2d e1 = tp.tp2ds[1]-tp.tp2ds[0];
-    //	Point2d e2 = tp.tp2ds[2]-tp.tp2ds[0];
+    //	Vec2 e1 = tp.tp2ds[1]-tp.tp2ds[0];
+    //	Vec2 e2 = tp.tp2ds[2]-tp.tp2ds[0];
     //	return  cross(e1,e2).size()/2.0f;
 }
 
 double Mesh::computeTriangleArea(int idTri) const
 {
-    Point3d pa = pts[tris[idTri].v[0]];
-    Point3d pb = pts[tris[idTri].v[1]];
-    Point3d pc = pts[tris[idTri].v[2]];
-    double a = (pb - pa).size();
-    double b = (pc - pa).size();
-    double c = (pc - pb).size();
+    Vec3 pa = pts[tris[idTri].v[0]];
+    Vec3 pb = pts[tris[idTri].v[1]];
+    Vec3 pc = pts[tris[idTri].v[2]];
+    double a = (pb - pa).norm();
+    double b = (pc - pa).norm();
+    double c = (pc - pb).norm();
     double p = (a + b + c) / 2.0;
 
     return sqrt(p * (p - a) * (p - b) * (p - c));
@@ -1569,7 +1570,7 @@ void subdivideTriangle(const Mesh& mesh,
                        std::vector<edge>& edgesToSubdivide,
                        StaticVector<Mesh::triangle>& new_tris,
                        StaticVector<Voxel>& new_trisUvIds,
-                       StaticVector<Point2d>& new_uvCoords,
+                       StaticVector<Vec2>& new_uvCoords,
                        std::vector<int>& new_trisMtlIds)
 {
     int nEdgesToSubdivide = edgesToSubdivide.size();
@@ -1606,7 +1607,7 @@ void subdivideTriangle(const Mesh& mesh,
         // New point
         int new_id = edgesToSubdivide[0].new_pointId;
         int new_uvId = new_uvCoords.size();
-        Point2d uv = (mesh.uvCoords[uvIdA] + mesh.uvCoords[uvIdB]) / 2.0f;
+        Vec2 uv = (mesh.uvCoords[uvIdA] + mesh.uvCoords[uvIdB]) / 2.0f;
         new_uvCoords.push_back(uv);
 
         new_tris.push_back({idA, new_id, idC});
@@ -1635,13 +1636,13 @@ void subdivideTriangle(const Mesh& mesh,
         // New point 1
         int new_id1 = edgesToSubdivide[0].new_pointId;
         int new_uvId1 = new_uvCoords.size();
-        Point2d uv1 = (mesh.uvCoords[uvIdA] + mesh.uvCoords[uvIdB]) / 2.0;
+        Vec2 uv1 = (mesh.uvCoords[uvIdA] + mesh.uvCoords[uvIdB]) / 2.0;
         new_uvCoords.push_back(uv1);
 
         // New point 2
         int new_id2 = edgesToSubdivide[1].new_pointId;
         int new_uvId2 = new_uvCoords.size();
-        Point2d uv2 = (mesh.uvCoords[uvIdB] + mesh.uvCoords[uvIdC]) / 2.0;
+        Vec2 uv2 = (mesh.uvCoords[uvIdB] + mesh.uvCoords[uvIdC]) / 2.0;
         new_uvCoords.push_back(uv2);
 
         new_tris.push_back({idA, new_id1, new_id2});
@@ -1675,19 +1676,19 @@ void subdivideTriangle(const Mesh& mesh,
         // New point 1
         int new_id1 = edgesToSubdivide[0].new_pointId;
         int new_uvId1 = new_uvCoords.size();
-        Point2d uv1 = (mesh.uvCoords[uvIdA] + mesh.uvCoords[uvIdB]) / 2.0f;
+        Vec2 uv1 = (mesh.uvCoords[uvIdA] + mesh.uvCoords[uvIdB]) / 2.0f;
         new_uvCoords.push_back(uv1);
 
         // New point 2
         int new_id2 = edgesToSubdivide[1].new_pointId;
         int new_uvId2 = new_uvCoords.size();
-        Point2d uv2 = (mesh.uvCoords[uvIdB] + mesh.uvCoords[uvIdC]) / 2.0f;
+        Vec2 uv2 = (mesh.uvCoords[uvIdB] + mesh.uvCoords[uvIdC]) / 2.0f;
         new_uvCoords.push_back(uv2);
 
         // New point 3
         int new_id3 = edgesToSubdivide[2].new_pointId;
         int new_uvId3 = new_uvCoords.size();
-        Point2d uv3 = (mesh.uvCoords[uvIdC] + mesh.uvCoords[uvIdA]) / 2.0f;
+        Vec2 uv3 = (mesh.uvCoords[uvIdC] + mesh.uvCoords[uvIdA]) / 2.0f;
         new_uvCoords.push_back(uv3);
 
         new_tris.push_back({idA, new_id1, new_id3});
@@ -1721,7 +1722,7 @@ int Mesh::subdivideMesh(const Mesh& refMesh, float ratioSubdiv, bool remapVisibi
     ALICEVISION_LOG_INFO("targetNbPts: " << targetNbPts);
 
     GEO::AdaptiveKdTree refMesh_kdTree(3);
-    refMesh_kdTree.set_points(refMesh.pts.size(), refMesh.pts.front().m);
+    refMesh_kdTree.set_points(refMesh.pts.size(), refMesh.pts.front().data());
 
     int nbAllSubdiv = 0;
     int nsubd = 0;
@@ -1752,7 +1753,7 @@ int Mesh::subdivideMesh(const Mesh& refMesh, float ratioSubdiv, bool remapVisibi
         pointsVisibilities.resize(pts.size());
         for (int i = 0; i < pts.size(); ++i)
         {
-            int iRef = refMesh_kdTree.get_nearest_neighbor(pts[i].m);
+            int iRef = refMesh_kdTree.get_nearest_neighbor(pts[i].data());
             if (iRef == -1)
                 continue;
 
@@ -1779,8 +1780,8 @@ int Mesh::subdivideMeshOnce(const Mesh& refMesh, const GEO::AdaptiveKdTree& refM
     std::map<int, std::vector<subdiv::edge>> trianglesToSubdivide;
 
     // copy old pts & their uv coords
-    StaticVector<Point3d> new_pts;
-    StaticVector<Point2d> new_uvCoords;
+    StaticVector<Vec3> new_pts;
+    StaticVector<Vec2> new_uvCoords;
     new_pts.reserve(pts.size());
     new_uvCoords.reserve(uvCoords.size());
     std::copy(pts.begin(), pts.end(), std::back_inserter(new_pts.getDataWritable()));
@@ -1798,8 +1799,8 @@ int Mesh::subdivideMeshOnce(const Mesh& refMesh, const GEO::AdaptiveKdTree& refM
             int j = 0;
             GEO::index_t neighborsId[8];
             double sqDist[8];
-            refMesh_kdTree.get_nearest_neighbors(4, pts[idA].m, neighborsId, sqDist);
-            refMesh_kdTree.get_nearest_neighbors(4, pts[idB].m, neighborsId + 4, sqDist + 4);
+            refMesh_kdTree.get_nearest_neighbors(4, pts[idA].data(), neighborsId, sqDist);
+            refMesh_kdTree.get_nearest_neighbors(4, pts[idB].data(), neighborsId + 4, sqDist + 4);
             if (GEO::signed_index_t(neighborsId[0]) == -1 || GEO::signed_index_t(neighborsId[4]) == -1)
                 continue;
 
@@ -1822,17 +1823,17 @@ int Mesh::subdivideMeshOnce(const Mesh& refMesh, const GEO::AdaptiveKdTree& refM
             refLocalEdgeLength /= j;
         }
 
-        Point3d& pointA = pts[idA];
-        Point3d& pointB = pts[idB];
+        Vec3& pointA = pts[idA];
+        Vec3& pointB = pts[idB];
 
-        const double edgeLength = dist(pointA, pointB);
+        const double edgeLength = (pointA - pointB).norm();
         //        ALICEVISION_LOG_INFO("edge length: " << edgeLength);
         //        ALICEVISION_LOG_INFO("refLocalEdgeLength: " << refLocalEdgeLength);
 
         if (refLocalEdgeLength > 0 && edgeLength * lengthRatio > refLocalEdgeLength)
         {
             // add new point
-            Point3d newPoint = (pointA + pointB) * 0.5;
+            Vec3 newPoint = (pointA + pointB) * 0.5;
             int newPointId = new_pts.size();
             new_pts.push_back(newPoint);
 
@@ -1921,7 +1922,7 @@ double Mesh::computeLocalAverageEdgeLength(const std::vector<std::vector<int>>& 
 {
     double localAverageEdgeLength = 0.0;
 
-    const Point3d& point = pts[ptId];
+    const Vec3& point = pts[ptId];
     const std::vector<int>& ptNeighbors = ptsNeighbors[ptId];
     const int nbNeighbors = ptNeighbors.size();
 
@@ -1930,8 +1931,8 @@ double Mesh::computeLocalAverageEdgeLength(const std::vector<std::vector<int>>& 
 
     for (int i = 0; i < nbNeighbors; ++i)
     {
-        const Point3d& pointNeighbor = pts[ptNeighbors[i]];
-        localAverageEdgeLength += dist(point, pointNeighbor);
+        const Vec3& pointNeighbor = pts[ptNeighbors[i]];
+        localAverageEdgeLength += (point - pointNeighbor).norm();
     }
     localAverageEdgeLength /= static_cast<double>(nbNeighbors);
 
@@ -2062,7 +2063,7 @@ void Mesh::initFromDepthMap(int stepDetail, const mvsUtils::MultiViewParams& mp,
     int w = mp.getWidth(rc) / (scale * step);
     int h = mp.getHeight(rc) / (scale * step);
 
-    pts = StaticVector<Point3d>();
+    pts = StaticVector<Vec3>();
     pts.reserve(w * h);
     StaticVectorBool usedMap;
     usedMap.reserve(w * h);
@@ -2073,14 +2074,14 @@ void Mesh::initFromDepthMap(int stepDetail, const mvsUtils::MultiViewParams& mp,
         float depth = depthMap[i];
         if (depth > 0.0f)
         {
-            Point3d p =
-              mp.CArr[rc] + (mp.iCamArr[rc] * Point2d((float)x * (float)(scale * step), (float)y * (float)(scale * step))).normalize() * depth;
+            Vec3 p = mp.CArr[rc] +
+                     (mp.iCamArr[rc] * Vec2((float)x * (float)(scale * step), (float)y * (float)(scale * step)).homogeneous()).normalized() * depth;
             pts.push_back(p);
             usedMap.push_back(true);
         }
         else
         {
-            pts.push_back(Point3d(0.0f, 0.0f, 0.0f));
+            pts.push_back(Vec3(0.0f, 0.0f, 0.0f));
             usedMap.push_back(false);
         }
     }
@@ -2091,16 +2092,16 @@ void Mesh::initFromDepthMap(int stepDetail, const mvsUtils::MultiViewParams& mp,
     {
         for (int y = 0; y < h - 1 - stepDetail; y += stepDetail)
         {
-            Point3d p1 = pts[x * h + y];
-            Point3d p2 = pts[(x + stepDetail) * h + y];
-            Point3d p3 = pts[(x + stepDetail) * h + y + stepDetail];
-            Point3d p4 = pts[x * h + y + stepDetail];
+            Vec3 p1 = pts[x * h + y];
+            Vec3 p2 = pts[(x + stepDetail) * h + y];
+            Vec3 p3 = pts[(x + stepDetail) * h + y + stepDetail];
+            Vec3 p4 = pts[x * h + y + stepDetail];
 
             if (usedMap[x * h + y] && usedMap[(x + stepDetail) * h + y] && usedMap[(x + stepDetail) * h + y + stepDetail] &&
                 usedMap[x * h + y + stepDetail])
             {
                 float d = mp.getCamPixelSize(p1, rc, alpha);
-                if (((p1 - p2).size() < d) && ((p1 - p3).size() < d) && ((p1 - p4).size() < d) && ((p2 - p3).size() < d) && ((p3 - p4).size() < d))
+                if (((p1 - p2).norm() < d) && ((p1 - p3).norm() < d) && ((p1 - p4).norm() < d) && ((p2 - p3).norm() < d) && ((p3 - p4).norm() < d))
                 {
                     Mesh::triangle t;
                     t.alive = true;
@@ -2123,7 +2124,7 @@ void Mesh::initFromDepthMap(int stepDetail, const mvsUtils::MultiViewParams& mp,
     removeFreePointsFromMesh(ptIdToNewPtId);
 }
 
-void Mesh::removeTrianglesInHexahedrons(StaticVector<Point3d>* hexahsToExcludeFromResultingMesh)
+void Mesh::removeTrianglesInHexahedrons(StaticVector<Vec3>* hexahsToExcludeFromResultingMesh)
 {
     if (hexahsToExcludeFromResultingMesh != nullptr)
     {
@@ -2138,7 +2139,7 @@ void Mesh::removeTrianglesInHexahedrons(StaticVector<Point3d>* hexahsToExcludeFr
             int nin = 0;
             for (int k = 0; k < 3; ++k)
             {
-                Point3d p = pts[tris[i].v[k]];
+                Vec3 p = pts[tris[i].v[k]];
                 bool isThere = false;
                 for (int j = 0; j < (int)(hexahsToExcludeFromResultingMesh->size() / 8); ++j)
                 {
@@ -2164,7 +2165,7 @@ void Mesh::removeTrianglesInHexahedrons(StaticVector<Point3d>* hexahsToExcludeFr
     }
 }
 
-void Mesh::removeTrianglesOutsideHexahedron(Point3d* hexah)
+void Mesh::removeTrianglesOutsideHexahedron(Vec3* hexah)
 {
     ALICEVISION_LOG_INFO("Remove triangles outside hexahedrons: " << tris.size());
     StaticVector<int> trisIdsToStay;
@@ -2176,7 +2177,7 @@ void Mesh::removeTrianglesOutsideHexahedron(Point3d* hexah)
         int nout = 0;
         for (int k = 0; k < 3; ++k)
         {
-            Point3d p = pts[tris[i].v[k]];
+            Vec3 p = pts[tris[i].v[k]];
             bool isThere = false;
             if (!mvsUtils::isPointInHexahedron(p, hexah))
             {
@@ -2314,10 +2315,10 @@ bool Mesh::areTwoTrisSameOriented(int triId1, int triId2, int edgePtId1, int edg
 
 bool Mesh::isTriangleAngleAtVetexObtuse(int vertexIdInTriangle, int triId) const
 {
-    Point3d A = pts[tris[triId].v[(vertexIdInTriangle + 0) % 3]];
-    Point3d B = pts[tris[triId].v[(vertexIdInTriangle + 1) % 3]];
-    Point3d C = pts[tris[triId].v[(vertexIdInTriangle + 2) % 3]];
-    return dot(B - A, C - A) < 0.0f;
+    Vec3 A = pts[tris[triId].v[(vertexIdInTriangle + 0) % 3]];
+    Vec3 B = pts[tris[triId].v[(vertexIdInTriangle + 1) % 3]];
+    Vec3 C = pts[tris[triId].v[(vertexIdInTriangle + 2) % 3]];
+    return (B - A).dot(C - A) < 0.0f;
 }
 
 bool Mesh::isTriangleObtuse(int triId) const
@@ -2502,7 +2503,7 @@ void Mesh::load(const std::string& filepath, bool mergeCoincidentVerts, Material
                 map_indices[idPoint] = pts.size();
 
                 const aiVector3D v = mesh->mVertices[idPoint];
-                pts.push_back(Point3d(v.x, -v.y, -v.z));
+                pts.push_back(Vec3(v.x, -v.y, -v.z));
 
                 if (mesh->HasVertexColors(0))
                 {
@@ -2516,13 +2517,13 @@ void Mesh::load(const std::string& filepath, bool mergeCoincidentVerts, Material
                 if (mesh->HasTextureCoords(0))
                 {
                     const aiVector3D t = mesh->mTextureCoords[0][idPoint];
-                    uvCoords.push_back(Point2d(t.x, t.y));
+                    uvCoords.push_back(Vec2(t.x, t.y));
                 }
 
                 if (mesh->HasNormals())
                 {
                     const aiVector3D n = mesh->mNormals[idPoint];
-                    normals.push_back(Point3d(n.x, -n.y, -n.z));
+                    normals.push_back(Vec3(n.x, -n.y, -n.z));
                 }
             }
 
@@ -2581,14 +2582,13 @@ void Mesh::load(const std::string& filepath, bool mergeCoincidentVerts, Material
     if (mergeCoincidentVerts)
     {
         std::map<int, int> oldToNewMap;
-        std::unordered_map<Point3d, size_t, Point3dHash> mapPoints;
-        StaticVector<Point3d> uniquePoints;
+        std::unordered_map<Vec3, size_t, Vec3Hash> mapPoints;
+        StaticVector<Vec3> uniquePoints;
 
         for (int i = 0; i < pts.size(); ++i)
         {
-            const Point3d& p = pts[i];
+            const Vec3& p = pts[i];
 
-            
             const auto it = mapPoints.find(p);
             if (it == mapPoints.end())
             {

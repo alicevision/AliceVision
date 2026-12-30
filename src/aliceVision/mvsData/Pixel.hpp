@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <aliceVision/mvsData/Point2d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 
 namespace aliceVision {
 
@@ -27,10 +27,10 @@ struct Pixel
         y = 0;
     }
 
-    explicit Pixel(const Point2d& p)
+    explicit Pixel(const Vec2& p)
     {
-        x = (int)floor(p.x + 0.5);
-        y = (int)floor(p.y + 0.5);
+        x = (int)floor(p.x() + 0.5);
+        y = (int)floor(p.y() + 0.5);
     }
 
     Pixel(const int _x, const int _y)

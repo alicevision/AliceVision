@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/fuseCut/delaunayGraphCutTypes.hpp>
 #include <aliceVision/mvsUtils/MultiViewParams.hpp>
 #include <aliceVision/sfmData/SfMData.hpp>
@@ -46,12 +46,12 @@ class PointCloud
 public:
     PointCloud(mvsUtils::MultiViewParams& mp);
 
-    void createDensePointCloud(const Point3d hexah[8],
+    void createDensePointCloud(const Vec3 hexah[8],
                                 const StaticVector<int>& cams,
                                 const sfmData::SfMData* sfmData,
                                 const PointCloudFuseParams* depthMapsFuseParams);
 
-    const std::vector<Point3d> & getVertices() const
+    const std::vector<Vec3> & getVertices() const
     {
         return _verticesCoords;
     }
@@ -70,18 +70,18 @@ public:
     
 
 public:
-    void addPointsFromSfM(const Point3d hexah[8], const StaticVector<int>& cams, const sfmData::SfMData& sfmData);
+    void addPointsFromSfM(const Vec3 hexah[8], const StaticVector<int>& cams, const sfmData::SfMData& sfmData);
     void addPointsFromCameraCenters(const StaticVector<int>& cams, float minDist);
 
 private:
-    void fuseFromDepthMaps(const StaticVector<int>& cams, const Point3d voxel[8], const PointCloudFuseParams& params);
-    void addPointsToPreventSingularities(const Point3d Voxel[8], float minDist);
+    void fuseFromDepthMaps(const StaticVector<int>& cams, const Vec3 voxel[8], const PointCloudFuseParams& params);
+    void addPointsToPreventSingularities(const Vec3 Voxel[8], float minDist);
     void densifyWithHelperPoints(int nbFront, int nbBack, double scale);
-    void addGridHelperPoints(int helperPointsGridSize, const Point3d Voxel[8], float minDist);
-    void addMaskHelperPoints(const Point3d voxel[8], const StaticVector<int>& cams, const PointCloudFuseParams& params);
+    void addGridHelperPoints(int helperPointsGridSize, const Vec3 Voxel[8], float minDist);
+    void addMaskHelperPoints(const Vec3 voxel[8], const StaticVector<int>& cams, const PointCloudFuseParams& params);
 
 private:
-    std::vector<Point3d> _verticesCoords;
+    std::vector<Vec3> _verticesCoords;
     std::vector<GC_vertexInfo> _verticesAttr;
     std::vector<int> _camsVertexes;
 

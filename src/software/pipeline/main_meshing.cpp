@@ -12,7 +12,7 @@
 #include <aliceVision/fuseCut/BoundingBox.hpp>
 #include <aliceVision/fuseCut/PointCloud.hpp>
 #include <aliceVision/mesh/meshPostProcessing.hpp>
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/StaticVector.hpp>
 #include <aliceVision/mvsUtils/common.hpp>
 #include <aliceVision/mvsUtils/MultiViewParams.hpp>
@@ -88,7 +88,7 @@ inline std::istream& operator>>(std::istream& in, ERepartitionMode& out_mode)
 /// using \p vertices as landmarks and \p ptCams as observations
 void createDenseSfMData(const sfmData::SfMData& sfmData,
                         const mvsUtils::MultiViewParams& mp,
-                        const std::vector<Point3d>& vertices,
+                        const std::vector<Vec3>& vertices,
                         const StaticVector<StaticVector<int>>& ptsCams,
                         sfmData::SfMData& outSfmData)
 {
@@ -98,9 +98,8 @@ void createDenseSfMData(const sfmData::SfMData& sfmData,
     const double unknownScale = 0.0;
     for (std::size_t i = 0; i < vertices.size(); ++i)
     {
-        const Point3d& point = vertices.at(i);
-        const Vec3 pt3D(point.x, point.y, point.z);
-        sfmData::Landmark landmark(pt3D, feature::EImageDescriberType::UNKNOWN);
+        const Vec3& point = vertices.at(i);
+        sfmData::Landmark landmark(point, feature::EImageDescriberType::UNKNOWN);
         // set landmark observations from ptsCams if any
         if (!ptsCams[i].empty())
         {
@@ -108,7 +107,7 @@ void createDenseSfMData(const sfmData::SfMData& sfmData,
             {
                 const sfmData::View& view = sfmData.getView(mp.getViewId(cam));
                 const camera::IntrinsicBase* intrinsicPtr = sfmData.getIntrinsicPtr(view.getIntrinsicId());
-                const sfmData::Observation observation(intrinsicPtr->transformProject(sfmData.getPose(view).getTransform(), pt3D.homogeneous(), true),
+                const sfmData::Observation observation(intrinsicPtr->transformProject(sfmData.getPose(view).getTransform(), point.homogeneous(), true),
                                                        UndefinedIndexT,
                                                        unknownScale);  // apply distortion
                 landmark.getObservations()[view.getViewId()] = observation;
@@ -349,7 +348,7 @@ int aliceVision_main(int argc, char* argv[])
                 case ePartitioningSingleBlock:
                 {
                     ALICEVISION_LOG_INFO("Meshing mode: multi-resolution, partitioning: single block.");
-                    std::array<Point3d, 8> hexah;
+                    std::array<Vec3, 8> hexah;
 
                     float minPixSize;
                     fuseCut::Fuser fs(mp);
@@ -362,9 +361,9 @@ int aliceVision_main(int argc, char* argv[])
                         fs.divideSpaceFromSfM(sfmData, &hexah[0], estimateSpaceMinObservations, estimateSpaceMinObservationAngle);
 
                     {
-                        const double length = hexah[0].x - hexah[1].x;
-                        const double width = hexah[0].y - hexah[3].y;
-                        const double height = hexah[0].z - hexah[4].z;
+                        const double length = hexah[0].x() - hexah[1].x();
+                        const double width = hexah[0].y() - hexah[3].y();
+                        const double height = hexah[0].z() - hexah[4].z();
 
                         ALICEVISION_LOG_INFO("bounding Box : length: " << length << ", width: " << width << ", height: " << height);
 

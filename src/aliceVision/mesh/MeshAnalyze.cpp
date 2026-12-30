@@ -16,15 +16,15 @@ MeshAnalyze::MeshAnalyze(mvsUtils::MultiViewParams* _mp)
 
 MeshAnalyze::~MeshAnalyze() = default;
 
-double MeshAnalyze::getCotanOfAngle(Point3d& vo, Point3d& v1, Point3d& v2)
+double MeshAnalyze::getCotanOfAngle(Vec3& vo, Vec3& v1, Vec3& v2)
 {
     /* cf. Appendix B of [Meyer et al 2002] */
 
-    Point3d u = v1 - vo;
-    Point3d v = v2 - vo;
+    Vec3 u = v1 - vo;
+    Vec3 v = v2 - vo;
 
-    double udotv = dot(u, v);
-    double denom = sqrt(dot(u, u) * dot(v, v) - udotv * udotv);
+    double udotv = u.dot(v);
+    double denom = sqrt(u.dot(u) * v.dot(v) - udotv * udotv);
 
     /* denom can be zero if u==v.  Returning 0 is acceptable, based on
      * the callers of this function below. */
@@ -50,10 +50,10 @@ double MeshAnalyze::getRegionArea(int vertexIdInTriangle, int triId)
     }
     else
     {
-        Point3d A = pts[tris[triId].v[(vertexIdInTriangle + 0) % 3]];
-        Point3d B = pts[tris[triId].v[(vertexIdInTriangle + 1) % 3]];
-        Point3d C = pts[tris[triId].v[(vertexIdInTriangle + 2) % 3]];
-        return (getCotanOfAngle(B, A, C) * (A - C).size2() + getCotanOfAngle(C, A, B) * (A - B).size2()) / 8.0;
+        Vec3 A = pts[tris[triId].v[(vertexIdInTriangle + 0) % 3]];
+        Vec3 B = pts[tris[triId].v[(vertexIdInTriangle + 1) % 3]];
+        Vec3 C = pts[tris[triId].v[(vertexIdInTriangle + 2) % 3]];
+        return (getCotanOfAngle(B, A, C) * (A - C).squaredNorm() + getCotanOfAngle(C, A, B) * (A - B).squaredNorm()) / 8.0;
     }
 }
 
@@ -69,7 +69,7 @@ int MeshAnalyze::getVertexIdInTriangleForPtId(int ptId, int triId)
     return -1;
 }
 
-bool MeshAnalyze::getVertexSurfaceNormal(int ptId, Point3d& N)
+bool MeshAnalyze::getVertexSurfaceNormal(int ptId, Vec3& N)
 {
     StaticVector<int>& ptNeighPtsOrdered = ptsNeighPtsOrdered[ptId];
     StaticVector<int>& ptNeighTris = ptsNeighTrisSortedAsc[ptId];
@@ -78,7 +78,7 @@ bool MeshAnalyze::getVertexSurfaceNormal(int ptId, Point3d& N)
         return false;
     }
 
-    N = Point3d();
+    N = Vec3::Zero();
     for (int i = 0; i < ptNeighTris.size(); i++)
     {
         int triId = ptNeighTris[i];
@@ -90,7 +90,7 @@ bool MeshAnalyze::getVertexSurfaceNormal(int ptId, Point3d& N)
 }
 
 // gts_vertex_mean_curvature_normal [Meyer et al 2002]
-bool MeshAnalyze::getVertexMeanCurvatureNormal(int ptId, Point3d& Kh)
+bool MeshAnalyze::getVertexMeanCurvatureNormal(int ptId, Vec3& Kh)
 {
     StaticVector<int>& ptNeighPtsOrdered = ptsNeighPtsOrdered[ptId];
     StaticVector<int>& ptNeighTris = ptsNeighTrisSortedAsc[ptId];
@@ -107,7 +107,7 @@ bool MeshAnalyze::getVertexMeanCurvatureNormal(int ptId, Point3d& Kh)
         area += getRegionArea(vertexIdInTriangle, triId);
     }
 
-    Kh = Point3d(0.0f, 0.0f, 0.0f);
+    Kh = Vec3(0.0f, 0.0f, 0.0f);
 
     for (int i = 0; i < ptNeighPtsOrdered.size(); i++)
     {
@@ -116,9 +116,9 @@ bool MeshAnalyze::getVertexMeanCurvatureNormal(int ptId, Point3d& Kh)
         {
             ip1 = 0;
         }
-        Point3d v = pts[ptId];
-        Point3d v1 = pts[ptNeighPtsOrdered[i]];
-        Point3d v2 = pts[ptNeighPtsOrdered[ip1]];
+        Vec3 v = pts[ptId];
+        Vec3 v1 = pts[ptNeighPtsOrdered[i]];
+        Vec3 v2 = pts[ptNeighPtsOrdered[ip1]];
 
         float temp = getCotanOfAngle(v1, v, v2);
         Kh = Kh + (v2 - v) * temp;
@@ -150,7 +150,7 @@ void MeshAnalyze::getVertexPrincipalCurvatures(double Kh, double Kg, double& K1,
     K2 = Kh - temp;
 }
 
-bool MeshAnalyze::applyLaplacianOperator(int ptId, const StaticVector<Point3d>& ptsToApplyLaplacianOp, Point3d& ln)
+bool MeshAnalyze::applyLaplacianOperator(int ptId, const StaticVector<Vec3>& ptsToApplyLaplacianOp, Vec3& ln)
 {
     StaticVector<int>& ptNeighPtsOrdered = ptsNeighPtsOrdered[ptId];
     if (ptNeighPtsOrdered.empty())
@@ -158,12 +158,12 @@ bool MeshAnalyze::applyLaplacianOperator(int ptId, const StaticVector<Point3d>& 
         return false;
     }
 
-    ln = Point3d(0.0f, 0.0f, 0.0f);
+    ln = Vec3(0.0f, 0.0f, 0.0f);
     for (int i = 0; i < ptNeighPtsOrdered.size(); i++)
     {
-        Point3d npt = ptsToApplyLaplacianOp[ptNeighPtsOrdered[i]];
+        Vec3 npt = ptsToApplyLaplacianOp[ptNeighPtsOrdered[i]];
 
-        if ((npt.x == 0.0f) && (npt.y == 0.0f) && (npt.z == 0.0f))
+        if ((npt.x() == 0.0f) && (npt.y() == 0.0f) && (npt.z() == 0.0f))
         {
             ALICEVISION_LOG_WARNING("MeshAnalyze::applyLaplacianOperator: zero neighb pt");
             return false;
@@ -172,10 +172,10 @@ bool MeshAnalyze::applyLaplacianOperator(int ptId, const StaticVector<Point3d>& 
     }
     ln = (ln / (float)ptNeighPtsOrdered.size()) - ptsToApplyLaplacianOp[ptId];
 
-    Point3d n = ln;
-    float d = n.size();
-    n = n.normalize();
-    if (std::isnan(d) || std::isnan(n.x) || std::isnan(n.y) || std::isnan(n.z))  // check if is not NaN
+    Vec3 n = ln;
+    float d = n.norm();
+    n = unitVector(n);
+    if (std::isnan(d) || std::isnan(n.x()) || std::isnan(n.y()) || std::isnan(n.z()))  // check if is not NaN
     {
         ALICEVISION_LOG_WARNING("MeshAnalyze::applyLaplacianOperator: nan");
         return false;
@@ -186,13 +186,13 @@ bool MeshAnalyze::applyLaplacianOperator(int ptId, const StaticVector<Point3d>& 
 
 // othake et al 00 Polyhedral Surface Smoothing with Simultaneous Mesh Regularization
 // page 3 eq (3)
-bool MeshAnalyze::getLaplacianSmoothingVector(int ptId, Point3d& ln) { return applyLaplacianOperator(ptId, pts, ln); }
+bool MeshAnalyze::getLaplacianSmoothingVector(int ptId, Vec3& ln) { return applyLaplacianOperator(ptId, pts, ln); }
 
 // kobbelt kampagna 98 Interactive Multi-Resolution Modeling on Arbitrary Meshes
 // page 5:
 // U1 - laplacian is obtained when apply to original points,
 // U2 - bi-laplacian is obtained when apply to laplacian points
-bool MeshAnalyze::getBiLaplacianSmoothingVector(int ptId, const StaticVector<Point3d>& ptsLaplacian, Point3d& tp)
+bool MeshAnalyze::getBiLaplacianSmoothingVector(int ptId, const StaticVector<Vec3>& ptsLaplacian, Vec3& tp)
 {
     if (applyLaplacianOperator(ptId, ptsLaplacian, tp))
     {
@@ -214,12 +214,12 @@ bool MeshAnalyze::getBiLaplacianSmoothingVector(int ptId, const StaticVector<Poi
         }
         float v = 1.0f + (1.0f / (float)sizeOfStaticVector<int>(ptNeighPtsOrdered)) * sum;
 
-        tp = Point3d(0.0f, 0.0f, 0.0f) - tp * (1.0f / v);
+        tp = Vec3(0.0f, 0.0f, 0.0f) - tp * (1.0f / v);
 
-        Point3d n = tp;
-        float d = n.size();
-        n = n.normalize();
-        if (std::isnan(d) || std::isnan(n.x) || std::isnan(n.y) || std::isnan(n.z))  // check if is not NaN
+        Vec3 n = tp;
+        float d = n.norm();
+        n = unitVector(n);
+        if (std::isnan(d) || std::isnan(n.x()) || std::isnan(n.y()) || std::isnan(n.z()))  // check if is not NaN
         {
             return false;
         }
@@ -233,25 +233,25 @@ bool MeshAnalyze::getBiLaplacianSmoothingVector(int ptId, const StaticVector<Poi
 
 // othake et al 00 Polyhedral Surface Smoothing with Simultaneous Mesh Regularization
 // page 6 eq (13)
-bool MeshAnalyze::getMeanCurvAndLaplacianSmoothing(int ptId, Point3d& F, float epsilon)
+bool MeshAnalyze::getMeanCurvAndLaplacianSmoothing(int ptId, Vec3& F, float epsilon)
 {
-    Point3d Hn;
+    Vec3 Hn;
     if (!getVertexMeanCurvatureNormal(ptId, Hn))
     {
         return false;
     }
 
-    Point3d U0;
+    Vec3 U0;
 
     if (!getLaplacianSmoothingVector(ptId, U0))
     {
         return false;
     }
 
-    Point3d m = U0.normalize();
-    float absH = Hn.size();
+    Vec3 m = unitVector(U0);
+    float absH = Hn.norm();
 
-    float cosTheta = dot(m, Hn) / absH;
+    float cosTheta = m.dot(Hn) / absH;
 
     if (cosTheta > epsilon)
     {
@@ -267,7 +267,7 @@ bool MeshAnalyze::getMeanCurvAndLaplacianSmoothing(int ptId, Point3d& F, float e
 
     if (fabs(cosTheta) <= epsilon)
     {
-        F = Point3d(0.0f, 0.0f, 0.0f);
+        F = Vec3(0.0f, 0.0f, 0.0f);
         return true;
     }
 

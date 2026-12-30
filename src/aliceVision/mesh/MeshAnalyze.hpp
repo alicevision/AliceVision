@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/mvsData/StaticVector.hpp>
 #include <aliceVision/mesh/MeshClean.hpp>
 
@@ -19,16 +19,16 @@ class MeshAnalyze : public MeshClean
     MeshAnalyze(mvsUtils::MultiViewParams* _mp);
     ~MeshAnalyze();
 
-    double getCotanOfAngle(Point3d& vo, Point3d& v1, Point3d& v2);
+    double getCotanOfAngle(Vec3& vo, Vec3& v1, Vec3& v2);
     double getRegionArea(int vertexIdInTriangle, int triId);
     int getVertexIdInTriangleForPtId(int ptId, int triId);
-    bool getVertexMeanCurvatureNormal(int ptId, Point3d& Kh);
+    bool getVertexMeanCurvatureNormal(int ptId, Vec3& Kh);
     void getVertexPrincipalCurvatures(double Kh, double Kg, double& K1, double& K2);
-    bool applyLaplacianOperator(int ptId, const StaticVector<Point3d>& ptsToApplyLaplacianOp, Point3d& ln);
-    bool getLaplacianSmoothingVector(int ptId, Point3d& ln);
-    bool getBiLaplacianSmoothingVector(int ptId, const StaticVector<Point3d>& ptsLaplacian, Point3d& tp);
-    bool getMeanCurvAndLaplacianSmoothing(int ptId, Point3d& F, float epsilon);
-    bool getVertexSurfaceNormal(int ptId, Point3d& N);
+    bool applyLaplacianOperator(int ptId, const StaticVector<Vec3>& ptsToApplyLaplacianOp, Vec3& ln);
+    bool getLaplacianSmoothingVector(int ptId, Vec3& ln);
+    bool getBiLaplacianSmoothingVector(int ptId, const StaticVector<Vec3>& ptsLaplacian, Vec3& tp);
+    bool getMeanCurvAndLaplacianSmoothing(int ptId, Vec3& F, float epsilon);
+    bool getVertexSurfaceNormal(int ptId, Vec3& N);
 };
 
 }  // namespace mesh

@@ -175,8 +175,8 @@ int aliceVision_main(int argc, char** argv)
 
     for (int i = 0; i < inputMesh->pts.size(); ++i)
     {
-        const Point3d& point = inputMesh->pts[i];
-        pointsData[i] = {static_cast<float>(point.x), static_cast<float>(-point.y), static_cast<float>(-point.z)};
+        const Vec3& point = inputMesh->pts[i];
+        pointsData[i] = {static_cast<float>(point.x()), static_cast<float>(-point.y()), static_cast<float>(-point.z())};
     }
 
     points.Set(pointsData);
@@ -219,8 +219,8 @@ int aliceVision_main(int argc, char** argv)
 
         for (int i = 0; i < inputMesh->normals.size(); ++i)
         {
-            const Point3d& normal = inputMesh->normals[i];
-            normalsData[i] = {static_cast<float>(normal.x), static_cast<float>(-normal.y), static_cast<float>(-normal.z)};
+            const Vec3& normal = inputMesh->normals[i];
+            normalsData[i] = {static_cast<float>(normal.x()), static_cast<float>(-normal.y()), static_cast<float>(-normal.z())};
         }
 
         VtIntArray normalIndices;
@@ -240,7 +240,7 @@ int aliceVision_main(int argc, char** argv)
     }
     else  // compute smooth vertex normals
     {
-        StaticVector<Point3d> normals;
+        StaticVector<Vec3> normals;
         inputMesh->computeNormalsForPts(normals);
 
         VtArray<GfVec3f> normalsData;
@@ -248,8 +248,8 @@ int aliceVision_main(int argc, char** argv)
 
         for (int i = 0; i < normals.size(); ++i)
         {
-            const Point3d& normal = normals[i];
-            normalsData[i] = {static_cast<float>(normal.x), static_cast<float>(-normal.y), static_cast<float>(-normal.z)};
+            const Vec3& normal = normals[i];
+            normalsData[i] = {static_cast<float>(normal.x()), static_cast<float>(-normal.y()), static_cast<float>(-normal.z())};
         }
 
         UsdAttribute normalsAttr = mesh.CreateNormalsAttr();
@@ -265,8 +265,8 @@ int aliceVision_main(int argc, char** argv)
 
         for (int i = 0; i < inputMesh->uvCoords.size(); ++i)
         {
-            const Point2d& coord = inputMesh->uvCoords[i];
-            uvsData[i] = {static_cast<float>(coord.x), static_cast<float>(coord.y)};
+            const Vec2& coord = inputMesh->uvCoords[i];
+            uvsData[i] = {static_cast<float>(coord.x()), static_cast<float>(coord.y())};
         }
 
         VtIntArray uvsIndices;

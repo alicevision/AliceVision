@@ -25,12 +25,12 @@ void getNearestVertices(const Mesh& refMesh, const Mesh& mesh, StaticVector<int>
     out_nearestVertex.resize(mesh.pts.size(), -1);
 
     GEO::AdaptiveKdTree refMesh_kdTree(3);
-    refMesh_kdTree.set_points(refMesh.pts.size(), refMesh.pts.front().m);
+    refMesh_kdTree.set_points(refMesh.pts.size(), refMesh.pts.front().data());
 
 #pragma omp parallel for
     for (int i = 0; i < mesh.pts.size(); ++i)
     {
-        out_nearestVertex[i] = refMesh_kdTree.get_nearest_neighbor(mesh.pts[i].m);
+        out_nearestVertex[i] = refMesh_kdTree.get_nearest_neighbor(mesh.pts[i].data());
     }
     ALICEVISION_LOG_DEBUG("getNearestVertices done.");
 }
@@ -43,7 +43,7 @@ void remapMeshVisibilities_pullVerticesVisibility(const Mesh& refMesh, Mesh& mes
     PointsVisibility& out_ptsVisibilities = mesh.pointsVisibilities;
 
     GEO::AdaptiveKdTree refMesh_kdTree(3);
-    refMesh_kdTree.set_points(refMesh.pts.size(), refMesh.pts.front().m);
+    refMesh_kdTree.set_points(refMesh.pts.size(), refMesh.pts.front().data());
 
     out_ptsVisibilities.resize(mesh.pts.size());
 
@@ -52,7 +52,7 @@ void remapMeshVisibilities_pullVerticesVisibility(const Mesh& refMesh, Mesh& mes
     {
         PointVisibility& pOut = out_ptsVisibilities[i];
 
-        int iRef = refMesh_kdTree.get_nearest_neighbor(mesh.pts[i].m);
+        int iRef = refMesh_kdTree.get_nearest_neighbor(mesh.pts[i].data());
         if (iRef == -1)
             continue;
         const PointVisibility& pRef = refPtsVisibilities[iRef];
@@ -105,7 +105,7 @@ void remapMeshVisibilities_pushVerticesVisibilityToTriangles(const Mesh& refMesh
         if (rpVis.empty())
             continue;
 
-        const GEO::vec3 rp(refMesh.pts[rvi].m);
+        const GEO::vec3 rp(refMesh.pts[rvi].data());
         GEO::vec3 nearestPoint;
         double dist2 = 0.0;
         GEO::index_t f = meshAABB.nearest_facet(rp, nearestPoint, dist2);
@@ -161,7 +161,7 @@ void remapMeshVisibilities_meshItself(const mvsUtils::MultiViewParams& mp, Mesh&
     }
     const std::size_t nbCameras = mp.CArr.size();
 
-    StaticVector<Point3d> normalsPerVertex;
+    StaticVector<Vec3> normalsPerVertex;
     mesh.computeNormalsForPts(normalsPerVertex);
 
     ALICEVISION_LOG_INFO("Start checking each vertex: " << mesh.pts.size() << " vertices.");
@@ -169,14 +169,14 @@ void remapMeshVisibilities_meshItself(const mvsUtils::MultiViewParams& mp, Mesh&
 #pragma omp parallel for
     for (int vi = 0; vi < mesh.pts.size(); ++vi)
     {
-        const Point3d& v = mesh.pts[vi];
+        const Vec3& v = mesh.pts[vi];
         PointVisibility& vertexVisibility = out_ptsVisibilities[vi];
-        const Point3d& n = normalsPerVertex[vi];
+        const Vec3& n = normalsPerVertex[vi];
 
         // Check by which camera the vertex is visible
         for (std::size_t camIndex = 0; camIndex < nbCameras; ++camIndex)
         {
-            const Point3d& c = mp.CArr[camIndex];
+            const Vec3& c = mp.CArr[camIndex];
 
             // Check if the point is in the camera's frutum.
             // Project in image space and check that the pixel coordinates are in the image.
@@ -186,12 +186,12 @@ void remapMeshVisibilities_meshItself(const mvsUtils::MultiViewParams& mp, Mesh&
                 continue;
 
             // check vertex normal (another solution would be to check each neighboring triangle)
-            const double angle = angleBetwV1andV2((c - v).normalize(), normalsPerVertex[vi]);
+            const double angle = angleBetwV1andV2(unitVector(c - v), normalsPerVertex[vi]);
             if (angle > 90.0)
                 continue;
 
-            const GEO::vec3 gv(v.x, v.y, v.z);
-            const GEO::vec3 gc(c.x, c.y, c.z);
+            const GEO::vec3 gv(v.x(), v.y(), v.z());
+            const GEO::vec3 gc(c.x(), c.y(), c.z());
             const GEO::vec3 vc = gc - gv;
             // check if there is an occlusion on the segment between the current mesh vertex and the camera
             const bool occlusion = meshAABB.ray_intersection(GEO::Ray(gv + (vc * 0.00001), vc), 1.0);

@@ -6,25 +6,25 @@
 
 #pragma once
 
-#include <aliceVision/mvsData/Point3d.hpp>
+#include <aliceVision/numeric/numeric.hpp>
 
 namespace aliceVision {
 
 struct OrientedPoint
 {
-    Point3d p;  // 3 * float : 3 * 4 = 12 Bytes : (one float is 4 Bytes : 3.4E +/- 38 (7 digits) )
-    Point3d n;  // 3 * float : 3 * 4 = 12  Bytes
+    Vec3 p;     // 3 * float : 3 * 4 = 12 Bytes : (one float is 4 Bytes : 3.4E +/- 38 (7 digits) )
+    Vec3 n;     // 3 * float : 3 * 4 = 12  Bytes
     float sim;  // 4-Bytes : 3.4E +/- 38 (7 digits)
     // TOTAL: 12 + 12 + 4 = 28 Bytes
 
     OrientedPoint()
     {
-        p = Point3d();
-        n = Point3d();
+        p = Vec3::Zero();
+        n = Vec3::Zero();
         sim = 1.0f;
     }
 
-    OrientedPoint(const Point3d& _p, const Point3d& _n, float _sim)
+    OrientedPoint(const Vec3& _p, const Vec3& _n, float _sim)
     {
         sim = _sim;
         p = _p;

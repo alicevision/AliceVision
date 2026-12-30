@@ -359,27 +359,27 @@ std::string getFileNameFromIndex(const MultiViewParams& mp,
     return getFileNameFromViewId(mp, mp.getViewId(index), mv_file_type, customSuffix, tileBeginX, tileBeginY);
 }
 
-Matrix3x4 load3x4MatrixFromFile(std::istream& in)
+Mat34 load3x4MatrixFromFile(std::istream& in)
 {
-    Matrix3x4 m;
+    Mat34 m;
 
     // M[col*3 + row]
     float a, b, c, d;
     in >> a >> b >> c >> d;
-    m.m11 = a;
-    m.m12 = b;
-    m.m13 = c;
-    m.m14 = d;
+    m(0, 0) = a;
+    m(0, 1) = b;
+    m(0, 2) = c;
+    m(0, 3) = d;
     in >> a >> b >> c >> d;
-    m.m21 = a;
-    m.m22 = b;
-    m.m23 = c;
-    m.m24 = d;
+    m(1, 0) = a;
+    m(1, 1) = b;
+    m(1, 2) = c;
+    m(1, 3) = d;
     in >> a >> b >> c >> d;
-    m.m31 = a;
-    m.m32 = b;
-    m.m33 = c;
-    m.m34 = d;
+    m(2, 0) = a;
+    m(2, 1) = b;
+    m(2, 2) = c;
+    m(2, 3) = d;
 
     return m;
 }
