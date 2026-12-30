@@ -32,7 +32,6 @@ if(APPLE AND BUILD_SHARED_LIBS)
 endif()
 option(ALICEVISION_INSTALL_MESHROOM_PLUGIN "Install AliceVision's plugin for Meshroom" ON)
 option(ALICEVISION_INSTALL_VOCTREE "Download the trained vocabulary tree (~266 MB) and install it into share/aliceVision" OFF)
-option(ALICEVISION_INSTALL_PHOTOMETRICSTEREO_MODELS "Download the ONNX models used by photometric stereo (sphere detection, ~176 MB) and install them into share/aliceVision" OFF)
 option(ALICEVISION_INSTALL_SENSORDB "Download the camera sensor database (cameraSensors.db) and install it into share/aliceVision" OFF)
 
 # Global policy section
@@ -131,10 +130,6 @@ if (ALICEVISION_INSTALL_VOCTREE)
     include(src/cmake/VocTree.cmake)
 endif()
 
-if (ALICEVISION_INSTALL_PHOTOMETRICSTEREO_MODELS)
-    include(src/cmake/PhotometricStereoModels.cmake)
-endif()
-
 if (ALICEVISION_INSTALL_SENSORDB)
     include(src/cmake/SensorDB.cmake)
 endif()
@@ -181,12 +176,9 @@ if(_VCPKG_INSTALLED_DIR AND EXISTS "${_VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPL
 endif()
 set(ALICEVISION_BUNDLE_PYTHON_ROOT "${_bundle_python_root_default}" CACHE PATH "Python runtime to embed in the bundle (empty: no interpreter in the bundle)")
 
-# Runtime libraries to copy into the bundle explicitly:
-#   - Embree, that no AliceVision binary links, but that QtAliceVision's meshViewer needs (see src/CMakeLists.txt);
-#   - on Windows, DLLs that the dependency scan would resolve to a copy in System32 and then drop as system
-#     libraries, such as onnxruntime.dll (added in src/CMakeLists.txt with the ALICEVISION_BUNDLE_EXTRA_LIBS
-#     global property).
-get_property(BUNDLE_EXTRA_LIBS GLOBAL PROPERTY ALICEVISION_BUNDLE_EXTRA_LIBS)
+# Runtime libraries to copy into the bundle explicitly: Embree, that no AliceVision binary links, but that
+# QtAliceVision's meshViewer needs (see src/CMakeLists.txt).
+set(BUNDLE_EXTRA_LIBS "")
 # In a dependencies build, "embree" is the ExternalProject (a utility target), not the library.
 if(TARGET embree)
     get_target_property(_embree_type embree TYPE)

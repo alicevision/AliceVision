@@ -92,12 +92,6 @@ set(DEP_FFMPEG_HASH    "MD5=bd1de4317d0fdcdb4c058b9139971aae")
 
 # ── Color / Image processing ──────────────────────────────────────────────────
 
-set(DEP_ONNXRUNTIME_VERSION "1.30.0")
-# Per-platform hashes — resolved in color_image.cmake based on host OS/arch
-set(DEP_ONNXRUNTIME_LINUX_X64_HASH    "SHA256=a5ed5a3cac51fbb2e90da632ae43d19212faaa20e76484e62bcb7c23ddb3b3fd")
-set(DEP_ONNXRUNTIME_LINUX_AARCH64_HASH "SHA256=e16a27a8ed330bbc698df7330b0cf56e722f354e3bcc92118682c74ef3c3e3da")
-set(DEP_ONNXRUNTIME_OSX_ARM64_HASH    "SHA256=6ebb5062a934537c352937821f9fe9718e7de1a2db1122a93dd363ffd53a7012")
-
 set(DEP_OPENCOLORIO_GIT_REPO "https://github.com/AcademySoftwareFoundation/OpenColorIO.git")
 set(DEP_OPENCOLORIO_GIT_TAG  "v2.5.2")
 

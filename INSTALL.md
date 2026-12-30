@@ -281,10 +281,9 @@ Some nodes need extra files. Download the ones you need and point the matching v
 | Asset | Used for | Variable | Download |
 | --- | --- | --- | --- |
 | Vocabulary tree | Image matching on large datasets (> 200 images) | `ALICEVISION_VOCTREE` | [vlfeat_K80L3.SIFT.tree](https://gitlab.com/alicevision/trainedVocabularyTreeData/raw/master/vlfeat_K80L3.SIFT.tree) |
-| Sphere detection model | Sphere detection (photometric stereo) | `ALICEVISION_SPHERE_DETECTION_MODEL` | [sphereDetection_Mask-RCNN.onnx](https://gitlab.com/alicevision/SphereDetectionModel/-/raw/main/sphereDetection_Mask-RCNN.onnx) |
 | Color chart detection model | Color chart detection | `ALICEVISION_COLORCHARTDETECTION_MODEL_FOLDER` | [ColorchartDetectionModel](https://gitlab.com/alicevision/ColorchartDetectionModel) (`git clone` the repository) |
 
-If a variable is not set, the file is looked for in `$ALICEVISION_ROOT/share/aliceVision`. The vocabulary tree and the sphere detection model can also be downloaded and installed there at build time with `-DALICEVISION_INSTALL_VOCTREE=ON` and `-DALICEVISION_INSTALL_PHOTOMETRICSTEREO_MODELS=ON`.
+If a variable is not set, the file is looked for in `$ALICEVISION_ROOT/share/aliceVision`. The vocabulary tree can also be downloaded and installed there at build time with `-DALICEVISION_INSTALL_VOCTREE=ON`.
 
 
 ## Dependencies
@@ -341,12 +340,10 @@ Add them to the configure command as `-D<OPTION>=<VALUE>`.
 | `ALICEVISION_USE_CCTAG` | `AUTO` | CCTag markers |
 | `ALICEVISION_USE_APRILTAG` | `AUTO` | AprilTag markers |
 | `ALICEVISION_USE_ALEMBIC` | `AUTO` | Alembic import/export |
-| `ALICEVISION_USE_ONNX_GPU` | `ON` | Run ONNX models with CUDA; set to `OFF` if it causes errors |
 | `ALICEVISION_BUILD_SWIG_BINDING` | `OFF` | Python binding (needs Python 3 and NumPy 1.26) |
 | `ALICEVISION_BUILD_TESTS` | `OFF` | Unit tests, run with `ctest --test-dir build -C Release` |
 | `ALICEVISION_INSTALL_SENSORDB` | `OFF` | Download and install the camera sensor database |
 | `ALICEVISION_INSTALL_VOCTREE` | `OFF` | Download and install the vocabulary tree (~266 MB) |
-| `ALICEVISION_INSTALL_PHOTOMETRICSTEREO_MODELS` | `OFF` | Download and install the photometric stereo ONNX models (sphere detection, ~176 MB) |
 | `ALICEVISION_INSTALL_MESHROOM_PLUGIN` | `ON` | Install the Meshroom nodes and pipelines |
 
 `AUTO` enables the feature when its dependency is found. Set it to `ON` to make the configure step fail if it is not.

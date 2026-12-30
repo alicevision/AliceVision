@@ -10,8 +10,7 @@ Render synthetic normal maps for each calibrated camera using a reference 3D mes
 
 Given an SfMData file with known camera poses and intrinsics, and a 3D mesh, this node
 rasterizes the mesh from each camera viewpoint and outputs per-view normal maps in camera
-space. The rendered normal maps can serve as ground truth for evaluating photometric stereo
-algorithms, or as input to normal integration for surface refinement.
+space.
 """
 
     commandLine = "aliceVision_normalMapRendering {allParams}"
