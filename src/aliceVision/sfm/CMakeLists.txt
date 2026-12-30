@@ -28,6 +28,7 @@ set(sfm_files_headers
     pipeline/RelativePoseInfo.hpp
     pipeline/structureFromKnownPoses/StructureEstimationFromKnownPoses.hpp
     pipeline/panorama/ReconstructionEngine_panorama.hpp
+    pipeline/calibrating/FocalLengthEstimator.hpp
     pipeline/bootstrapping/EstimateAngle.hpp
     pipeline/bootstrapping/PairsScoring.hpp
     pipeline/bootstrapping/Bootstrap.hpp
@@ -78,6 +79,7 @@ set(sfm_files_sources
     pipeline/RelativePoseInfo.cpp
     pipeline/structureFromKnownPoses/StructureEstimationFromKnownPoses.cpp
     pipeline/panorama/ReconstructionEngine_panorama.cpp
+    pipeline/calibrating/FocalLengthEstimator.cpp
     pipeline/bootstrapping/EstimateAngle.cpp
     pipeline/bootstrapping/PairsScoring.cpp
     pipeline/bootstrapping/Bootstrap.cpp
@@ -220,6 +222,12 @@ alicevision_add_test(sfmFilters_test.cpp
 
 alicevision_add_test(pipeline/expanding/lbaPolicyConnexity_test.cpp
     NAME "sfm_lbaPolicyConnexity"
+    LINKS
+        aliceVision_sfm
+)
+
+alicevision_add_test(pipeline/calibrating/focalLengthEstimator_test.cpp
+    NAME "sfm_focalLengthEstimator"
     LINKS
         aliceVision_sfm
 )

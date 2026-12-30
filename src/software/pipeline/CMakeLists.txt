@@ -256,6 +256,21 @@ if (ALICEVISION_BUILD_SFM)
               Boost::program_options
     )
 
+    # Estimate the focal length from the matches
+    alicevision_add_software(aliceVision_focalLengthEstimating
+        SOURCE main_focalLengthEstimating.cpp
+        FOLDER ${FOLDER_SOFTWARE_PIPELINE}
+        LINKS aliceVision_system
+              aliceVision_cmdline
+              aliceVision_camera
+              aliceVision_feature
+              aliceVision_matchingImageCollection
+              aliceVision_sfm
+              aliceVision_sfmData
+              aliceVision_sfmDataIO
+              Boost::program_options
+    )
+
     # Incremental SFM for pure rotation
     alicevision_add_software(aliceVision_nodalSfM
         SOURCE main_nodalSfM.cpp
