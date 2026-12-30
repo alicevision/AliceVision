@@ -14,9 +14,48 @@
 #include <aliceVision/multiview/resection/ResectionSphericalKernel.hpp>
 #include <aliceVision/sfm/bundle/BundleAdjustmentCeres.hpp>
 
+#include <stdexcept>
+
 namespace aliceVision {
 namespace sfm {
 
+std::string EResectionMethod_enumToString(EResectionMethod method)
+{
+    switch (method)
+    {
+        case EResectionMethod::P3P_KNEIP:
+            return "p3p_kneip";
+        case EResectionMethod::P3P_LAMBDATWIST:
+            return "p3p_lambdatwist";
+    }
+    throw std::out_of_range("Invalid resection method enum");
+}
+
+EResectionMethod EResectionMethod_stringToEnum(const std::string& method)
+{
+    if (method == "p3p_kneip")
+    {
+        return EResectionMethod::P3P_KNEIP;
+    }
+    if (method == "p3p_lambdatwist")
+    {
+        return EResectionMethod::P3P_LAMBDATWIST;
+    }
+    throw std::out_of_range("Invalid resection method: " + method);
+}
+
+std::ostream& operator<<(std::ostream& os, EResectionMethod method)
+{
+    return os << EResectionMethod_enumToString(method);
+}
+
+std::istream& operator>>(std::istream& in, EResectionMethod& method)
+{
+    std::string token;
+    in >> token;
+    method = EResectionMethod_stringToEnum(token);
+    return in;
+}
 
 bool SfmResection::processView(
                         const sfmData::SfMData & sfmData,
@@ -126,14 +165,25 @@ bool SfmResection::internalResection(
             double & errorMax
         )
 {
-    multiview::resection::ResectionSphericalKernel kernel(intrinsic, structure, observations);
-
     Eigen::Matrix4d model;
 
     inliers.clear();
-    auto pairResult = robustEstimation::NACRANSAC(kernel, randomNumberGenerator, inliers, _maxIterations, &model, _precision);
 
-    errorMax = pairResult.first;
+    const auto estimate = [&](const auto & kernel)
+    {
+        return robustEstimation::NACRANSAC(kernel, randomNumberGenerator, inliers, _maxIterations, &model, _precision).first;
+    };
+
+    switch (_resectionMethod)
+    {
+        case EResectionMethod::P3P_KNEIP:
+            errorMax = estimate(multiview::resection::ResectionSphericalKernel(intrinsic, structure, observations));
+            break;
+        case EResectionMethod::P3P_LAMBDATWIST:
+            errorMax = estimate(multiview::resection::ResectionSphericalLambdaTwistKernel(intrinsic, structure, observations));
+            break;
+    }
+
     const bool resection = _validationPolicy->validate(*intrinsic, structure, observations, featureTypes, model, inliers);
 
     if (resection)

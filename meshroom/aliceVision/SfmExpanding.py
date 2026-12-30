@@ -1,4 +1,4 @@
-__version__ = "2.8"
+__version__ = "2.9"
 
 from meshroom.core import desc
 from meshroom.core.utils import VERBOSE_LEVEL
@@ -42,6 +42,16 @@ Bundle adjustment is performed periodically to refine all camera poses and 3D po
             label="Mesh File",
             description="Mesh file (*.obj).",
             value="",
+        ),
+        desc.ChoiceParam(
+            name="resectionMethod",
+            label="Resection Method",
+            description="Minimal solver used to estimate the camera poses in the resection RANSAC:\n"
+                        " - p3p_lambdatwist: Lambda Twist P3P, only evaluates the valid poses.\n"
+                        " - p3p_kneip: Kneip P3P, always evaluates 4 poses, including some invalid ones (slower).",
+            values=["p3p_kneip", "p3p_lambdatwist"],
+            value="p3p_kneip",
+            advanced=True,
         ),
         desc.IntParam(
             name="localizerEstimatorMaxIterations",

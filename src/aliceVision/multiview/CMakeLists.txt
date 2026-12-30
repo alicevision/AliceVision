@@ -24,6 +24,7 @@ set(multiview_files_headers
     relativePose/RotationSphericalKernel.hpp
     resection/EPnPSolver.hpp
     resection/EPnPKernel.hpp
+    resection/P3PLambdaTwistSolver.hpp
     resection/P3PSolver.hpp
     resection/P4PfSolver.hpp
     resection/P5PfrSolver.hpp
@@ -55,6 +56,7 @@ set(multiview_files_sources
     relativePose/Homography4PSolver.cpp
     relativePose/Rotation3PSolver.cpp
     resection/EPnPSolver.cpp
+    resection/P3PLambdaTwistSolver.cpp
     resection/P3PSolver.cpp
     resection/P4PfSolver.cpp
     resection/P5PfrSolver.cpp

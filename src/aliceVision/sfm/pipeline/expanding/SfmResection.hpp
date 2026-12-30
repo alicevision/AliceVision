@@ -10,10 +10,39 @@
 #include <aliceVision/track/Track.hpp>
 #include <aliceVision/sfmData/SfMData.hpp>
 #include <aliceVision/sfm/pipeline/expanding/LocalizationValidationPolicy.hpp>
+#include <istream>
 #include <memory>
+#include <ostream>
+#include <string>
 
 namespace aliceVision {
 namespace sfm {
+
+/**
+ * @brief Minimal solver used by the resection to estimate poses from 3 points
+ */
+enum class EResectionMethod
+{
+    P3P_KNEIP,       //< always evaluates 4 poses, including some invalid ones
+    P3P_LAMBDATWIST  //< only evaluates the valid poses
+};
+
+/**
+ * @brief Get the name of a resection method
+ * @param method the resection method
+ * @return the associated string
+ */
+std::string EResectionMethod_enumToString(EResectionMethod method);
+
+/**
+ * @brief Get a resection method from its name
+ * @param method the name of the resection method
+ * @return the associated enum
+ */
+EResectionMethod EResectionMethod_stringToEnum(const std::string& method);
+
+std::ostream& operator<<(std::ostream& os, EResectionMethod method);
+std::istream& operator>>(std::istream& in, EResectionMethod& method);
 
 class SfmResection
 {
@@ -24,6 +53,15 @@ public:
     void setMaxIterations(size_t maxIterations)
     {
         _maxIterations = maxIterations;
+    }
+
+    /**
+     * @brief set the minimal solver used in the ransac
+     * @param method the resection method
+    */
+    void setResectionMethod(EResectionMethod method)
+    {
+        _resectionMethod = method;
     }
 
     /**
@@ -94,6 +132,7 @@ private:
 private:
     double _precision = std::numeric_limits<double>::infinity();
     size_t _maxIterations = 1024;
+    EResectionMethod _resectionMethod = EResectionMethod::P3P_KNEIP;
 };
 
 } // namespace sfm

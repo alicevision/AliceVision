@@ -9,19 +9,26 @@
 #include <aliceVision/robustEstimation/PointFittingKernel.hpp>
 #include <aliceVision/multiview/resection/Resection6PSolver.hpp>
 #include <aliceVision/multiview/resection/ProjectionDistanceError.hpp>
+#include <aliceVision/multiview/resection/P3PLambdaTwistSolver.hpp>
 #include <aliceVision/multiview/resection/P3PSolver.hpp>
 
 namespace aliceVision {
 namespace multiview {
 namespace resection {
 
-class ResectionSphericalKernel
+/**
+ * @brief Resection kernel for any calibrated camera model, to be used with NACRANSAC.
+ * The minimal problem is solved on directions, the errors are measured in undistorted pixels.
+ * @tparam SolverT the P3P solver, estimating poses from 3 directions and their 3d points
+ */
+template<typename SolverT>
+class ResectionSphericalKernelBase
 {
 public:
     using ModelT = Eigen::Matrix4d;
 
 public:
-    ResectionSphericalKernel(std::shared_ptr<camera::IntrinsicBase> & camera, 
+    ResectionSphericalKernelBase(std::shared_ptr<camera::IntrinsicBase> & camera, 
                     const std::vector<Eigen::Vector3d> & structure, 
                     const std::vector<Eigen::Vector2d> & observations) 
     : _camera(camera), 
@@ -131,8 +138,14 @@ private:
     std::vector<Eigen::Vector3d> _structure;
     std::vector<Eigen::Vector2d> _observations;
     std::vector<Eigen::Vector3d> _liftedObservations;
-    multiview::resection::P3PSolver _solver;
+    SolverT _solver;
 };
+
+/// Kernel using the P3P solver of Kneip, which always returns 4 poses
+using ResectionSphericalKernel = ResectionSphericalKernelBase<P3PSolver>;
+
+/// Kernel using the Lambda Twist P3P solver, which only returns the valid poses
+using ResectionSphericalLambdaTwistKernel = ResectionSphericalKernelBase<P3PLambdaTwistSolver>;
 
 }  // namespace resection
 }  // namespace multiview

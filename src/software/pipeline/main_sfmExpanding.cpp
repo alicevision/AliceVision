@@ -32,7 +32,7 @@
 // These constants define the current software version.
 // They must be updated when the command line is changed.
 #define ALICEVISION_SOFTWARE_VERSION_MAJOR 2
-#define ALICEVISION_SOFTWARE_VERSION_MINOR 8
+#define ALICEVISION_SOFTWARE_VERSION_MINOR 9
 
 using namespace aliceVision;
 
@@ -48,6 +48,7 @@ int aliceVision_main(int argc, char** argv)
     std::string meshFilename;
     std::string outputSfMViewsAndPoses;
 
+    sfm::EResectionMethod resectionMethod = sfm::EResectionMethod::P3P_KNEIP;
     std::size_t localizerEstimatorMaxIterations = 50000;
     double localizerEstimatorError = 0.0;
     bool lockScenePreviouslyReconstructed = false;
@@ -88,6 +89,10 @@ int aliceVision_main(int argc, char** argv)
     po::options_description optionalParams("Optional parameters");
     optionalParams.add_options()
     ("outputViewsAndPoses", po::value<std::string>(&outputSfMViewsAndPoses)->default_value(outputSfMViewsAndPoses), "Path to the output SfMData file (with only views and poses).")
+    ("resectionMethod", po::value<sfm::EResectionMethod>(&resectionMethod)->default_value(resectionMethod),
+         "Minimal solver used to estimate the camera poses in the resection RANSAC:\n"
+         "* p3p_lambdatwist: Lambda Twist P3P, only evaluates the valid poses.\n"
+         "* p3p_kneip: Kneip P3P, always evaluates 4 poses, including some invalid ones (slower).")
     ("localizerEstimatorMaxIterations", po::value<std::size_t>(&localizerEstimatorMaxIterations)->default_value(localizerEstimatorMaxIterations), "Maximum number of RANSAC iterations.")
     ("localizerEstimatorError", po::value<double>(&localizerEstimatorError)->default_value(0.0), "Reprojection error threshold (in pixels) for the localizer estimator (0 for default value according to the estimator).")
     ("enableDepthPrior", po::value<bool>(&enableDepthPrior)->default_value(enableDepthPrior),"If available in the tracks, use the depth prior.")
@@ -251,7 +256,9 @@ int aliceVision_main(int argc, char** argv)
 
     sfm::LocalizationValidationPolicy::uptr resectionValidationPolicy = std::make_unique<sfm::LocalizationValidationPolicyLegacy>();
 
+    ALICEVISION_LOG_INFO("Resection method: " << resectionMethod);
     sfm::SfmResection::uptr sfmResectionHandler = std::make_unique<sfm::SfmResection>();
+    sfmResectionHandler->setResectionMethod(resectionMethod);
     sfmResectionHandler->setResectionMaxError(localizerEstimatorError);
     sfmResectionHandler->setMaxIterations(localizerEstimatorMaxIterations);
     sfmResectionHandler->setValidationPolicy(resectionValidationPolicy);
