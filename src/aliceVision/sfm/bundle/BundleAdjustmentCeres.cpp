@@ -483,8 +483,7 @@ void BundleAdjustmentCeres::addIntrinsicsToProblem(const sfmData::SfMData& sfmDa
                 problem.AddParameterBlock(distortionBlockPtr, distortionBlock.size());
 
                 if (!refineIntrinsicsDistortion
-                    || isod->getDistortionInitializationMode() == camera::EInitMode::CALIBRATED
-                    || distortion->isLocked()
+                    || isod->isDistortionLocked()
                     || !refineIntrinsics
                     || intrinsicPtr->getState() == EEstimatorParameterState::CONSTANT
                     )

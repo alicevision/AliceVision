@@ -613,3 +613,26 @@ BOOST_AUTO_TEST_CASE(intrinsicState_equidistantCircle)
     const Vec2 expected = intrinsic.getPrincipalPoint() + Vec2(400.0, 0.0);
     EXPECT_MATRIX_NEAR(intrinsic.cam2ima(Vec2(1.0, 0.0)), expected, 1e-12);
 }
+
+BOOST_AUTO_TEST_CASE(intrinsicState_distortionLockedAndNonZero)
+{
+    // No distortion object
+    Pinhole intrinsic(1920, 1080, 1500.0, 1500.0, 0.0, 0.0);
+    BOOST_CHECK(!intrinsic.isDistortionLocked());
+    BOOST_CHECK(!intrinsic.hasNonZeroDistortionParams());
+
+    intrinsic.setDistortionInitializationMode(EInitMode::CALIBRATED);
+    BOOST_CHECK(intrinsic.isDistortionLocked());
+    intrinsic.setDistortionInitializationMode(EInitMode::ESTIMATED);
+    BOOST_CHECK(!intrinsic.isDistortionLocked());
+
+    intrinsic.setDistortionObject(createDistortion(EDISTORTION::DISTORTION_RADIALK3));
+    BOOST_CHECK(!intrinsic.isDistortionLocked());
+    BOOST_CHECK(!intrinsic.hasNonZeroDistortionParams());
+
+    intrinsic.getDistortion()->setLocked(true);
+    BOOST_CHECK(intrinsic.isDistortionLocked());
+
+    intrinsic.setDistortionParams({0.0, 0.0, -0.1});
+    BOOST_CHECK(intrinsic.hasNonZeroDistortionParams());
+}

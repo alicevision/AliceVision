@@ -12,7 +12,9 @@
 #include "Distortion.hpp"
 #include "Undistortion.hpp"
 
+#include <algorithm>
 #include <memory>
+#include <vector>
 
 namespace aliceVision {
 namespace camera {
@@ -332,6 +334,25 @@ class IntrinsicScaleOffsetDisto : public IntrinsicScaleOffset
     inline EInitMode getDistortionInitializationMode() const override { return _distortionInitializationMode; }
 
     std::shared_ptr<Distortion> getDistortion() const { return _pDistortion; }
+
+    /**
+     * @brief Check if the distortion must not be refined
+     * @return true if the distortion is calibrated, or if the distortion object is locked
+     */
+    bool isDistortionLocked() const
+    {
+        return _distortionInitializationMode == EInitMode::CALIBRATED || (_pDistortion != nullptr && _pDistortion->isLocked());
+    }
+
+    /**
+     * @brief Check if the distortion object has an effect (the Undistortion object is ignored)
+     * @return true if at least one parameter of the distortion object is not zero
+     */
+    bool hasNonZeroDistortionParams() const
+    {
+        const std::vector<double> params = getDistortionParams();
+        return std::any_of(params.begin(), params.end(), [](double value) { return value != 0.0; });
+    }
 
     ~IntrinsicScaleOffsetDisto() override = default;
 
