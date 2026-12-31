@@ -13,7 +13,6 @@ namespace sfm {
 bool ExpansionPostProcessRig::process(sfmData::SfMData & sfmData, track::TracksHandler & tracksHandler)
 {
     RigParams params;
-    params.useRigConstraint = true;
     params.minNbCamerasForCalibration = _minNumberCameras;
     _updatedViews.clear();
 
