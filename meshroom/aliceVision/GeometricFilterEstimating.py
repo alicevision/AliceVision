@@ -1,4 +1,4 @@
-__version__ = "1.2"
+__version__ = "1.3"
 
 from meshroom.core import desc
 from meshroom.core.utils import DESCRIBER_TYPES, VERBOSE_LEVEL
@@ -76,6 +76,15 @@ then it checks the number of features that validates this model and iterate thro
             description="Maximum error (in pixels) allowed for features matching during geometric verification",
             value=0.0,
             range=(0.0, 10.0, 0.1),
+            advanced=True,
+        ),
+        desc.BoolParam(
+            name="refitModel",
+            label="Refit Model",
+            description="Refit each fundamental matrix on all its inliers, instead of keeping the model of the best minimal sample.\n"
+                        "The model is more accurate, which is useful to estimate the focal length from it.\n"
+                        "This option is not supported for equidistant cameras: the computation fails.",
+            value=False,
             advanced=True,
         ),
         desc.IntParam(

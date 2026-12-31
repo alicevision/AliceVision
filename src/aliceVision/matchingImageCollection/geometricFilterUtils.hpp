@@ -272,5 +272,20 @@ bool refineHomography(const Mat2X& features_I,
                       std::set<IndexT>& bestMatchesId,
                       double homographyTolerance);
 
+/**
+ * @brief Refine a fundamental matrix by minimizing the Sampson error of matches, in pixels, with a robust loss.
+ *
+ * The matrix is parameterized by its singular value decomposition, so the refined matrix has a rank of 2.
+ *
+ * @param[in] xI The points in the first image, in pixels
+ * @param[in] xJ The points in the second image, in pixels
+ * @param[in] NI The normalization of the points of the first image: a uniform scale and a translation
+ * @param[in] NJ The normalization of the points of the second image: a uniform scale and a translation
+ * @param[in] lossScale The scale of the robust loss, in pixels
+ * @param[in,out] F The fundamental matrix, unchanged on failure
+ * @return false if the refinement failed
+ */
+bool refineFundamental(const Mat& xI, const Mat& xJ, const Mat3& NI, const Mat3& NJ, double lossScale, Mat3& F);
+
 }  // namespace matchingImageCollection
 }  // namespace aliceVision

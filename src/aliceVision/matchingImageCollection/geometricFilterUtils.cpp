@@ -6,6 +6,9 @@
 
 #include "geometricFilterUtils.hpp"
 #include <ceres/ceres.h>
+#include <ceres/rotation.h>
+
+#include <array>
 
 namespace aliceVision {
 namespace matchingImageCollection {
@@ -402,5 +405,115 @@ bool refineHomography(const Mat2X& features_I,
 
     return true;
 }
+
+/// Sampson error, in pixels, of a fundamental matrix U * Ra * diag(1, s, 0) * Rb^T * V^T
+struct RefineFundamentalCostFunctor
+{
+    RefineFundamentalCostFunctor(const Vec3& xIn, const Vec3& xJn, double scaleI, double scaleJ, const Mat3& U, const Mat3& V, double logRatio)
+      : _a(V.transpose() * xIn),
+        _b(U.transpose() * xJn),
+        _U(U),
+        _V(V),
+        _scaleI(scaleI),
+        _scaleJ(scaleJ),
+        _logRatio(logRatio)
+    {}
+
+    /**
+     * @param[in] parameters Angle axis of Ra, angle axis of Rb, update of the log of the ratio of the singular values
+     * @param[out] residuals Signed Sampson error in pixels
+     */
+    template<typename T>
+    bool operator()(const T* const parameters, T* residuals) const
+    {
+        using Mat3T = Eigen::Matrix<T, 3, 3>;
+        using Vec3T = Eigen::Matrix<T, 3, 1>;
+
+        Mat3T Ra, Rb;
+        ceres::AngleAxisToRotationMatrix(parameters, Ra.data());
+        ceres::AngleAxisToRotationMatrix(parameters + 3, Rb.data());
+        const T ratio = ceres::exp(parameters[6] + T(_logRatio));
+
+        const Vec3T a = Rb.transpose() * _a.cast<T>();
+        const Vec3T b = Ra.transpose() * _b.cast<T>();
+
+        // epipolar lines F * xI and F^T * xJ
+        const Vec3T lineJ = _U.cast<T>() * (Ra * Vec3T(a(0), ratio * a(1), T(0.0)));
+        const Vec3T lineI = _V.cast<T>() * (Rb * Vec3T(b(0), ratio * b(1), T(0.0)));
+
+        // the gradient is relative to the points in pixels
+        const T squaredNorm = T(_scaleJ * _scaleJ) * (lineJ(0) * lineJ(0) + lineJ(1) * lineJ(1)) +
+                              T(_scaleI * _scaleI) * (lineI(0) * lineI(0) + lineI(1) * lineI(1));
+        if (squaredNorm <= T(0.0))
+        {
+            return false;
+        }
+
+        residuals[0] = (b(0) * a(0) + ratio * b(1) * a(1)) / ceres::sqrt(squaredNorm);
+        return true;
+    }
+
+    Vec3 _a, _b;
+    Mat3 _U, _V;
+    double _scaleI, _scaleJ;
+    double _logRatio;
+};
+
+bool refineFundamental(const Mat& xI, const Mat& xJ, const Mat3& NI, const Mat3& NJ, double lossScale, Mat3& F)
+{
+    // matrix of the normalized points
+    const Mat3 Fn = NJ.inverse().transpose() * F * NI.inverse();
+    const Eigen::JacobiSVD<Mat3> svd(Fn, Eigen::ComputeFullU | Eigen::ComputeFullV);
+    const Mat3 U = svd.matrixU();
+    const Mat3 V = svd.matrixV();
+    const Vec3 singularValues = svd.singularValues();
+    if (!(singularValues(1) > 0.0) || !(lossScale > 0.0))
+    {
+        return false;
+    }
+    const double logRatio = std::log(singularValues(1) / singularValues(0));
+
+    std::array<double, 7> parameters{};
+    ceres::Problem::Options problemOptions;
+    problemOptions.loss_function_ownership = ceres::DO_NOT_TAKE_OWNERSHIP;
+    ceres::CauchyLoss loss(lossScale);
+    ceres::Problem problem(problemOptions);
+
+    for (Mat::Index i = 0; i < xI.cols(); ++i)
+    {
+        const Vec3 xIn = NI * Vec3(xI(0, i), xI(1, i), 1.0);
+        const Vec3 xJn = NJ * Vec3(xJ(0, i), xJ(1, i), 1.0);
+        auto* functor = new RefineFundamentalCostFunctor(xIn, xJn, NI(0, 0), NJ(0, 0), U, V, logRatio);
+        problem.AddResidualBlock(new ceres::AutoDiffCostFunction<RefineFundamentalCostFunctor, 1, 7>(functor), &loss, parameters.data());
+    }
+
+    // The pairs of images are processed in parallel: use a single thread
+    ceres::Solver::Options options;
+    options.linear_solver_type = ceres::DENSE_QR;
+    options.max_num_iterations = 50;
+    options.num_threads = 1;
+    options.logging_type = ceres::SILENT;
+
+    ceres::Solver::Summary summary;
+    ceres::Solve(options, &problem, &summary);
+    if (!summary.IsSolutionUsable())
+    {
+        return false;
+    }
+
+    Mat3 Ra, Rb;
+    ceres::AngleAxisToRotationMatrix(parameters.data(), Ra.data());
+    ceres::AngleAxisToRotationMatrix(parameters.data() + 3, Rb.data());
+    const Vec3 refinedValues(1.0, std::exp(logRatio + parameters[6]), 0.0);
+    const Mat3 refined = NJ.transpose() * (U * Ra * refinedValues.asDiagonal() * Rb.transpose() * V.transpose()) * NI;
+    if (!refined.allFinite())
+    {
+        return false;
+    }
+
+    F = refined;
+    return true;
+}
+
 }  // namespace matchingImageCollection
 }  // namespace aliceVision

@@ -5,11 +5,15 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include <aliceVision/matchingImageCollection/geometricFilterUtils.hpp>
+#include <aliceVision/multiview/relativePose/FundamentalError.hpp>
 
 #define BOOST_TEST_MODULE matchingImageCollectionPairBuilder
 
 #include <boost/test/unit_test.hpp>
 #include <boost/test/tools/floating_point_comparison.hpp>
+
+#include <cmath>
+#include <random>
 
 using namespace aliceVision;
 
@@ -117,4 +121,59 @@ BOOST_AUTO_TEST_CASE(matchingImageCollection_similarityEstimation)
         //    std::cout << result.isZero() << std::endl;
         //    std::cout <<  point.cast<double>() - ptIp_hom.hnormalized() << std::endl;
     }
+}
+
+// A perturbed matrix must converge to the fundamental matrix of noiseless matches and keep a rank of 2
+BOOST_AUTO_TEST_CASE(matchingImageCollection_refineFundamental)
+{
+    const std::size_t count = 200;
+    const double focal = 5000.0;
+    const Vec2 center(960.0, 540.0);
+
+    Mat3 K = Mat3::Identity();
+    K(0, 0) = K(1, 1) = focal;
+    K.topRightCorner<2, 1>() = center;
+    const Mat3 R = Eigen::AngleAxisd(0.05, Vec3::UnitY()).toRotationMatrix();
+    const Vec3 t(0.5, 0.1, 0.02);
+
+    Mat3 N = Mat3::Identity();
+    N(0, 0) = N(1, 1) = 1.0 / std::sqrt(1920.0 * 1080.0);
+    N.topRightCorner<2, 1>() = -N(0, 0) * center;
+
+    std::mt19937 gen(0);
+    std::uniform_real_distribution<double> uniform(0.0, 1.0);
+    Mat xI(2, count);
+    Mat xJ(2, count);
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const double x = 1920.0 * uniform(gen);
+        const double y = 1080.0 * uniform(gen);
+        const double depth = 5.0 + 45.0 * uniform(gen);
+        xI.col(i) = Vec2(x, y);
+        xJ.col(i) = (K * (R * (depth * (K.inverse() * Vec3(x, y, 1.0))) + t)).hnormalized();
+    }
+
+    const auto maxError = [&](const Mat3& F) {
+        const multiview::relativePose::FundamentalSampsonError errorEstimator;
+        double error = 0.0;
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            error = std::max(error, std::sqrt(errorEstimator.error(robustEstimation::Mat3Model(F), xI.col(i), xJ.col(i))));
+        }
+        return error;
+    };
+
+    Mat3 tx;
+    tx << 0.0, -t(2), t(1), t(2), 0.0, -t(0), -t(1), t(0), 0.0;
+    const Mat3 truth = K.inverse().transpose() * tx * R * K.inverse();
+    BOOST_CHECK_SMALL(maxError(truth), 1e-6);
+
+    // perturb the epipole and the epipolar lines, the rank stays 2
+    const Mat3 perturbation = Eigen::AngleAxisd(2e-3, Vec3(1.0, 2.0, 3.0).normalized()).toRotationMatrix();
+    Mat3 F = N.transpose() * perturbation * N.inverse().transpose() * truth;
+    BOOST_CHECK_GT(maxError(F), 0.5);
+
+    BOOST_CHECK(matchingImageCollection::refineFundamental(xI, xJ, N, N, 1.0, F));
+    BOOST_CHECK_SMALL(maxError(F), 1e-3);
+    BOOST_CHECK_SMALL((N.inverse().transpose() * F * N.inverse()).normalized().determinant(), 1e-12);
 }

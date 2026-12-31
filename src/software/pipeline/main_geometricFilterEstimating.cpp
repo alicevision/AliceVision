@@ -22,11 +22,12 @@
 
 #include <boost/program_options.hpp>
 #include <sstream>
+#include <stdexcept>
 
 // These constants define the current software version.
 // They must be updated when the command line is changed.
 #define ALICEVISION_SOFTWARE_VERSION_MAJOR 1
-#define ALICEVISION_SOFTWARE_VERSION_MINOR 2
+#define ALICEVISION_SOFTWARE_VERSION_MINOR 3
 
 using namespace aliceVision;
 namespace po = boost::program_options;
@@ -44,6 +45,7 @@ int aliceVision_main(int argc, char** argv)
     double geometricErrorMax = 0.0;
     int maxIteration = 50000;
     size_t minMatches = 0;
+    bool refitModel = false;
 
     std::string describerTypesName = feature::EImageDescriberType_enumToString(feature::EImageDescriberType::SIFT);
 
@@ -76,6 +78,9 @@ int aliceVision_main(int argc, char** argv)
          "If set to 0, it lets the ACRansac select an optimal value.")
         ("maxIteration", po::value<int>(&maxIteration)->default_value(maxIteration),
          "Maximum number of iterations allowed in Ransac step.")
+        ("refitModel", po::value<bool>(&refitModel)->default_value(refitModel),
+         "Refit each fundamental matrix on all its inliers, instead of keeping the model of the best minimal sample. "
+         "This option is not supported for equidistant cameras.")
         ("rangeIteration", po::value<int>(&rangeIteration)->default_value(rangeIteration), "Range current iteration id.")
         ("rangeBlocksCount", po::value<int>(&rangeBlocksCount)->default_value(rangeBlocksCount), "Range blocks count.")
         ("randomSeed", po::value<int>(&randomSeed)->default_value(randomSeed),
@@ -121,6 +126,23 @@ int aliceVision_main(int argc, char** argv)
     {
         ALICEVISION_LOG_ERROR("Unable to load matches.");
         return EXIT_FAILURE;
+    }
+
+    // Check it here: an exception thrown by the filter itself would leave a parallel loop, which aborts the program.
+    // All the pairs are checked, so that every chunk fails the same way.
+    if (refitModel)
+    {
+        for (const auto& [pair, content] : pairwiseMatches)
+        {
+            for (const IndexT viewId : {pair.first, pair.second})
+            {
+                const camera::IntrinsicBase* intrinsic = sfmData.getIntrinsicPtr(sfmData.getView(viewId).getIntrinsicId());
+                if (dynamic_cast<const camera::Equidistant*>(intrinsic) != nullptr)
+                {
+                    throw std::runtime_error("The option refitModel is not supported for equidistant cameras (view " + std::to_string(viewId) + ").");
+                }
+            }
+        }
     }
 
     int chunkStart, chunkEnd;
@@ -180,7 +202,8 @@ int aliceVision_main(int argc, char** argv)
       geometricInfos,
       sfmData,
       regionPerView,
-      matchingImageCollection::GeometricFilterMatrix_F_AC(geometricErrorMax, maxIteration, robustEstimation::ERobustEstimator::ACRANSAC),
+      matchingImageCollection::GeometricFilterMatrix_F_AC(
+        geometricErrorMax, maxIteration, robustEstimation::ERobustEstimator::ACRANSAC, false, refitModel),
       filteredMatches,
       randomNumberGenerator,
       minMatches);
