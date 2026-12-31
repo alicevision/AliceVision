@@ -270,19 +270,6 @@ if (ALICEVISION_BUILD_SFM)
     )
 
     # SfM Triangulation
-    alicevision_add_software(aliceVision_sfmTriangulation
-        SOURCE main_sfmTriangulation.cpp
-        FOLDER ${FOLDER_SOFTWARE_PIPELINE}
-        LINKS aliceVision_system
-              aliceVision_cmdline
-              aliceVision_feature
-              aliceVision_sfm
-              aliceVision_sfmData
-              aliceVision_sfmDataIO
-              Boost::program_options
-    )
-
-    # SfM Triangulation
     alicevision_add_software(aliceVision_sfmTriangulating
         SOURCE main_sfmTriangulating.cpp
         FOLDER ${FOLDER_SOFTWARE_PIPELINE}
