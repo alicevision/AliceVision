@@ -62,56 +62,6 @@ class BundleAdjustmentCeres : public BundleAdjustment, ceres::EvaluationCallback
     };
 
     /**
-     * @brief Contains all information related to the performed bundle adjustment.
-     */
-    struct Statistics
-    {
-        Statistics() {}
-
-        /**
-         * @brief Add a parameter state
-         * @param[in] parameter A bundle adjustment parameter
-         * @param[in] state A bundle adjustment state
-         */
-        inline void addState(EParameter parameter, EEstimatorParameterState state) { ++parametersStates[parameter][state]; }
-
-        /**
-         * @brief Export statistics about bundle adjustment in a CSV file
-         *  The contents of the file have been written such that it is easy to handle it with
-         *  a Python script or any spreadsheets (e.g. by copy/past the full content to LibreOffice)
-         * @param[in] folder The folder where you want to save the statistics file
-         * @param[in] filename The filename of the statistics file
-         * @return false it cannot open the file, true if it succeed
-         */
-        bool exportToFile(const std::string& folder, const std::string& filename = "statistics.csv") const;
-
-        /**
-         * @brief  Display statistics about bundle adjustment in the terminal
-         *  Logger need to accept <info> log level
-         */
-        void show() const;
-
-        // public members
-
-        /// number of successful iterations
-        std::size_t nbSuccessfullIterations = 0;
-        /// number of unsuccessful iterations
-        std::size_t nbUnsuccessfullIterations = 0;
-        /// number of resiudal blocks in the Ceres problem
-        std::size_t nbResidualBlocks = 0;
-        /// RMSEinitial: sqrt(initial_cost / num_residuals)
-        double RMSEinitial = 0.0;
-        /// RMSEfinal: sqrt(final_cost / num_residuals)
-        double RMSEfinal = 0.0;
-        /// time spent to solve the BA (s)
-        double time = 0.0;
-        /// number of states per parameter
-        std::map<EParameter, std::map<EEstimatorParameterState, std::size_t>> parametersStates;
-        /// The distribution of the cameras for each graph distance <distance, numOfCam>
-        std::map<int, std::size_t> nbCamerasPerDistance;
-    };
-
-    /**
      * @brief Bundle adjustment constructor
      * @param[in] options The user Ceres options
      * @see BundleAdjustmentCeres::CeresOptions
@@ -139,12 +89,6 @@ class BundleAdjustmentCeres : public BundleAdjustment, ceres::EvaluationCallback
     bool adjust(sfmData::SfMData& sfmData, ERefineOptions refineOptions = REFINE_ALL);
 
     virtual void PrepareForEvaluation(bool evaluate_jacobians, bool new_evaluation_point);
-
-    /**
-     * @brief Get bundle adjustment statistics structure
-     * @return statistics structure const ptr
-     */
-    inline const Statistics& getStatistics() const { return _statistics; }
 
     /**
      * @brief Custom interface to log the progress of the solver optimization
@@ -274,9 +218,6 @@ class BundleAdjustmentCeres : public BundleAdjustment, ceres::EvaluationCallback
 
     /// user FeatureConstraint options to use
     EFeatureConstraint _featureConstraint;
-
-    /// last adjustment iteration statistics
-    Statistics _statistics;
 
     // data wrappers for refinement
 

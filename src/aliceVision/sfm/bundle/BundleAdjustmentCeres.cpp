@@ -28,11 +28,7 @@
 
 #include <boost/format.hpp>
 
-#include <filesystem>
-#include <fstream>
 #include <memory>
-
-namespace fs = std::filesystem;
 
 namespace aliceVision {
 namespace sfm {
@@ -80,122 +76,6 @@ void BundleAdjustmentCeres::CeresOptions::setSparseBA()
         linearSolverType = ceres::DENSE_SCHUR;
         ALICEVISION_LOG_WARNING("BundleAdjustment[Ceres]: no sparse BA available, fallback to dense BA.");
     }
-}
-
-bool BundleAdjustmentCeres::Statistics::exportToFile(const std::string& folder, const std::string& filename) const
-{
-    std::ofstream os;
-    os.open((fs::path(folder) / filename).string(), std::ios::app);
-
-    if (!os.is_open())
-    {
-        ALICEVISION_LOG_DEBUG("Unable to open the Bundle adjustment statistics file: '" << filename << "'.");
-        return false;
-    }
-
-    os.seekp(0, std::ios::end);  // put the cursor at the end
-
-    if (os.tellp() == std::streampos(0))  // 'tellp' return the cursor's position
-    {
-        // if the file doesn't exist: add a header.
-        os << "Time/BA(s);RefinedPose;ConstPose;IgnoredPose;"
-              "RefinedPts;ConstPts;IgnoredPts;"
-              "RefinedK;ConstK;IgnoredK;"
-              "ResidualBlocks;SuccessIteration;BadIteration;"
-              "InitRMSE;FinalRMSE;"
-              "d=-1;d=0;d=1;d=2;d=3;d=4;"
-              "d=5;d=6;d=7;d=8;d=9;d=10+;\n";
-    }
-
-    std::map<EParameter, std::map<EEstimatorParameterState, std::size_t>> states = parametersStates;
-    std::size_t posesWithDistUpperThanTen = 0;
-
-    for (const auto& it : nbCamerasPerDistance)
-        if (it.first >= 10)
-            posesWithDistUpperThanTen += it.second;
-
-    os << time << ";" << states[EParameter::POSE][EEstimatorParameterState::REFINED] << ";"
-       << states[EParameter::POSE][EEstimatorParameterState::CONSTANT] << ";"
-       << states[EParameter::POSE][EEstimatorParameterState::IGNORED] << ";"
-       << states[EParameter::LANDMARK][EEstimatorParameterState::REFINED] << ";"
-       << states[EParameter::LANDMARK][EEstimatorParameterState::CONSTANT] << ";"
-       << states[EParameter::LANDMARK][EEstimatorParameterState::IGNORED] << ";"
-       << states[EParameter::INTRINSIC][EEstimatorParameterState::REFINED] << ";"
-       << states[EParameter::INTRINSIC][EEstimatorParameterState::CONSTANT] << ";"
-       << states[EParameter::INTRINSIC][EEstimatorParameterState::IGNORED] << ";"
-       << nbResidualBlocks << ";" << nbSuccessfullIterations << ";"
-       << nbUnsuccessfullIterations << ";" << RMSEinitial << ";" << RMSEfinal << ";";
-
-    for (int i = -1; i < 10; ++i)
-    {
-        auto cdIt = nbCamerasPerDistance.find(i);
-        if (cdIt != nbCamerasPerDistance.end())
-            os << cdIt->second << ";";
-        else
-            os << "0;";
-    }
-
-    os << posesWithDistUpperThanTen << ";\n";
-
-    os.close();
-    return true;
-}
-
-void BundleAdjustmentCeres::Statistics::show() const
-{
-    std::map<EParameter, std::map<EEstimatorParameterState, std::size_t>> states = parametersStates;
-    std::stringstream ss;
-
-    if (!nbCamerasPerDistance.empty())
-    {
-        std::size_t nbCamNotConnected = 0;
-        std::size_t nbCamDistEqZero = 0;
-        std::size_t nbCamDistEqOne = 0;
-        std::size_t nbCamDistUpperOne = 0;
-
-        for (const auto& camdistIt : nbCamerasPerDistance)
-        {
-            if (camdistIt.first < 0)
-                nbCamNotConnected += camdistIt.second;
-            else if (camdistIt.first == 0)
-                nbCamDistEqZero += camdistIt.second;
-            else if (camdistIt.first == 1)
-                nbCamDistEqOne += camdistIt.second;
-            else if (camdistIt.first > 1)
-                nbCamDistUpperOne += camdistIt.second;
-        }
-
-        ss << "\t- local strategy enabled: yes\n"
-           << "\t- graph-distances distribution:\n"
-           << "\t    - not connected: " << nbCamNotConnected << " cameras\n"
-           << "\t    - D = 0: " << nbCamDistEqZero << " cameras\n"
-           << "\t    - D = 1: " << nbCamDistEqOne << " cameras\n"
-           << "\t    - D > 1: " << nbCamDistUpperOne << " cameras\n";
-    }
-    else
-    {
-        ss << "\t- local strategy enabled: no\n";
-    }
-
-    ALICEVISION_LOG_INFO("Bundle Adjustment Statistics:\n"
-                         << ss.str() << "\t- adjustment duration: " << time << " s\n"
-                         << "\t- poses:\n"
-                         << "\t    - # refined:  " << states[EParameter::POSE][EEstimatorParameterState::REFINED] << "\n"
-                         << "\t    - # constant: " << states[EParameter::POSE][EEstimatorParameterState::CONSTANT] << "\n"
-                         << "\t    - # ignored:  " << states[EParameter::POSE][EEstimatorParameterState::IGNORED] << "\n"
-                         << "\t- landmarks:\n"
-                         << "\t    - # refined:  " << states[EParameter::LANDMARK][EEstimatorParameterState::REFINED] << "\n"
-                         << "\t    - # constant: " << states[EParameter::LANDMARK][EEstimatorParameterState::CONSTANT] << "\n"
-                         << "\t    - # ignored:  " << states[EParameter::LANDMARK][EEstimatorParameterState::IGNORED] << "\n"
-                         << "\t- intrinsics:\n"
-                         << "\t    - # refined:  " << states[EParameter::INTRINSIC][EEstimatorParameterState::REFINED] << "\n"
-                         << "\t    - # constant: " << states[EParameter::INTRINSIC][EEstimatorParameterState::CONSTANT] << "\n"
-                         << "\t    - # ignored:  " << states[EParameter::INTRINSIC][EEstimatorParameterState::IGNORED] << "\n"
-                         << "\t- # residual blocks: " << nbResidualBlocks << "\n"
-                         << "\t- # successful iterations: " << nbSuccessfullIterations << "\n"
-                         << "\t- # unsuccessful iterations: " << nbUnsuccessfullIterations << "\n"
-                         << "\t- initial RMSE: " << RMSEinitial << "\n"
-                         << "\t- final   RMSE: " << RMSEfinal);
 }
 
 void BundleAdjustmentCeres::setSolverOptions(ceres::Solver::Options& solverOptions) const
@@ -256,15 +136,12 @@ void BundleAdjustmentCeres::addExtrinsicsToProblem(const sfmData::SfMData& sfmDa
         if (cameraPose.isLocked() || isConstant || (lockCenter && lockRotation))
         {
             // set the whole parameter block as constant.
-            _statistics.addState(EParameter::POSE, EEstimatorParameterState::CONSTANT);
             problem.SetParameterBlockConstant(poseBlockPtr);
             return;
         }
 
         // pose update expressed in the camera frame (rotation and center may be locked)
         problem.SetManifold(poseBlockPtr, new PoseCameraFrameManifold(lockRotation, lockCenter));
-
-        _statistics.addState(EParameter::POSE, EEstimatorParameterState::REFINED);
     };
 
     // setup poses data
@@ -273,7 +150,6 @@ void BundleAdjustmentCeres::addExtrinsicsToProblem(const sfmData::SfMData& sfmDa
         // skip camera pose set as Ignored in the Local strategy
         if (pose.getState() == EEstimatorParameterState::IGNORED)
         {
-            _statistics.addState(EParameter::POSE, EEstimatorParameterState::IGNORED);
             continue;
         }
 
@@ -353,7 +229,6 @@ void BundleAdjustmentCeres::addIntrinsicsToProblem(const sfmData::SfMData& sfmDa
         // do not refine an intrinsic does not used by any reconstructed view
         if (usageCount <= 0 || intrinsicPtr->getState() == EEstimatorParameterState::IGNORED)
         {
-            _statistics.addState(EParameter::INTRINSIC, EEstimatorParameterState::IGNORED);
             continue;
         }
 
@@ -380,7 +255,6 @@ void BundleAdjustmentCeres::addIntrinsicsToProblem(const sfmData::SfMData& sfmDa
         if (intrinsicPtr->isLocked() || !refineIntrinsics || intrinsicPtr->getState() == EEstimatorParameterState::CONSTANT)
         {
             // set the whole parameter block as constant.
-            _statistics.addState(EParameter::INTRINSIC, EEstimatorParameterState::CONSTANT);
             problem.SetParameterBlockConstant(intrinsicBlockPtr);
         }
         else
@@ -493,8 +367,6 @@ void BundleAdjustmentCeres::addIntrinsicsToProblem(const sfmData::SfMData& sfmDa
                 }
             }
         }
-
-        _statistics.addState(EParameter::INTRINSIC, EEstimatorParameterState::REFINED);
     }
 }
 
@@ -549,7 +421,6 @@ void BundleAdjustmentCeres::addLandmarksToProblem(const sfmData::SfMData& sfmDat
         // have been set as Ignored by the Local BA strategy
         if (landmark.getState() == EEstimatorParameterState::IGNORED)
         {
-            _statistics.addState(EParameter::LANDMARK, EEstimatorParameterState::IGNORED);
             continue;
         }
 
@@ -711,12 +582,7 @@ void BundleAdjustmentCeres::addLandmarksToProblem(const sfmData::SfMData& sfmDat
             if (!refineStructure || landmark.getState() == EEstimatorParameterState::CONSTANT || landmark.isLocked())
             {
                 // set the whole landmark parameter block as constant.
-                _statistics.addState(EParameter::LANDMARK, EEstimatorParameterState::CONSTANT);
                 problem.SetParameterBlockConstant(landmarkBlockPtr);
-            }
-            else
-            {
-                _statistics.addState(EParameter::LANDMARK, EEstimatorParameterState::REFINED);
             }
         }
     }
@@ -1095,8 +961,6 @@ void BundleAdjustmentCeres::createProblem(const sfmData::SfMData& sfmData, ERefi
 
 void BundleAdjustmentCeres::resetProblem()
 {
-    _statistics = Statistics();
-
     _allParametersBlocks.clear();
     _posesBlocks.clear();
     _intrinsicsBlocks.clear();
@@ -1406,14 +1270,6 @@ bool BundleAdjustmentCeres::adjust(sfmData::SfMData& sfmData, ERefineOptions ref
 
     // Info from surveys
     surveyInfos(sfmData);
-
-    // store some statistics from the summary
-    _statistics.time = summary.total_time_in_seconds;
-    _statistics.nbSuccessfullIterations = summary.num_successful_steps;
-    _statistics.nbUnsuccessfullIterations = summary.num_unsuccessful_steps;
-    _statistics.nbResidualBlocks = summary.num_residuals;
-    _statistics.RMSEinitial = std::sqrt(summary.initial_cost / summary.num_residuals);
-    _statistics.RMSEfinal = std::sqrt(summary.final_cost / summary.num_residuals);
 
     ALICEVISION_LOG_INFO("BundleAdjustmentCeres::adjust end");
 

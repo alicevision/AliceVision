@@ -96,16 +96,6 @@ class BundleAdjustment
     virtual ~BundleAdjustment() = default;
 
     /**
-     * @brief Defines all the types of parameter adjusted during bundle adjustment.
-     */
-    enum class EParameter : std::uint8_t
-    {
-        POSE = 0,       //< The pose
-        INTRINSIC = 1,  //< The intrinsic
-        LANDMARK = 2    //< The landmark
-    };
-
-    /**
      * @brief Defines all the refine options that can be used in a bundle adjustment.
      */
     enum ERefineOptions
