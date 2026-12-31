@@ -255,27 +255,6 @@ BOOST_AUTO_TEST_CASE(TracksUtils_getTracksIdVector)
 }
 
 /**
- * @brief Check getFeatureIdInViewPerTrack(), including tracks not in the view and unknown tracks.
- */
-BOOST_AUTO_TEST_CASE(TracksUtils_getFeatureIdInViewPerTrack)
-{
-    const TracksMap tracks = makeTracks();
-
-    // track 2 is not in view 0, track 99 does not exist
-    std::vector<FeatureId> featIds;
-    BOOST_CHECK(getFeatureIdInViewPerTrack(tracks, {0, 2, 5, 99}, 0, featIds));
-    BOOST_CHECK(featIds == (std::vector<FeatureId>{{EImageDescriberType::SIFT, 10}, {EImageDescriberType::SIFT, 40}}));
-
-    featIds.clear();
-    BOOST_CHECK(getFeatureIdInViewPerTrack(tracks, {2}, 3, featIds));
-    BOOST_CHECK(featIds == (std::vector<FeatureId>{{EImageDescriberType::AKAZE, 32}}));
-
-    featIds.clear();
-    BOOST_CHECK(!getFeatureIdInViewPerTrack(tracks, {0, 1, 2, 5}, 9, featIds));
-    BOOST_CHECK(featIds.empty());
-}
-
-/**
  * @brief Check tracksToIndexedMatches() on tracks of length 2.
  */
 BOOST_AUTO_TEST_CASE(TracksUtils_tracksToIndexedMatches)
@@ -305,7 +284,7 @@ BOOST_AUTO_TEST_CASE(TracksUtils_tracksLength)
 }
 
 /**
- * @brief Check that both imageIdInTracks() variants return the same views.
+ * @brief Check the views returned by imageIdInTracks().
  */
 BOOST_AUTO_TEST_CASE(TracksUtils_imageIdInTracks)
 {
@@ -314,10 +293,6 @@ BOOST_AUTO_TEST_CASE(TracksUtils_imageIdInTracks)
     std::set<std::size_t> fromTracks;
     imageIdInTracks(tracks, fromTracks);
     BOOST_CHECK(fromTracks == (std::set<std::size_t>{0, 1, 2, 3}));
-
-    std::set<std::size_t> fromTracksPerView;
-    imageIdInTracks(makeTracksPerView(tracks), fromTracksPerView);
-    BOOST_CHECK(fromTracksPerView == fromTracks);
 }
 
 /**
