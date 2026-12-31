@@ -7,12 +7,9 @@
 #pragma once
 
 #include <aliceVision/sfmData/SfMData.hpp>
-#include <aliceVision/numeric/numeric.hpp>
-#include <aliceVision/track/Track.hpp>
-#include <aliceVision/track/tracksUtils.hpp>
-#include <aliceVision/stl/mapUtils.hpp>
-#include <aliceVision/numeric/BoxStats.hpp>
-#include <aliceVision/utils/Histogram.hpp>
+#include <aliceVision/types.hpp>
+
+#include <set>
 
 namespace aliceVision {
 namespace sfm {
@@ -28,73 +25,6 @@ void computeResidualsMeanMedian(const sfmData::SfMData& sfmData,
                             double & mean,
                             double & median,
                             const std::set<IndexT>& specificViews = std::set<IndexT>());
-
-/**
- * @brief Compute landmarks per view
- * @param[in] sfmData: scene containing the views and the landmarks
- * @param[out] outNbLandmarksPerView: vector containing the number of landmarks for each view
- */
-void computeLandmarksPerView(const sfmData::SfMData& sfmData, std::vector<int>& outNbLandmarksPerView);
-
-/**
- * @brief Compute features and matches per view
- * @param[in] sfmData: scene containing the views
- * @param[out] outFeatPerView: vector containing the number of features for each view
- * @param[out] outMatchPerView: vector containing the number of matches for each view
- */
-void computeFeatMatchPerView(const sfmData::SfMData& sfmData, std::vector<size_t>& outFeatPerView, std::vector<size_t>& outMatchPerView);
-
-/**
- * @brief Compute histogram of scale for observations
- * @param[in] sfmData: scene containing the observations
- * @param[out] outStats: stats containing the scales
- * @param[out] scaleHistogram: histogram of the number of points for each scale value
- * @param[in] specificViews: Limit stats to specific views. If empty, no stats computed
- */
-void computeScaleHistogram(const sfmData::SfMData& sfmData,
-                           BoxStats<double>& outStats,
-                           utils::Histogram<double>* scaleHistogram,
-                           const std::set<IndexT>& specificViews = std::set<IndexT>());
-
-/**
- * @brief Compute different stats of residuals per view
- * @param[in] sfmData: scene containing the views and the landmarks
- * @param[in] nbViews: number of views to consider
- * @param[out] nbResidualsPerViewMin: vector containing the minimum residuals values
- * @param[out] nbResidualsPerViewMax: vector containing the max residuals values
- * @param[out] nbResidualsPerViewMean: vector containing the mean residuals values
- * @param[out] nbResidualsPerViewMedian: vector containing the median residuals values
- * @param[out] nbResidualsPerViewFirstQuartile: vector containing the first quartile residuals values
- * @param[out] nbResidualsPerViewThirdQuartile: vector containing the third quartile residuals values
- */
-void computeResidualsPerView(const sfmData::SfMData& sfmData,
-                             int& nbViews,
-                             std::vector<double>& nbResidualsPerViewMin,
-                             std::vector<double>& nbResidualsPerViewMax,
-                             std::vector<double>& nbResidualsPerViewMean,
-                             std::vector<double>& nbResidualsPerViewMedian,
-                             std::vector<double>& nbResidualsPerViewFirstQuartile,
-                             std::vector<double>& nbResidualsPerViewThirdQuartile);
-
-/**
- * @brief Compute different stats of observations lengths per view
- * @param[in] sfmData: scene containing the views and the observations
- * @param[in] nbViews: number of views to consider
- * @param[out] nbObservationsLengthsPerViewMin : vector containing the minimum observations lengths
- * @param[out] nbObservationsLengthsPerViewMax: vector containing the maximum observations lengths
- * @param[out] nbObservationsLengthsPerViewMean: vector containing the mean observations lengths
- * @param[out] nbObservationsLengthsPerViewMedian: vector containing the median observations lengths
- * @param[out] nbResidualsPerViewFirstQuartile: vector containing the first quartile observations lengths
- * @param[out] nbResidualsPerViewThirdQuartile: vector containing the third quartile observations lengths
- */
-void computeObservationsLengthsPerView(const sfmData::SfMData& sfmData,
-                                       int& nbViews,
-                                       std::vector<double>& nbObservationsLengthsPerViewMin,
-                                       std::vector<double>& nbObservationsLengthsPerViewMax,
-                                       std::vector<double>& nbObservationsLengthsPerViewMean,
-                                       std::vector<double>& nbObservationsLengthsPerViewMedian,
-                                       std::vector<double>& nbResidualsPerViewFirstQuartile,
-                                       std::vector<double>& nbResidualsPerViewThirdQuartile);
 
 }  // namespace sfm
 }  // namespace aliceVision
