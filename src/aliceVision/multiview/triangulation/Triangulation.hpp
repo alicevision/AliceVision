@@ -10,10 +10,8 @@
 
 #include <aliceVision/numeric/numeric.hpp>
 #include <aliceVision/robustEstimation/ISolver.hpp>
-#include <aliceVision/numeric/algebra.hpp>
 
 #include <vector>
-#include <random>
 
 namespace aliceVision {
 namespace multiview {
