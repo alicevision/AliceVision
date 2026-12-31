@@ -155,13 +155,6 @@ inline bool isSimilar(float a, float b)
 }
 
 /**
- * @brief Create a minimal skew matrix from a 2d vector.
- * @param[in] x A 2d vector whose 3rd coordinate is supposed to be 1.
- * @return The minimal ske matrix: [0, -1, x(1); 1, 0, -x(0);]
- */
-Mat23 SkewMatMinimal(const Vec2& x);
-
-/**
  * @brief Create a cross product matrix from a 3d vector.
  * @param x A 3d vector.
  * @return the cross matrix representation of the input vector.
