@@ -52,7 +52,7 @@ int aliceVision_main(int argc, char** argv)
          "Are the landmarks exported ?.");
     // clang-format on
 
-    CmdLine cmdline("AliceVision exportAnimatedCamera");
+    CmdLine cmdline("AliceVision exportAlembic");
     cmdline.add(requiredParams);
     cmdline.add(optionalParams);
     if (!cmdline.execute(argc, argv))
