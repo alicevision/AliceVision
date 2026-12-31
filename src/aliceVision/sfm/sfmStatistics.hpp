@@ -20,18 +20,6 @@ namespace sfm {
 /**
  * @brief Compute histogram of residual values between landmarks and features in all the views specified
  * @param[in] sfmData : scene containing the features and the landmarks
- * @param[out] out_stats : stats containing the residuals values
- * @param[out] out_histogram : histogram of the number of points for each residual value (0-4 px)
- * @param[in] specificViews: Limit stats to specific views. If empty, compute stats for all views.
- */
-void computeResidualsHistogram(const sfmData::SfMData& sfmData,
-                               BoxStats<double>& out_stats,
-                               utils::Histogram<double>* out_histogram,
-                               const std::set<IndexT>& specificViews = std::set<IndexT>());
-
-/**
- * @brief Compute histogram of residual values between landmarks and features in all the views specified
- * @param[in] sfmData : scene containing the features and the landmarks
  * @param[in] specificViews: Limit stats to specific views. If empty, compute stats for all views.
  * @param[out] mean : mean of residuals
  * @param[out] median : median of residuals
@@ -40,29 +28,6 @@ void computeResidualsMeanMedian(const sfmData::SfMData& sfmData,
                             double & mean,
                             double & median,
                             const std::set<IndexT>& specificViews = std::set<IndexT>());
-
-/**
- * @brief Compute histogram of observations lengths
- * @param[in] sfmData: containing the observations
- * @param[out] out_stats: stats containing the observations lengths
- * @param[out] observationsLengthHistogram : histogram of the number of points for each observation length
- * @param[in] specificViews: Limit stats to specific views. If empty, compute stats for all views
- */
-void computeObservationsLengthsHistogram(const sfmData::SfMData& sfmData,
-                                         BoxStats<double>& out_stats,
-                                         int& overallNbObservations,
-                                         utils::Histogram<double>* observationsLengthHistogram,
-                                         const std::set<IndexT>& specificViews = std::set<IndexT>());
-
-/**
- * @brief Compute histogram of the number of landmarks per view
- * @param[in] sfmData: scene containing the views and the landmarks
- * @param[out] out_stats: stats containing the landmarks
- * @param[out] landmarksPerViewHistogram: histogram of the number of landmarks for each view
- */
-void computeLandmarksPerViewHistogram(const sfmData::SfMData& sfmData,
-                                      BoxStats<double>& out_stats,
-                                      utils::Histogram<double>* landmarksPerViewHistogram);
 
 /**
  * @brief Compute landmarks per view
