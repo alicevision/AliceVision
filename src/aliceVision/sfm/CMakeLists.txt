@@ -70,7 +70,6 @@ set(sfm_files_sources
     pipeline/global/GlobalSfMTranslationAveragingSolver.cpp
     pipeline/global/ReconstructionEngine_globalSfM.cpp
     pipeline/localization/SfMLocalizer.cpp
-    pipeline/ReconstructionEngine.cpp
     pipeline/RigSequence.cpp
     pipeline/RelativePoseInfo.cpp
     pipeline/structureFromKnownPoses/StructureEstimationFromKnownPoses.cpp
