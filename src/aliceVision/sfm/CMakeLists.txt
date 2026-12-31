@@ -53,7 +53,6 @@ set(sfm_files_headers
     utils/preprocess.hpp
     utils/sfmTransfer.hpp
     utils/syntheticScene.hpp
-    LocalBundleAdjustmentGraph.hpp
     Frustum.hpp
     FrustumFilter.hpp
     HalfPlane.hpp
@@ -101,7 +100,6 @@ set(sfm_files_sources
     utils/preprocess.cpp
     utils/sfmTransfer.cpp
     utils/syntheticScene.cpp
-    LocalBundleAdjustmentGraph.cpp
     FrustumFilter.cpp
     generateReport.cpp
     sfmFilters.cpp
@@ -119,7 +117,6 @@ alicevision_add_library(aliceVision_sfm_bundle
         aliceVision_sfmData
         Boost::boost
         ${CERES_LIBRARIES}
-        LEMON::lemon
 )
 
 alicevision_add_library(aliceVision_sfm
@@ -141,6 +138,7 @@ alicevision_add_library(aliceVision_sfm
         aliceVision_sfm_bundle
         aliceVision_dataio
         Boost::boost
+        LEMON::lemon
     PRIVATE_LINKS
         nanoflann::nanoflann
 )
