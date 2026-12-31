@@ -66,6 +66,11 @@ class Pinhole : public IntrinsicScaleOffsetDisto
 
     Vec2 transformProject(const Eigen::Matrix4d& pose, const Vec4& pt, bool applyDistortion = true) const override;
 
+    void transformProjectPoints(const Eigen::Matrix4d& pose,
+                                const Eigen::MatrixX3d& points,
+                                Eigen::MatrixX2d& projections,
+                                bool applyDistortion = true) const override;
+
     Vec2 project(const Vec4& pt, bool applyDistortion = true) const override;
 
     Vec2 transformProjectDistortionOnly(const Eigen::Matrix4d& pose, const Vec4& pt) const override;

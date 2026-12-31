@@ -302,6 +302,15 @@ BOOST_AUTO_TEST_CASE(BestNFALowerBound_IsLowerBound)
                 e = std::pow(10.0, std::uniform_real_distribution<double>(-2.0, 12.0)(gen));
         }
 
+        // extremely small errors, down to subnormal numbers
+        if (trial % 50 == 0)
+        {
+            for (double& e : errors)
+            {
+                e *= 1e-305;
+            }
+        }
+
         const double loge0 = log10(3.0 * (nData - sizeSample));
         std::vector<float> logc_n, logc_k;
         makelogcombi(sizeSample, nData, logc_k, logc_n);
