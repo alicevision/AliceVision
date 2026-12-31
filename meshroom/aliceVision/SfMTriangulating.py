@@ -11,7 +11,7 @@ class SfMTriangulating(desc.AVCommandLineNode):
     category = "Sparse Reconstruction/Structure from Motion"
     documentation = """
 This node performs keypoint triangulation on its input data.
-Contrary to the StructureFromMotion node, this node does not infer the camera poses, therefore they must be given in the SfMData input.
+Contrary to the SfMExpanding node, this node does not infer the camera poses, therefore they must be given in the SfMData input.
 """
 
     inputs = [
