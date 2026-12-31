@@ -218,12 +218,6 @@ class SfMData
     std::vector<IndexT> getCommonViews(const SfMData& other) const;
 
     /**
-     * @brief List the intrinsic indexes that have valid camera intrinsic and pose.
-     * @return intrinsic indexes list
-     */
-    std::set<IndexT> getReconstructedIntrinsics() const;
-
-    /**
      * @brief Return a pointer to an intrinsic if available or nullptr otherwise.
      * @param[in] intrinsicId the ID of the intrinsic to get
      */
@@ -544,40 +538,12 @@ class SfMData
      */
     CameraPose & getAbsolutePose(IndexT poseId) { return *_poses.at(poseId); }
 
-    /**
-     * @brief Get the rig of the given view
-     * @param[in] view The given view
-     * @return rig of the given view
-     */
-    const Rig& getRig(const View& view) const
-    {
-        assert(view.isPartOfRig());
-        return _rigs.at(view.getRigId());
-    }
-
     std::set<feature::EImageDescriberType> getLandmarkDescTypes() const
     {
         std::set<feature::EImageDescriberType> output;
         for (auto s : getLandmarks())
         {
             output.insert(s.second.getDescType());
-        }
-        return output;
-    }
-
-    std::map<feature::EImageDescriberType, int> getLandmarkDescTypesUsages() const
-    {
-        std::map<feature::EImageDescriberType, int> output;
-        for (auto s : getLandmarks())
-        {
-            if (output.find(s.second.getDescType()) == output.end())
-            {
-                output[s.second.getDescType()] = 1;
-            }
-            else
-            {
-                ++output[s.second.getDescType()];
-            }
         }
         return output;
     }
@@ -710,17 +676,6 @@ class SfMData
         else if (!noThrow)
         {
             throw std::out_of_range(std::string("Can't erase unfind pose ") + std::to_string(poseId));
-        }
-    }
-
-    /**
-     * @brief Reset rigs sub-poses parameters
-     */
-    void resetRigs()
-    {
-        for (auto rigIt : _rigs)
-        {
-            rigIt.second.reset();
         }
     }
 

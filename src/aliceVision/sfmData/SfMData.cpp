@@ -295,20 +295,6 @@ std::vector<IndexT> SfMData::getCommonViews(const SfMData& other) const
     return commonIds;
 }
 
-std::set<IndexT> SfMData::getReconstructedIntrinsics() const
-{
-    std::set<IndexT> valid_idx;
-    for (Views::const_iterator it = _views.begin(); it != _views.end(); ++it)
-    {
-        const View* v = it->second.get();
-        if (isPoseAndIntrinsicDefined(v))
-        {
-            valid_idx.insert(v->getIntrinsicId());
-        }
-    }
-    return valid_idx;
-}
-
 void SfMData::setPose(const View& view, const CameraPose& absolutePose)
 {
 

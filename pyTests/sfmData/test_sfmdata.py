@@ -25,7 +25,6 @@ from ..constants import IMAGE_PATH, VIEW_ID, INTRINSIC_ID, POSE_ID, IMAGE_WIDTH,
 # - vector<string> getFeaturesFolders() => DONE
 # - vector<string> getMatchesFolders() => DONE
 # - set<IndexT> getValidViews()
-# - set<IndexT> getReconstructedIntrinsics()
 # - IntrinsicBase* getIntrinsicPtr(IndexT intrinsicId)
 # - shared_ptr<IntrinsicBase> getIntrinsicSharedPtr(IndexT intrinsicId)
 # - shared_ptr<IntrinsicBase> getIntrinsicSharedPtr(View& v)
@@ -38,9 +37,7 @@ from ..constants import IMAGE_PATH, VIEW_ID, INTRINSIC_ID, POSE_ID, IMAGE_WIDTH,
 # - shared_ptr<View> getViewSharedPtr(IndexT viewId) => DONE
 # - CameraPose getPose(View& view)
 # - CameraPose& getAbsolutePose(IndexT poseId)
-# - Rig& getRig(View& view)
 # - set<EImageDescriberType> getLandmarkDescTypes() !!! EImageDescriberType not correctly binded !!!
-# - map<EImageDescriberType, int> getLandmarkDescTypesUsages() !!! EImageDescriberType not correctly binded !!!
 # - ExposureSetting getMedianCameraExposureSetting()
 # - [inline] void addFeaturesFolder(string& folder) => DONE
 # - void addFeaturesFolders(vector<string>& folders) => DONE
@@ -52,7 +49,6 @@ from ..constants import IMAGE_PATH, VIEW_ID, INTRINSIC_ID, POSE_ID, IMAGE_WIDTH,
 # - void setPose(View& view, CameraPose& pose)
 # - void setAbsolutePose(IndexT poseId, CameraPose& pose)
 # - void erasePose(IndexT poseId, bool noThrow = false)
-# - void resetRigs()
 # - void addAncestor(IndexT ancestorId, shared_ptr<ImageInfo> image)
 # - void combine(SfMData& sfmData) => DONE
 # - void clear() => DONE
