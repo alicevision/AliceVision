@@ -79,6 +79,8 @@ if (ALICEVISION_BUILD_SFM)
               aliceVision_cmdline
               aliceVision_sfmData
               aliceVision_sfmDataIO
+              aliceVision_cameraInitPipeline
+              aliceVision_image
               ${Boost_LIBRARIES}
     )
 
