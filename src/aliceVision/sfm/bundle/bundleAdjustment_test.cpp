@@ -212,8 +212,8 @@ BOOST_AUTO_TEST_CASE(LOCAL_BUNDLE_ADJUSTMENT_EffectiveMinimization_Pinhole_Camer
       !(sfmData.getPose(*sfmData.getViews().at(1).get()) == sfmData_notRefined.getPose(*sfmData_notRefined.getViews().at(1).get())));  // v1 refined
     BOOST_CHECK(sfmData.getPose(*sfmData.getViews().at(2).get()) ==
                 sfmData_notRefined.getPose(*sfmData_notRefined.getViews().at(2).get()));  // v2 constant
-    BOOST_CHECK(sfmData.getPose(*sfmData.getViews().at(2).get()) ==
-                sfmData_notRefined.getPose(*sfmData_notRefined.getViews().at(2).get()));  // v2 ignored
+    BOOST_CHECK(sfmData.getPose(*sfmData.getViews().at(3).get()) ==
+                sfmData_notRefined.getPose(*sfmData_notRefined.getViews().at(3).get()));  // v3 ignored
 
     // Check 3D points
     BOOST_CHECK(sfmData.getLandmarks()[0].getX() != sfmData_notRefined.getLandmarks()[0].getX());      // p0 refined
