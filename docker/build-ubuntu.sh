@@ -6,6 +6,6 @@ set -euo pipefail
 
 export OS=ubuntu
 export OS_VERSION="${UBUNTU_VERSION:-22.04}"
-export AV_DEPS_VERSION="${AV_DEPS_VERSION:-2026.12.21}"
+export AV_DEPS_VERSION="${AV_DEPS_VERSION:-2026.12.30}"
 
 exec docker/build-image.sh
