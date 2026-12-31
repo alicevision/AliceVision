@@ -7,7 +7,6 @@
 
 #include "SfMLocalizer.hpp"
 
-#include <aliceVision/sfm/bundle/BundleAdjustmentCeres.hpp>
 #include <aliceVision/robustEstimation/ACRansac.hpp>
 #include <aliceVision/robustEstimation/LORansac.hpp>
 #include <aliceVision/robustEstimation/ScoreEvaluator.hpp>
@@ -178,58 +177,6 @@ bool SfMLocalizer::localize(const Pair& imageSize,
                           << resectionData.vec_inliers.size());
 
     return resection;
-}
-
-bool SfMLocalizer::refinePose(camera::IntrinsicBase* intrinsics,
-                              geometry::Pose3& pose,
-                              const ImageLocalizerMatchData& matchingData,
-                              bool refinePose,
-                              bool refineIntrinsic)
-{
-    // Setup a tiny SfM scene with the corresponding 2D-3D data
-    sfmData::SfMData tinyScene;
-
-    // view
-    std::shared_ptr<sfmData::View> view = std::make_shared<sfmData::View>("", 0, 0, 0);
-    tinyScene.getViews().insert(std::make_pair(0, view));
-
-    // pose
-    tinyScene.setPose(*view, sfmData::CameraPose(pose));
-
-    // intrinsic (the shared_ptr does not take the ownership, will not release the input pointer)
-    std::shared_ptr<camera::IntrinsicBase> localIntrinsics(intrinsics->clone());
-    tinyScene.getIntrinsics().emplace(0, localIntrinsics);
-
-    const double unknownScale = 0.0;
-    // structure data (2D-3D correspondences)
-    for (std::size_t i = 0; i < matchingData.vec_inliers.size(); ++i)
-    {
-        const std::size_t idx = matchingData.vec_inliers[i];
-        sfmData::Landmark landmark;
-        landmark.setX(matchingData.pt3D.col(idx));
-        landmark.getObservations()[0] = sfmData::Observation(matchingData.pt2D.col(idx), UndefinedIndexT, unknownScale);  // TODO-SCALE
-        tinyScene.getLandmarks()[i] = std::move(landmark);
-    }
-
-    BundleAdjustmentCeres BA;
-    BundleAdjustment::ERefineOptions refineOptions = BundleAdjustment::REFINE_NONE;
-
-    if (refinePose)
-        refineOptions |= BundleAdjustment::REFINE_ROTATION | BundleAdjustment::REFINE_CENTER;
-    if (refineIntrinsic)
-        refineOptions |= BundleAdjustment::REFINE_INTRINSICS_ALL;
-
-    const bool success = BA.adjust(tinyScene, refineOptions);
-
-    if (!success)
-        return false;
-
-    pose = tinyScene.getPose(*view).getTransform();
-
-    if (refineIntrinsic)
-        intrinsics->assign(*localIntrinsics);
-
-    return true;
 }
 
 }  // namespace sfm
