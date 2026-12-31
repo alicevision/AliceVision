@@ -265,7 +265,7 @@ It works backwards: for each pixel of the *output* image it computes where that 
 the *input* image, then samples the input there (bilinear). So undistorting an image uses the
 *add* direction, which avoids holes in the output. There are two overloads:
 
-- **One intrinsic** (used by `aliceVision_prepareDenseScene`): input pixel = `getDistortedPixel(output pixel)`,
+- **One intrinsic** (used by `aliceVision_exportDistortion`): input pixel = `getDistortedPixel(output pixel)`,
   i.e. `cam2ima(addDistortion(ima2cam(·)))` on the same camera. With `correctPrincipalPoint`, a
   `Pinhole` output is also re-centered so its principal point is the image center.
 - **Source and output intrinsics**, plus an optional output `Undistortion`:

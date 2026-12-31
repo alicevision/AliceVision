@@ -60,15 +60,6 @@ inline std::istream& operator>>(std::istream& in, EViewIdMethod& s)
  */
 void bootstrapView(sfmData::View& view, EViewIdMethod viewIdMethod = EViewIdMethod::METADATA, const std::string& viewIdRegex = "");
 
-/**
- * @brief Allows you to retrieve the files paths corresponding to a view by searching through a list of folders.
- *        Filename must be the same or equal to the viewId.
- * @param[in] the view
- * @param[in] the folder list
- * @return the list of paths to the corresponding view if found in the folders, otherwise returns an empty list.
- */
-std::vector<std::string> viewPathsFromFolders(const sfmData::View& view, const std::vector<std::string>& folders);
-
 /*
  * @brief Allows to detect if an image filename (stripped of its extension) contains a number.
  *        This function can be used to detect if an image is part of an image sequence from the analysis of its filename.

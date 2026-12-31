@@ -360,19 +360,6 @@ if (ALICEVISION_BUILD_SFM)
     )
 
 
-    # Prepare dense scene for MVS
-    alicevision_add_software(aliceVision_prepareDenseScene
-        SOURCE main_prepareDenseScene.cpp
-        FOLDER ${FOLDER_SOFTWARE_PIPELINE}
-        LINKS aliceVision_system
-              aliceVision_cmdline
-              aliceVision_image
-              aliceVision_sfmData
-              aliceVision_sfmDataIO
-              Boost::program_options
-              Boost::boost
-    )
-
 endif() # if(ALICEVISION_BUILD_SFM)
 
 if (ALICEVISION_BUILD_PANORAMA)
