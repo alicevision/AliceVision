@@ -444,10 +444,17 @@ int aliceVision_main(int argc, char** argv)
 
         case EGeometricFilterType::FUNDAMENTAL_MATRIX:
         {
+            // Putative matches from known poses were only searched within knownPosesGeometricErrorMax of the epipolar lines
+            // predicted by the poses: the a contrario test of these pairs uses this band as its background model.
             matchingImageCollection::robustModelEstimation(geometricMatches,
                                                            sfmData,
                                                            regionPerView,
-                                                           GeometricFilterMatrix_F_AC(geometricErrorMax, maxIteration, geometricEstimator),
+                                                           GeometricFilterMatrix_F_AC(geometricErrorMax,
+                                                                                      maxIteration,
+                                                                                      geometricEstimator,
+                                                                                      false,
+                                                                                      knownPosesGeometricErrorMax,
+                                                                                      &pairsPoseKnown),
                                                            mapPutativesMatches,
                                                            randomNumberGenerator,
                                                            guidedMatching);
@@ -459,7 +466,12 @@ int aliceVision_main(int argc, char** argv)
             matchingImageCollection::robustModelEstimation(geometricMatches,
                                                            sfmData,
                                                            regionPerView,
-                                                           GeometricFilterMatrix_F_AC(geometricErrorMax, maxIteration, geometricEstimator, true),
+                                                           GeometricFilterMatrix_F_AC(geometricErrorMax,
+                                                                                      maxIteration,
+                                                                                      geometricEstimator,
+                                                                                      true,
+                                                                                      knownPosesGeometricErrorMax,
+                                                                                      &pairsPoseKnown),
                                                            mapPutativesMatches,
                                                            randomNumberGenerator,
                                                            guidedMatching);

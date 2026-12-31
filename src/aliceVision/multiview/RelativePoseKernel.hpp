@@ -12,6 +12,11 @@
 #include <aliceVision/robustEstimation/conditioning.hpp>
 #include <aliceVision/robustEstimation/ISolver.hpp>
 #include <aliceVision/robustEstimation/PointFittingRansacKernel.hpp>
+#include <aliceVision/system/Logger.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
 
 namespace aliceVision {
 namespace multiview {
@@ -38,7 +43,18 @@ class RelativePoseKernel : public robustEstimation::PointFittingRansacKernel<Sol
   public:
     using PFRansacKernel = robustEstimation::PointFittingRansacKernel<SolverT_, ErrorT_, ModelT_, SolverLsT_>;
 
-    RelativePoseKernel(const Mat& x1, int w1, int h1, const Mat& x2, int w2, int h2, bool pointToLine = true)
+    /**
+     * @param[in] searchBand if the putative matches were only searched within this distance (pixels in image 2)
+     *            of a known epipolar line (guided matching from known poses), infinity otherwise
+     */
+    RelativePoseKernel(const Mat& x1,
+                       int w1,
+                       int h1,
+                       const Mat& x2,
+                       int w2,
+                       int h2,
+                       bool pointToLine = true,
+                       double searchBand = std::numeric_limits<double>::infinity())
       : _x1n(x1.rows(), x1.cols()),
         _x2n(x2.rows(), x2.cols()),
         PFRansacKernel(_x1n, _x2n)  // provide a reference to the internal var members
@@ -63,6 +79,16 @@ class RelativePoseKernel : public robustEstimation::PointFittingRansacKernel<Sol
             const double D = sqrt(w2 * (double)w2 + h2 * (double)h2);  // diameter
             const double A = w2 * (double)h2;                          // area
             _logalpha0 = log10(2.0 * D / A / _N2(0, 0));
+
+            if (std::isfinite(searchBand) && searchBand > 0.0)
+            {
+                // The putative matches were only searched within searchBand of a known epipolar line,
+                // so an unrelated match lies at a distance from that line uniform in [0, searchBand],
+                // not anywhere in the image: P(d <= e) = e / searchBand.
+                // A model close to the known one fits every unrelated match within searchBand,
+                // the a contrario test must not count that as evidence.
+                _logalpha0 = std::max(_logalpha0, log10(1.0 / (searchBand * _N2(0, 0))));
+            }
         }
         else
         {
