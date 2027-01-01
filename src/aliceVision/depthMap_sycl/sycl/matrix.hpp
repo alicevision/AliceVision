@@ -123,7 +123,9 @@ inline float angleBetwV1andV2(const sycl::float3& iV1, const sycl::float3& iV2)
 
     const sycl::float3 V2 = sycl::normalize(iV2);
 
-    return sycl::fabs(sycl::acos(sycl::dot(V1,V2)) / (std::numbers::pi / 180.0f));
+    // rounding can bring the dot product of collinear unit vectors slightly outside of [-1, 1], where acos returns NaN
+    const float x = sycl::clamp(sycl::dot(V1, V2), -1.0f, 1.0f);
+    return sycl::acos(x) / (std::numbers::pi / 180.0f);
 }
 
 inline float angleBetwABandAC(const sycl::float3& A, const sycl::float3& B, const sycl::float3& C)
@@ -131,10 +133,9 @@ inline float angleBetwABandAC(const sycl::float3& A, const sycl::float3& B, cons
     const sycl::float3 V1 = sycl::normalize(B - A);
     const sycl::float3 V2 = sycl::normalize(C - A);
 
-    const double x = double(sycl::dot(V1,V2));
-    double a = sycl::acos(x);
-    a = sycl::isinf(a) ? 0.0 : a;
-    return float(sycl::fabs(a) / (std::numbers::pi / 180.0));
+    // rounding can bring the dot product of collinear unit vectors slightly outside of [-1, 1], where acos returns NaN
+    const double x = double(sycl::clamp(sycl::dot(V1, V2), -1.0f, 1.0f));
+    return float(sycl::acos(x) / (std::numbers::pi / 180.0));
 }
 
 /**
