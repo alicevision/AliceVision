@@ -72,11 +72,16 @@ public:
     }
 
     /**
-     * @brief Get logalpha0, Alpha0 is used to make the error adaptive to the image size
+     * @brief Get the log10 of alpha0, where (alpha0 * error^2) is the probability of a random observation to have
+     * an error (in pixels) lower than error. See errorVectorDimension() for the power of the error.
      * @return logalpha0
      */
     double logalpha0() const
     {
+        // A random observation is accepted when it lies in a disk of radius error around the projected point.
+        // Unlike the relative pose kernels, the errors are in pixels, so both areas are in square pixels:
+        //     P(error) = pi * error^2 / (width * height) = alpha0 * error^2
+        // The errors are measured without distortion, the area of the undistorted image is approximated by (width * height).
         return log10(M_PI / (_camera->w() * _camera->h()));
     }
 

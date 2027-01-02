@@ -413,7 +413,7 @@ def test_equidistant_undistorted_distorted_pixel_round_trip():
 
 
 # =====================================================================
-# imagePlaneToCameraPlaneError / pixelProbability
+# imagePlaneToCameraPlaneError
 # =====================================================================
 
 def test_equidistant_image_plane_to_camera_plane_error():
@@ -423,15 +423,6 @@ def test_equidistant_image_plane_to_camera_plane_error():
     assert intrinsic.imagePlaneToCameraPlaneError(1.0) == pytest.approx(1.0 / 900.0, abs=1e-12)
     assert intrinsic.imagePlaneToCameraPlaneError(2.5) == pytest.approx(2.5 / 900.0, abs=1e-12)
     assert intrinsic.imagePlaneToCameraPlaneError(0.0) == pytest.approx(0.0, abs=1e-12)
-
-
-def test_equidistant_pixel_probability():
-    """ Test pixelProbability: returns 1.0 / w. """
-    intrinsic = av.Equidistant(1000, 800, 900, 0.0, 0.0)
-    assert intrinsic.pixelProbability() == pytest.approx(1.0 / 1000.0, abs=1e-12)
-
-    intrinsic_default = av.Equidistant()
-    assert intrinsic_default.pixelProbability() == pytest.approx(1.0, abs=1e-12)
 
 
 # =====================================================================

@@ -546,6 +546,45 @@ BOOST_AUTO_TEST_CASE(intrinsicState_fieldOfView)
     BOOST_CHECK_CLOSE(equirectangular.getVerticalFov(), M_PI, 1e-9);
 }
 
+BOOST_AUTO_TEST_CASE(intrinsicState_solidAngle)
+{
+    // Pinhole: solid angle of a rectangular pyramid, with landscape, portrait, wide and anamorphic images
+    for (const Pinhole& pinhole : {Pinhole(3840, 2160, 3733.0, 3733.0, 0.0, 0.0),
+                                   Pinhole(2160, 3840, 3733.0, 3733.0, 0.0, 0.0),
+                                   Pinhole(3840, 2160, 1500.0, 1500.0, 0.0, 0.0),
+                                   Pinhole(3840, 2160, 1800.0, 3600.0, 0.0, 0.0)})
+    {
+        const double a = pinhole.w() / (2.0 * pinhole.getScale().x());
+        const double b = pinhole.h() / (2.0 * pinhole.getScale().y());
+        BOOST_CHECK_CLOSE(pinhole.getSolidAngle(), 4.0 * std::atan(a * b / std::sqrt(1.0 + a * a + b * b)), 0.5);
+        BOOST_CHECK_CLOSE(pinhole.getMaximalArc(), 2.0 * std::atan(std::hypot(a, b)), 1e-6);
+    }
+
+    // Equirectangular: the whole sphere
+    const Equirectangular equirectangular(2000, 1000, 2000.0 / (2.0 * M_PI), 1000.0 / M_PI, 0.0, 0.0);
+    BOOST_CHECK_CLOSE(equirectangular.getSolidAngle(), 4.0 * M_PI, 0.5);
+    BOOST_CHECK_CLOSE(equirectangular.getMaximalArc(), 2.0 * M_PI, 1e-6);
+
+    // Equidistant: only the image circle is counted, a spherical cap
+    for (const double fov : {0.5 * M_PI, M_PI, 1.2 * M_PI})
+    {
+        for (const auto& [width, height] : {std::pair<int, int>(3840, 2160), std::pair<int, int>(2160, 3840), std::pair<int, int>(2000, 2000)})
+        {
+            Equidistant equidistant(width, height, 1000.0, 0.0, 0.0);
+            const double focal = 1000.0 * equidistant.getHorizontalFov() / fov;
+            equidistant.setScale(Vec2(focal, focal));
+            BOOST_CHECK_CLOSE(equidistant.getHorizontalFov(), fov, 1e-6);
+            BOOST_CHECK_CLOSE(equidistant.getSolidAngle(), 2.0 * M_PI * (1.0 - std::cos(0.5 * fov)), 3.0);
+            BOOST_CHECK_CLOSE(equidistant.getMaximalArc(), fov, 5.0);
+
+            // The circle is ignored when it is not initialized, as in the feature extraction
+            equidistant.setCircleRadius(1.0);
+            BOOST_CHECK_GT(equidistant.getSolidAngle(), 0.0);
+            BOOST_CHECK_GT(equidistant.getMaximalArc(), 0.0);
+        }
+    }
+}
+
 BOOST_AUTO_TEST_CASE(intrinsicState_imagePlaneToCameraPlaneError)
 {
     BOOST_CHECK_CLOSE(Pinhole(1920, 1080, 1500.0, 1520.0, 0.0, 0.0).imagePlaneToCameraPlaneError(3.0), 3.0 / 1500.0, 1e-9);

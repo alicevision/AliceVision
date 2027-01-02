@@ -168,7 +168,5 @@ double Equirectangular::getHorizontalFov() const { return 2.0 * M_PI; }
 
 double Equirectangular::getVerticalFov() const { return M_PI; }
 
-double Equirectangular::pixelProbability() const { return 1.0 / double(w()); }
-
 }  // namespace camera
 }  // namespace aliceVision

@@ -349,7 +349,7 @@ def test_pinhole_undistorted_distorted_pixel_round_trip():
 
 
 # =====================================================================
-# imagePlaneToCameraPlaneError / pixelProbability
+# imagePlaneToCameraPlaneError
 # =====================================================================
 
 def test_pinhole_image_plane_to_camera_plane_error():
@@ -358,13 +358,6 @@ def test_pinhole_image_plane_to_camera_plane_error():
     assert intrinsic.imagePlaneToCameraPlaneError(1.0) == pytest.approx(1.0 / 900.0, abs=1e-12)
     assert intrinsic.imagePlaneToCameraPlaneError(2.5) == pytest.approx(2.5 / 900.0, abs=1e-12)
     assert intrinsic.imagePlaneToCameraPlaneError(0.0) == pytest.approx(0.0, abs=1e-12)
-
-
-def test_pinhole_pixel_probability():
-    """ Test pixelProbability returns a positive value. """
-    intrinsic = av.Pinhole(1000, 800, 900, 700, 0, 0)
-    prob = intrinsic.pixelProbability()
-    assert prob > 0.0
 
 
 # =====================================================================
