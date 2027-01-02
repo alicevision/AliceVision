@@ -16,8 +16,6 @@
 namespace aliceVision {
 namespace sfm {
 
-void retrieveMarkersId(sfmData::SfMData& sfmData);
-
 /**
  * @brief Basic Reconstruction Engine.
  * Process Function handle the reconstruction.
@@ -60,8 +58,6 @@ class ReconstructionEngine
      * @return true if ok
      */
     inline void colorize() { sfmData::colorizeTracks(_sfmData); }
-
-    void retrieveMarkersId() { aliceVision::sfm::retrieveMarkersId(_sfmData); }
 
     void initRandomSeed(int seed) { _randomNumberGenerator.seed(seed == -1 ? std::random_device()() : seed); }
 

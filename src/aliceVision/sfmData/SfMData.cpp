@@ -295,20 +295,6 @@ std::vector<IndexT> SfMData::getCommonViews(const SfMData& other) const
     return commonIds;
 }
 
-std::set<IndexT> SfMData::getReconstructedIntrinsics() const
-{
-    std::set<IndexT> valid_idx;
-    for (Views::const_iterator it = _views.begin(); it != _views.end(); ++it)
-    {
-        const View* v = it->second.get();
-        if (isPoseAndIntrinsicDefined(v))
-        {
-            valid_idx.insert(v->getIntrinsicId());
-        }
-    }
-    return valid_idx;
-}
-
 void SfMData::setPose(const View& view, const CameraPose& absolutePose)
 {
 
@@ -605,31 +591,6 @@ bool SfMData::isFullyReconstructed() const
     }
 
     return true;
-}
-
-LandmarksPerView getLandmarksPerViews(const SfMData& sfmData)
-{
-    LandmarksPerView landmarksPerView;
-    for (const auto& landIt : sfmData.getLandmarks())
-    {
-        for (const auto& obsIt : landIt.second.getObservations())
-        {
-            IndexT viewId = obsIt.first;
-            LandmarkIdSet& landmarksSet = landmarksPerView[viewId];
-            landmarksSet.push_back(landIt.first);
-        }
-    }
-
-// Sort landmark Ids in each view
-#pragma omp parallel for
-    for (int i = 0; i < landmarksPerView.size(); ++i)
-    {
-        LandmarksPerView::iterator it = landmarksPerView.begin();
-        std::advance(it, i);
-        std::sort(it->second.begin(), it->second.end());
-    }
-
-    return landmarksPerView;
 }
 
 }  // namespace sfmData

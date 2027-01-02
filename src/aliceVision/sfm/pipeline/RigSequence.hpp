@@ -14,7 +14,6 @@ namespace sfm {
 
 struct RigParams
 {
-    bool useRigConstraint = true;
     int minNbCamerasForCalibration = 20;
 };
 

@@ -23,8 +23,6 @@ template<>
 size_t CountElements<Mat3X>(const Mat3X& A);
 template<>
 size_t CountElements<Mat>(const Mat& A);
-template<>
-size_t CountElements<std::vector<Vec2>>(const std::vector<Vec2>& A);
 
 template<typename TMat>
 size_t ElementSize(const TMat& A)
@@ -39,8 +37,6 @@ template<>
 size_t ElementSize<Mat3X>(const Mat3X& A);
 template<>
 size_t ElementSize<Mat>(const Mat& A);
-template<>
-size_t ElementSize<std::vector<Vec2>>(const std::vector<Vec2>& A);
 
 template<typename T>
 struct Element;
@@ -72,15 +68,6 @@ struct Element<Mat>
     static Mat create(size_t elementSize, size_t count) { return Mat(elementSize, count); }
 };
 
-template<>
-struct Element<std::vector<Vec2>>
-{
-    typedef const Vec2& const_type;
-    typedef Vec2& type;
-
-    static std::vector<Vec2> create(size_t elementSize, size_t count) { return std::vector<Vec2>(count); }
-};
-
 template<typename TMat>
 typename Element<TMat>::const_type getElement(const TMat& A, size_t index)
 {
@@ -101,8 +88,6 @@ template<>
 typename Element<Mat3X>::const_type getElement<Mat3X>(const Mat3X& A, size_t index);
 template<>
 typename Element<Mat>::const_type getElement<Mat>(const Mat& A, size_t index);
-template<>
-typename Element<std::vector<Vec2>>::const_type getElement<std::vector<Vec2>>(const std::vector<Vec2>& A, size_t index);
 
 template<>
 typename Element<Mat2X>::type getElement<Mat2X>(Mat2X& A, size_t index);
@@ -110,8 +95,6 @@ template<>
 typename Element<Mat3X>::type getElement<Mat3X>(Mat3X& A, size_t index);
 template<>
 typename Element<Mat>::type getElement<Mat>(Mat& A, size_t index);
-template<>
-typename Element<std::vector<Vec2>>::type getElement<std::vector<Vec2>>(std::vector<Vec2>& A, size_t index);
 
 /**
  * @brief It extracts the columns of given indices from the given matrix

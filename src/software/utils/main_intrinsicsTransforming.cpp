@@ -281,7 +281,7 @@ int aliceVision_main(int argc, char* argv[])
          "Output Tracks file.");
     // clang-format on
 
-    CmdLine cmdline("AliceVision prepareDenseScene");
+    CmdLine cmdline("AliceVision intrinsicsTransforming");
     cmdline.add(requiredParams);
     cmdline.add(optionalParams);
     if (!cmdline.execute(argc, argv))

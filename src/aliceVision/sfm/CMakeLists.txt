@@ -21,7 +21,6 @@ set(sfm_files_headers
     pipeline/global/reindexGlobalSfM.hpp
     pipeline/global/TranslationTripletKernelACRansac.hpp
     pipeline/localization/SfMLocalizer.hpp
-    pipeline/sequential/ReconstructionEngine_sequentialSfM.hpp
     pipeline/ReconstructionEngine.hpp
     pipeline/RigSequence.hpp
     pipeline/pairwiseMatchesIO.hpp
@@ -54,7 +53,6 @@ set(sfm_files_headers
     utils/preprocess.hpp
     utils/sfmTransfer.hpp
     utils/syntheticScene.hpp
-    LocalBundleAdjustmentGraph.hpp
     Frustum.hpp
     FrustumFilter.hpp
     HalfPlane.hpp
@@ -72,8 +70,6 @@ set(sfm_files_sources
     pipeline/global/GlobalSfMTranslationAveragingSolver.cpp
     pipeline/global/ReconstructionEngine_globalSfM.cpp
     pipeline/localization/SfMLocalizer.cpp
-    pipeline/sequential/ReconstructionEngine_sequentialSfM.cpp
-    pipeline/ReconstructionEngine.cpp
     pipeline/RigSequence.cpp
     pipeline/RelativePoseInfo.cpp
     pipeline/structureFromKnownPoses/StructureEstimationFromKnownPoses.cpp
@@ -103,7 +99,6 @@ set(sfm_files_sources
     utils/preprocess.cpp
     utils/sfmTransfer.cpp
     utils/syntheticScene.cpp
-    LocalBundleAdjustmentGraph.cpp
     FrustumFilter.cpp
     generateReport.cpp
     sfmFilters.cpp
@@ -121,7 +116,6 @@ alicevision_add_library(aliceVision_sfm_bundle
         aliceVision_sfmData
         Boost::boost
         ${CERES_LIBRARIES}
-        LEMON::lemon
 )
 
 alicevision_add_library(aliceVision_sfm
@@ -143,6 +137,7 @@ alicevision_add_library(aliceVision_sfm
         aliceVision_sfm_bundle
         aliceVision_dataio
         Boost::boost
+        LEMON::lemon
     PRIVATE_LINKS
         nanoflann::nanoflann
 )

@@ -243,35 +243,9 @@ if (ALICEVISION_BUILD_SFM)
               Boost::json
     )
 
-    # Incremental / Sequential SfM
-    alicevision_add_software(aliceVision_incrementalSfM
-        SOURCE main_incrementalSfM.cpp
-        FOLDER ${FOLDER_SOFTWARE_PIPELINE}
-        LINKS aliceVision_system
-              aliceVision_cmdline
-              aliceVision_feature
-              aliceVision_sfm
-              aliceVision_sfmData
-              aliceVision_sfmDataIO
-              Boost::program_options
-    )
-
     # Incremental SFM for pure rotation
     alicevision_add_software(aliceVision_nodalSfM
         SOURCE main_nodalSfM.cpp
-        FOLDER ${FOLDER_SOFTWARE_PIPELINE}
-        LINKS aliceVision_system
-              aliceVision_cmdline
-              aliceVision_feature
-              aliceVision_sfm
-              aliceVision_sfmData
-              aliceVision_sfmDataIO
-              Boost::program_options
-    )
-
-    # SfM Triangulation
-    alicevision_add_software(aliceVision_sfmTriangulation
-        SOURCE main_sfmTriangulation.cpp
         FOLDER ${FOLDER_SOFTWARE_PIPELINE}
         LINKS aliceVision_system
               aliceVision_cmdline
@@ -359,19 +333,6 @@ if (ALICEVISION_BUILD_SFM)
               Boost::json
     )
 
-
-    # Prepare dense scene for MVS
-    alicevision_add_software(aliceVision_prepareDenseScene
-        SOURCE main_prepareDenseScene.cpp
-        FOLDER ${FOLDER_SOFTWARE_PIPELINE}
-        LINKS aliceVision_system
-              aliceVision_cmdline
-              aliceVision_image
-              aliceVision_sfmData
-              aliceVision_sfmDataIO
-              Boost::program_options
-              Boost::boost
-    )
 
 endif() # if(ALICEVISION_BUILD_SFM)
 

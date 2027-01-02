@@ -463,7 +463,7 @@ int aliceVision_main(int argc, char* argv[])
          ("Storage data type: " + image::EStorageDataType_informations()).c_str());
     // clang-format on
 
-    CmdLine cmdline("AliceVision prepareDenseScene");
+    CmdLine cmdline("AliceVision exportImages");
     cmdline.add(requiredParams);
     cmdline.add(optionalParams);
     if (!cmdline.execute(argc, argv))

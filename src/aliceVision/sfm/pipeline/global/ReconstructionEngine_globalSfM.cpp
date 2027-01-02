@@ -23,11 +23,15 @@
 #include <dependencies/htmlDoc/htmlDoc.hpp>
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <tuple>
 
 #ifdef _MSC_VER
     #pragma warning(once : 4267)  // warning C4267: 'argument' : conversion from 'size_t' to 'const int', possible loss of data
 #endif
+
+namespace fs = std::filesystem;
 
 namespace aliceVision {
 namespace sfm {

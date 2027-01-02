@@ -22,9 +22,6 @@
 namespace aliceVision {
 namespace track {
 
-
-using FeatureId = std::pair<feature::EImageDescriberType, std::size_t>;
-
 /**
  * @brief KeypointId is a unique ID for a feature in a view.
  */
@@ -81,22 +78,6 @@ struct Track
 /// A track is a collection of {trackId, Track}
 using TracksMap = std::map<std::size_t, Track>;
 using TrackIdSet = std::vector<std::size_t>;
-
-/**
- * @brief Data structure that contains for each features of each view, its corresponding cell positions for each level of the pyramid, i.e.
- * for each view:
- *   each feature is mapped N times (N=depth of the pyramid)
- *      each times it contains the absolute position P of the cell in the corresponding pyramid level
- *
- * FeatsPyramidPerView contains map<viewId, map<trackId*N, pyramidIndex>>
- *
- * Cell position:
- * Consider the set of all cells of all pyramids, there are M = \sum_{l=1...N} K_l^2 cells with K_l = 2^l and l=1...N
- * We enumerate the cells starting from the first pyramid l=1 (so that they have position from 0 to 3 (ie K^2 - 1))
- * and we go on for increasing values of l so that e.g. the first cell of the pyramid at l=2 has position K^2, the second K^2 + 1 etc...
- * So in general the i-th cell of the pyramid at level l has position P= \sum_{j=1...l-1} K_j^2 + i
- */
-using TracksPyramidPerView = stl::flat_map<std::size_t, stl::flat_map<std::size_t, std::size_t>>;
 
 /**
  * @brief TracksPerView is a list of visible track ids for each view.

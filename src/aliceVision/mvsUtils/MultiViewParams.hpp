@@ -86,7 +86,7 @@ enum class EFileType
 class MultiViewParams
 {
   public:
-    /// prepareDenseScene data
+    /// folder of the undistorted images (see exportImages)
     std::string _imagesFolder;
     /// camera projection matrix P
     std::vector<Matrix3x4> camArr;

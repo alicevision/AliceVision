@@ -88,16 +88,6 @@ void computeTracksPerView(const TracksMap& tracks, TracksPerView& tracksPerView)
  */
 void getTracksIdVector(const TracksMap& tracks, std::set<std::size_t>* tracksIds);
 
-/**
- * @brief Get feature id (with associated describer type) in the specified view for each TrackId
- * @param[in] allTracks all tracks of the scene as a map {trackId, track}
- * @param[in] trackIds the tracks in the images
- * @param[in] viewId: ImageId we are looking for features
- * @param[out] outFeatId the number of features in the image as a vector
- * @return true if the vector of features Ids is not empty
- */
-bool getFeatureIdInViewPerTrack(const TracksMap& allTracks, const std::set<std::size_t>& trackIds, IndexT viewId, std::vector<FeatureId>& outFeatId);
-
 struct FunctorMapFirstEqual
 {
     std::size_t id;
@@ -129,13 +119,6 @@ void tracksToIndexedMatches(const TracksMap& tracks, const std::vector<IndexT>& 
  * @param[out] occurrenceTrackLength : the occurrence length of each trackId in the scene
  */
 void tracksLength(const TracksMap& tracks, std::map<std::size_t, std::size_t>& occurrenceTrackLength);
-
-/**
- * @brief Return a set containing the image Id considered in the tracks container.
- * @param[in] tracksPerView the visible tracks as a map {viewID, vector<trackID>}
- * @param[out] imagesId set of images considered in the visible tracks container.
- */
-void imageIdInTracks(const TracksPerView& tracksPerView, std::set<std::size_t>& imagesId);
 
 /**
  * @brief Return a set containing the image Id considered in the tracks container.

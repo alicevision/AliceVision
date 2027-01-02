@@ -418,7 +418,7 @@ void loadImage(const std::string& path, const MultiViewParams& mp, int camId, Im
         if (exposureCompensation == -1)
         {
             exposureCompensation = 1.0f;
-            ALICEVISION_LOG_INFO("Cannot compensate exposure. PrepareDenseScene needs to be update");
+            ALICEVISION_LOG_INFO("Cannot compensate exposure. ExportImages needs to be updated");
         }
         else if (!std::isfinite(exposureCompensation) || exposureCompensation <= 0.f)
         {

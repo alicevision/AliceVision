@@ -32,7 +32,7 @@ Almost every step of the pipeline uses it.
 ## Using it
 
 - **Executables:** `aliceVision_cameraInit` (creates the intrinsics), `aliceVision_distortionCalibration`,
-  `aliceVision_prepareDenseScene` (undistorts images), `aliceVision_exportDistortion`.
+  `aliceVision_exportImages` (undistorts images), `aliceVision_exportDistortion`.
 - **Python:** `from pyalicevision import camera`, e.g. `camera.Pinhole(w, h, fx, fy, offsetX, offsetY)`.
   Examples in [`pyTests/camera`](../../../pyTests/camera).
 - **Tests:** C++ in `*_test.cpp` here, run with `ctest -R camera_`; Python with `pytest pyTests/camera`.

@@ -187,30 +187,6 @@ void getTracksIdVector(const TracksMap& tracks, std::set<std::size_t>* tracksIds
         tracksIds->insert(iterT->first);
 }
 
-bool getFeatureIdInViewPerTrack(const TracksMap& allTracks, const std::set<std::size_t>& trackIds, IndexT viewId, std::vector<FeatureId>& out_featId)
-{
-    for (std::size_t trackId : trackIds)
-    {
-        TracksMap::const_iterator iterT = allTracks.find(trackId);
-
-        // ignore it if the track doesn't exist
-        if (iterT == allTracks.end())
-        {
-            continue;
-        }
-
-        // try to find imageIndex
-        const Track& map_ref = iterT->second;
-        auto iterSearch = map_ref.featPerView.find(viewId);
-        if (iterSearch != map_ref.featPerView.end())
-        {
-            out_featId.emplace_back(map_ref.descType, iterSearch->second.featureId);
-        }
-    }
-
-    return !out_featId.empty();
-}
-
 void tracksToIndexedMatches(const TracksMap& tracks, const std::vector<IndexT>& filterIndex, std::vector<IndMatch>* outIndex)
 {
     std::vector<IndMatch>& indexRef = *outIndex;
@@ -245,12 +221,6 @@ void tracksLength(const TracksMap& tracks, std::map<std::size_t, std::size_t>& o
         else
             occurrenceTrackLength[trLength] += 1;
     }
-}
-
-void imageIdInTracks(const TracksPerView& tracksPerView, std::set<std::size_t>& imagesId)
-{
-    for (const auto& viewTracks : tracksPerView)
-        imagesId.insert(viewTracks.first);
 }
 
 void imageIdInTracks(const TracksMap& tracks, std::set<std::size_t>& imagesId)

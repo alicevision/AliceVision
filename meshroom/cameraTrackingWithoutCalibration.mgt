@@ -1,6 +1,6 @@
 {
     "header": {
-        "releaseVersion": "2026.1.0",
+        "releaseVersion": "2027.1.0+develop",
         "fileVersion": "2.2",
         "template": true,
         "templateInfo": {
@@ -46,7 +46,7 @@
             }
         },
         "CameraInit": {
-            "13.0": {
+            "13.1": {
                 "inputs": {
                     "viewpoints": {
                         "type": "ListAttribute",
@@ -1455,7 +1455,7 @@
             }
         },
         "ImageMatchingMultiSfM": {
-            "2.1": {
+            "2.2": {
                 "inputs": {
                     "input": {
                         "type": "File",
@@ -1479,7 +1479,8 @@
                             "VocabularyTree",
                             "SequentialAndVocabularyTree",
                             "Exhaustive",
-                            "Frustum"
+                            "Frustum",
+                            "KeyframesWindow"
                         ]
                     },
                     "tree": {
@@ -1519,6 +1520,10 @@
                         "type": "IntParam",
                         "value": 5
                     },
+                    "nbKeyframes": {
+                        "type": "IntParam",
+                        "value": 1
+                    },
                     "verboseLevel": {
                         "type": "ChoiceParam",
                         "value": "info",
@@ -1545,7 +1550,7 @@
             }
         },
         "ImageSegmentationSam3": {
-            "2.0": {
+            "2.1": {
                 "inputs": {
                     "input": {
                         "type": "File",
@@ -1562,6 +1567,10 @@
                     "segmentationModelPath": {
                         "type": "File",
                         "value": "${RDS_SAM3_MODEL_PATH}"
+                    },
+                    "confidenceThreshold": {
+                        "type": "FloatParam",
+                        "value": 0.5
                     },
                     "enableBonding": {
                         "type": "BoolParam",
@@ -1695,7 +1704,7 @@
             }
         },
         "KeyframeSelection": {
-            "5.1": {
+            "5.2": {
                 "inputs": {
                     "inputPaths": {
                         "type": "ListAttribute",
@@ -3007,58 +3016,16 @@
                 }
             }
         },
-        "SfMTriangulation": {
+        "SfMTriangulating": {
             "1.1": {
                 "inputs": {
                     "input": {
                         "type": "File",
                         "value": ""
                     },
-                    "featuresFolders": {
-                        "type": "ListAttribute",
-                        "elementDesc": {
-                            "type": "File",
-                            "value": ""
-                        }
-                    },
-                    "matchesFolders": {
-                        "type": "ListAttribute",
-                        "elementDesc": {
-                            "type": "File",
-                            "value": ""
-                        }
-                    },
-                    "describerTypes": {
-                        "type": "ChoiceParam",
-                        "value": [
-                            "dspsift"
-                        ],
-                        "values": [
-                            "sift",
-                            "sift_float",
-                            "sift_upright",
-                            "dspsift",
-                            "akaze",
-                            "akaze_liop",
-                            "akaze_mldb",
-                            "cctag3",
-                            "cctag4",
-                            "sift_ocv",
-                            "akaze_ocv",
-                            "tag16h5",
-                            "survey",
-                            "roma",
-                            "unknown"
-                        ],
-                        "exclusive": false
-                    },
-                    "maxNumberOfMatches": {
-                        "type": "IntParam",
-                        "value": 0
-                    },
-                    "minNumberOfMatches": {
-                        "type": "IntParam",
-                        "value": 0
+                    "tracksFilename": {
+                        "type": "File",
+                        "value": ""
                     },
                     "minNumberOfObservationsForTriangulation": {
                         "type": "IntParam",
@@ -3068,30 +3035,9 @@
                         "type": "FloatParam",
                         "value": 3.0
                     },
-                    "minAngleForLandmark": {
+                    "maxTriangulationError": {
                         "type": "FloatParam",
-                        "value": 2.0
-                    },
-                    "useRigConstraint": {
-                        "type": "BoolParam",
-                        "value": true
-                    },
-                    "rigMinNbCamerasForCalibration": {
-                        "type": "IntParam",
-                        "value": 20
-                    },
-                    "computeStructureColor": {
-                        "type": "BoolParam",
-                        "value": true
-                    },
-                    "interFileExtension": {
-                        "type": "ChoiceParam",
-                        "value": ".usda",
-                        "values": [
-                            ".abc",
-                            ".ply",
-                            ".usda"
-                        ]
+                        "value": 8.0
                     },
                     "randomSeed": {
                         "type": "IntParam",
@@ -3114,10 +3060,6 @@
                     "output": {
                         "type": "File",
                         "value": "{nodeCacheFolder}/sfm.usda"
-                    },
-                    "extraInfoFolder": {
-                        "type": "File",
-                        "value": "{nodeCacheFolder}"
                     }
                 }
             }
@@ -3549,7 +3491,7 @@
         },
         "CameraInit_1": {
             "nodeType": "CameraInit",
-            "version": "13.0",
+            "version": "13.1",
             "position": [
                 -200,
                 0
@@ -3773,7 +3715,7 @@
         },
         "ImageMatchingMultiSfM_1": {
             "nodeType": "ImageMatchingMultiSfM",
-            "version": "2.1",
+            "version": "2.2",
             "position": [
                 1600,
                 200
@@ -3832,7 +3774,7 @@
         },
         "ImageSegmentationSam3_1": {
             "nodeType": "ImageSegmentationSam3",
-            "version": "2.0",
+            "version": "2.1",
             "position": [
                 0.0,
                 200.0
@@ -3853,7 +3795,7 @@
                 -4.0
             ],
             "inputs": {
-                "input": "{SfMTriangulation_1.output}"
+                "input": "{SfMTriangulating_1.output}"
             },
             "internalInputs": {
                 "color": "#3f3138"
@@ -3875,7 +3817,7 @@
         },
         "KeyframeSelection_1": {
             "nodeType": "KeyframeSelection",
-            "version": "5.1",
+            "version": "5.2",
             "position": [
                 200,
                 0
@@ -4106,19 +4048,17 @@
                 "color": "#80766f"
             }
         },
-        "SfMTriangulation_1": {
-            "nodeType": "SfMTriangulation",
+        "SfMTriangulating_1": {
+            "nodeType": "SfMTriangulating",
             "version": "1.1",
             "position": [
-                3423,
-                -6
+                3428.0,
+                2.0
             ],
             "inputs": {
                 "input": "{SfMTransfer_1.output}",
-                "featuresFolders": "{TracksBuilding_1.featuresFolders}",
-                "matchesFolders": "{TracksBuilding_1.matchesFolders}",
-                "minAngleForTriangulation": 1.0,
-                "minAngleForLandmark": 0.5
+                "tracksFilename": "{TracksBuilding_1.output}",
+                "minAngleForTriangulation": 1.0
             },
             "internalInputs": {
                 "color": "#3f3138"

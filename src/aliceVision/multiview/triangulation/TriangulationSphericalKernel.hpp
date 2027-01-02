@@ -194,31 +194,31 @@ public:
   
   double logalpha0() const override
   {
-    std::runtime_error("Method 'logalpha0()' is not defined for 'NViewsTriangulationLORansac'.");
+    std::runtime_error("Method 'logalpha0()' is not defined for 'TriangulationSphericalKernel'.");
     return 0.0;
   }
 
   double errorVectorDimension() const override
   {
-    std::runtime_error("Method 'errorVectorDimension()' is not defined for 'NViewsTriangulationLORansac'.");
+    std::runtime_error("Method 'errorVectorDimension()' is not defined for 'TriangulationSphericalKernel'.");
     return 0.0;
   }
 
   double unormalizeError(double val) const override
   {
-    std::runtime_error("Method 'unormalizeError()' is not defined for 'NViewsTriangulationLORansac'.");
+    std::runtime_error("Method 'unormalizeError()' is not defined for 'TriangulationSphericalKernel'.");
     return 0.0;
   }
 
   Mat3 normalizer1() const override
   {
-    std::runtime_error("Method 'normalizer1()' is not defined for 'NViewsTriangulationLORansac'.");
+    std::runtime_error("Method 'normalizer1()' is not defined for 'TriangulationSphericalKernel'.");
     return Mat3();
   }
 
   double thresholdNormalizer() const override
   {
-    std::runtime_error("Method 'thresholdNormalizer()' is not defined for 'NViewsTriangulationLORansac'.");
+    std::runtime_error("Method 'thresholdNormalizer()' is not defined for 'TriangulationSphericalKernel'.");
     return 0.0;
   }
 

@@ -67,22 +67,6 @@ class SfMLocalizer
                          ImageLocalizerMatchData& resectionData,
                          geometry::Pose3& pose,
                          robustEstimation::ERobustEstimator estimator = robustEstimation::ERobustEstimator::ACRANSAC);
-
-    /**
-     * @brief Refine a pose according 2D-3D matching & camera model data
-     *
-     * @param[in,out] intrinsics Camera model
-     * @param[in,out] pose Camera pose
-     * @param[in] matchingData Corresponding 2D-3D data
-     * @param[in] refinePose tell if pose must be refined
-     * @param[in] refineIntrinsic tell if intrinsics must be refined
-     * @return True if the refinement decreased the RMSE pixel residual error
-     */
-    static bool refinePose(camera::IntrinsicBase* intrinsics,
-                           geometry::Pose3& pose,
-                           const ImageLocalizerMatchData& matchingData,
-                           bool refinePose,
-                           bool refineIntrinsic);
 };
 
 }  // namespace sfm

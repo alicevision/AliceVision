@@ -27,12 +27,6 @@ size_t CountElements<Mat>(const Mat& A)
 }
 
 template<>
-size_t CountElements<std::vector<Vec2>>(const std::vector<Vec2>& A)
-{
-    return A.size();
-}
-
-template<>
 size_t ElementSize<Mat2X>(const Mat2X& A)
 {
     return 2;
@@ -48,12 +42,6 @@ template<>
 size_t ElementSize<Mat>(const Mat& A)
 {
     return A.rows();
-}
-
-template<>
-size_t ElementSize<std::vector<Vec2>>(const std::vector<Vec2>& A)
-{
-    return 2;
 }
 
 template<>
@@ -90,18 +78,6 @@ template<>
 Element<Mat>::type getElement<Mat>(Mat& A, size_t index)
 {
     return A.col(index);
-}
-
-template<>
-Element<std::vector<Vec2>>::const_type getElement<std::vector<Vec2>>(const std::vector<Vec2>& A, size_t index)
-{
-    return A[index];
-}
-
-template<>
-Element<std::vector<Vec2>>::type getElement<std::vector<Vec2>>(std::vector<Vec2>& A, size_t index)
-{
-    return A[index];
 }
 
 }  // namespace aliceVision

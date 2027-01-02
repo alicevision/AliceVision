@@ -7,10 +7,7 @@
 // You can obtain one at https://mozilla.org/MPL/2.0/.
 
 #include "Triangulation.hpp"
-#include "NViewsTriangulationLORansac.hpp"
 #include <aliceVision/numeric/projection.hpp>
-#include <aliceVision/robustEstimation/LORansac.hpp>
-#include <aliceVision/robustEstimation/ScoreEvaluator.hpp>
 #include <aliceVision/numeric/algebra.hpp>
 
 namespace aliceVision {
@@ -53,21 +50,6 @@ void TriangulateNViewAlgebraicSpherical(const std::vector<Vec3> &xs,
         }
     }
     Nullspace(design, X);
-}
-
-void TriangulateNViewLORANSAC(const std::vector<Vec2>& pts,
-                              const std::vector<Mat34>& Ps,
-                              std::mt19937& generator,
-                              Vec4& X,
-                              std::vector<std::size_t>* inliersIndex,
-                              const double& thresholdError)
-{
-    using TriangulationKernel = multiview::LORansacTriangulationKernel<>;
-    TriangulationKernel kernel(pts, Ps);
-    robustEstimation::ScoreEvaluator<TriangulationKernel> scorer(thresholdError);
-    robustEstimation::MatrixModel<Vec4> model;
-    model = robustEstimation::LO_RANSAC(kernel, scorer, generator, inliersIndex);
-    X = model.getMatrix();
 }
 
 double Triangulation::error(const Vec3& X) const

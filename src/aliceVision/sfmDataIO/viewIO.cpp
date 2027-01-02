@@ -8,7 +8,6 @@
 
 #include <aliceVision/sfmData/uid.hpp>
 #include <aliceVision/image/io.hpp>
-#include <aliceVision/utils/filesIO.hpp>
 #include <aliceVision/system/Logger.hpp>
 
 #include <stdexcept>
@@ -110,14 +109,6 @@ void bootstrapView(sfmData::View& view, EViewIdMethod viewIdMethod, const std::s
     {
         ALICEVISION_LOG_WARNING("PoseId and viewId are different for image '" << fs::path(view.getImage().getImagePath()).filename().string() << "'.");
     }
-}
-
-std::vector<std::string> viewPathsFromFolders(const sfmData::View& view, const std::vector<std::string>& folders)
-{
-    return utils::getFilesPathsFromFolders(folders, [&view](const std::filesystem::path& path) {
-        const std::filesystem::path stem = path.stem();
-        return (stem == std::to_string(view.getViewId()) || stem == fs::path(view.getImage().getImagePath()).stem());
-    });
 }
 
 bool extractNumberFromFileStem(const std::string& imagePathStem, IndexT& number, std::string& prefix, std::string& suffix)
